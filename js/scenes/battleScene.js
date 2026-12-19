@@ -126,7 +126,7 @@ export class BattleScene {
     ctx.beginPath();
     ctx.arc(980, 130, 46, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(20,14,34,0.75)';
+    ctx.fillStyle = 'rgba(20,14,34,0.45)'; // 遠くの山（キャラクターが沈まないよう、濃くしすぎない）
     ctx.beginPath();
     ctx.moveTo(0, L.groundY);
     for (let x = 0; x <= W; x += 80) ctx.lineTo(x, L.groundY - 70 - 40 * Math.sin(x * 0.011) - 25 * Math.sin(x * 0.027 + 1));
@@ -295,7 +295,7 @@ export class BattleScene {
       }
       if (u.isMinion) drawShadow(ctx, 0, 0, u.radius, this.t + u.uid);
       else if (u.human) drawHuman(ctx, { id: u.defId, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
-      else drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
+      else drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
       if (u.stun > 0) {
         // 足止め中のしるし
         ctx.strokeStyle = '#f4efe6';

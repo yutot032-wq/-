@@ -143,7 +143,7 @@ export const IDKS = [
     ],
   },
   {
-    id: 'hanako', name: '花子さん', lineage: '都市伝説', role: 'ranged',
+    id: 'hanako', ghost: true, name: '花子さん', lineage: '都市伝説', role: 'ranged',
     cost: 220, hp: 100, atk: 40, interval: 1.6, range: 'far', speed: 'slow', redeploy: 9,
     size: 'small', color: '#e0607e', tags: [],
     abilityText: '離れた敵の足元から手を伸ばす',

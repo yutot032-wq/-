@@ -1,5 +1,5 @@
 // 描画の共通部品。画像が無いときは仮の絵（色付きの図形＋名前の文字）を出す。
-import { ROLES } from '../data/idk.js';
+import { IDK_BY_ID, ROLES } from '../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../data/items.js';
 
 const cache = new Map();
@@ -22,33 +22,16 @@ export function getImage(path) {
   return e.ok ? e.img : null;
 }
 
-// 画像を黒く塗りつぶしたもの（未発見のIDK・人間用）
-const silCache = new Map();
-function silhouette(img, key) {
-  let c = silCache.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = img.width;
-    c.height = img.height;
-    const g = c.getContext('2d');
-    g.drawImage(img, 0, 0);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = '#0c0912';
-    g.fillRect(0, 0, c.width, c.height);
-    silCache.set(key, c);
-  }
-  return c;
-}
-
 // 画像の外側に細い縁取りを付けたもの（一度作ったら使い回す）。
 // dark=true は未発見用: 中を黒く塗りつぶし、縁取りはうすい色にする。
 const OUTLINE_RATIO = 0.022; // 縁取りの太さ（画像の幅に対する割合）
 const outlineCache = new Map();
-function outlined(img, key, dark = false) {
+// edge=縁取りの色 / ghost=true で足元を半透明にする（幽霊らしく）
+function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost = false, ratio = OUTLINE_RATIO } = {}) {
   const ck = `${key}:${dark ? 'd' : 'n'}`;
   let o = outlineCache.get(ck);
   if (!o) {
-    const t = Math.max(2, Math.round(img.width * OUTLINE_RATIO));
+    const t = Math.max(1, Math.round(img.width * ratio));
     const pad = t + 2;
     // 画像の形を1色で塗ったもの
     const tint = (color) => {
@@ -62,7 +45,7 @@ function outlined(img, key, dark = false) {
       g.fillRect(0, 0, m.width, m.height);
       return m;
     };
-    const edge = tint(dark ? '#4a4266' : '#ffffff');
+    const edge = tint(dark ? '#4a4266' : edgeColor);
     const c = document.createElement('canvas');
     c.width = img.width + pad * 2;
     c.height = img.height + pad * 2;
@@ -72,6 +55,16 @@ function outlined(img, key, dark = false) {
       g.drawImage(edge, pad + Math.cos(a) * t, pad + Math.sin(a) * t);
     }
     g.drawImage(dark ? tint('#0c0912') : img, pad, pad);
+    if (ghost && !dark) {
+      // 下から3割を、下へ行くほど透けさせる
+      const fade = g.createLinearGradient(0, c.height * 0.68, 0, c.height);
+      fade.addColorStop(0, 'rgba(0,0,0,0)');
+      fade.addColorStop(1, 'rgba(0,0,0,0.8)');
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = fade;
+      g.fillRect(0, c.height * 0.68, c.width, c.height * 0.32);
+      g.globalCompositeOperation = 'source-over';
+    }
     o = { canvas: c, pad };
     outlineCache.set(ck, o);
   }
@@ -245,7 +238,7 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     ctx.translate(x, y);
     ctx.scale(facing, 1);
     // 暗い色の部分（毛・黒髪など）が暗い背景に沈まないよう、外側に細い白い縁取りを付けて描く
-    const o = outlined(img, key, sil);
+    const o = outlined(img, key, sil, { ghost: !!IDK_BY_ID[id]?.ghost });
     const k = (r * 2.6) / img.width;
     const w = o.canvas.width * k;
     ctx.drawImage(shrunk(o, w * Math.abs(ctx.getTransform().a)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
@@ -320,10 +313,12 @@ export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = 
     ctx.translate(x, y);
     ctx.scale(facing, 1);
     // 縦横の比を保ったまま、枠（r×2.6 の正方形）に収める。足元をそろえる。
+    // 暗い灰色の人間が暗い背景に沈まないよう、外側に細い明るい縁取りを付ける
+    const o = outlined(img, `h_${id}`, sil, { edge: '#cfd6e6', ratio: 0.011 });
     const k = (r * 2.6) / Math.max(img.width, img.height);
-    const w = img.width * k;
-    const h = img.height * k;
-    ctx.drawImage(sil ? silhouette(img, `h_${id}`) : img, -w / 2, r * 1.3 - h, w, h);
+    const w = o.canvas.width * k;
+    const h = o.canvas.height * k;
+    ctx.drawImage(shrunk(o, w * Math.abs(ctx.getTransform().a)), -w / 2, r * 1.3 - h + o.pad * k, w, h);
     ctx.restore();
     return;
   }

@@ -49,6 +49,7 @@ export const CONFIG = {
     perLevel: 0.06, // レベル1つごとの体力・攻撃の伸び（敵のレベルも同じ式）
     costA: 20, costB: 10, costC: 0.6, // レベルを上げる霊玉 = A + B*Lv + C*Lv*Lv
     form2Level: 10,
+    form3Scale: 1.18, // 第3形態を戦闘で大きく見せる倍率（見た目だけ）
     form3Level: 30,
     form2Mul: 1.2, // 第2形態の体力・攻撃の倍率
     form3Mul: 1.2, // 第3形態で更にかかる倍率の基本（IDKごとに forms[2].statMul で上書き。能力が強いほど小さくする）
