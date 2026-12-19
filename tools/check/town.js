@@ -23,7 +23,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   // 2. 土地の購入
   const c0=landCost(st); tap('土地を買う'); const c1=landCost(st); tap('土地を買う'); log(`土地 ${townSize(st)}マス 値段 ${c0}→${c1}→${landCost(st)}`); frames(2); at('land');
   // 3. 家と店: 座敷わらしに古い家と、得意な駄菓子屋の仕事を与える
-  tap('建てる'); tap('▶'); tap('建物:old_house'); tapCell(6,2); tap('建物:greengrocer'); tapCell(5,2); tap('おわる');
+  tap('建てる'); tap('▶'); tap('建物:old_house'); tapCell(6,2); tap('▶'); tap('建物:greengrocer'); tapCell(5,2); tap('おわる');
   tapCell(6,2); tap('住人'); frames(1); at('ownerChooser'); tap('住人:zashiki'); frames(1); log('割り当て画面の空き '+vacancy(cellAt(st,6,2))); tap('とじる');
   tapCell(2,2); tap('店員'); frames(1); at('workerChooser'); tap('店員:zashiki'); tap('とじる');
   tapCell(5,2); log('働き手のいない店 '+(g.scene.selected.worker===null)); tap('店員'); tap('店員:kappa'); tap('とじる');
