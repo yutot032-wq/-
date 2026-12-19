@@ -36,8 +36,12 @@ const game = {
   scene: null,
   toasts: [],
   hasScene(name) { return !!SCENES[name]; },
+  goCount: 0,
   go(name, args) {
-    this.scene = new SCENES[name](this, args || {});
+    // 画面を作っている途中で別の画面へ移ることがある（章の最初の紙芝居など）。そのときは後から呼ばれたほうを残す。
+    const mine = ++this.goCount;
+    const scene = new SCENES[name](this, args || {});
+    if (mine === this.goCount) this.scene = scene;
   },
   toast(msg) {
     this.toasts.push({ msg, t: 2.4 });

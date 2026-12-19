@@ -17,6 +17,7 @@ import { TRIALS } from '../data/trials.js';
 import { STAGES, CHAPTERS, nightStage, NIGHT_LEVEL_ADD } from '../data/stages.js';
 import { ENEMY_BY_ID, HUMANS } from '../data/enemies.js';
 import { FIT } from '../data/fit.js';
+import { autoPlay } from './sim.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 200);
@@ -46,19 +47,6 @@ function randomParty(rng, pool) {
   return [...pool].sort(() => rng() - 0.5).slice(0, k).sort();
 }
 
-// ---- 自動で遊ぶ（ふつうの遊び方。ルールは気にしない） ----
-function autoPlay(b, rng) {
-  if (b.choice) b.answerChoice(Math.floor(rng() * b.choice.options.length));
-  if (b.canKnock()) b.call();
-  const ids = b.party.map((p) => p.id);
-  const wall = ids.filter((id) => b.partyById[id].role === 'wall').sort((a, c) => b.partyById[a].cost - b.partyById[c].cost)[0];
-  if (wall && b.allyCount(wall) < 2) b.deploy(wall);
-  const danger = b.units.some((u) => u.side === 'enemy' && u.x < 480);
-  if (danger || b.energy >= b.energyCap * 0.5) {
-    const order = [...ids].sort((a, c) => b.partyById[c].cost * (0.6 + rng() * 0.8) - b.partyById[a].cost * (0.6 + rng() * 0.8));
-    for (const id of order) if (b.deploy(id)) break;
-  }
-}
 export function simulate(target, ids, seed, { power, idle = false, levelAdd = 0 } = {}) {
   const rng = seeded(seed);
   const stage = levelAdd ? nightStage(target.stage) : target.stage;

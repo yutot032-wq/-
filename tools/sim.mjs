@@ -26,6 +26,20 @@ export function brute(b, { max = 99, avoid = [] } = {}) {
   if (danger || b.energy >= b.energyCap * 0.5) pick(b, [...ids].sort((a, c) => b.partyById[c].cost - b.partyById[a].cost));
 }
 
+// ---- 自動で遊ぶ（ふつうの遊び方。ルールは気にしない） ----
+export function autoPlay(b, rng = Math.random) {
+  if (b.choice) b.answerChoice(Math.floor(rng() * b.choice.options.length));
+  if (b.canKnock()) b.call();
+  const ids = b.party.map((p) => p.id);
+  const wall = ids.filter((id) => b.partyById[id].role === 'wall').sort((a, c) => b.partyById[a].cost - b.partyById[c].cost)[0];
+  if (wall && b.allyCount(wall) < 2) b.deploy(wall);
+  const danger = b.units.some((u) => u.side === 'enemy' && u.x < 480);
+  if (danger || b.energy >= b.energyCap * 0.5) {
+    const order = [...ids].sort((a, c) => b.partyById[c].cost * (0.6 + rng() * 0.8) - b.partyById[a].cost * (0.6 + rng() * 0.8));
+    for (const id of order) if (b.deploy(id)) break;
+  }
+}
+
 // ids … 連れていく仲間（持っていない仲間は外して使う）。require … ルールを守るのに欠かせない仲間。
 export const SCENARIOS = {
   // 河童を1体だけ先に出して手下を受け、人面犬を1体だけ走らせ、座敷わらしに着いたらお菓子
