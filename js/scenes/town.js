@@ -8,7 +8,7 @@ import { ACTIVITY_NAMES, AFFINITY_NAMES, CHAT_LINES, FRIEND_LINES, PLAY_LINES, W
 import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
   activityAt, activityOf, affinityOf, assignWorker, baseOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
-  homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, typeAt, vacancy, production, productionRate, tickTown, townFacts, townSize,
+  homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
 import { TINT, drawIdk, drawItem, drawOrb, drawSky, panel, text } from '../draw.js';
 import { LAND_COLORS, buildingImage, drawBuilding, drawGround } from '../buildingArt.js';

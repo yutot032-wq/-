@@ -3,9 +3,6 @@ import { IDK_BY_ID, ROLES } from '../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../data/items.js';
 
 const cache = new Map();
-let loaded = 0;
-// これまでに読み込めた画像の数（作り置きした絵を、画像が届いたときに作り直す目印に使う）
-export const imagesLoaded = () => loaded;
 
 // 画像を読み込む。まだ読めていない・ファイルが無い場合は null を返す。
 export function getImage(path) {
@@ -14,7 +11,7 @@ export function getImage(path) {
     e = { img: null, ok: false };
     if (typeof Image !== 'undefined') {
       e.img = new Image();
-      e.img.onload = () => { e.ok = true; loaded++; };
+      e.img.onload = () => { e.ok = true; };
       e.img.src = path;
     }
     cache.set(path, e);
