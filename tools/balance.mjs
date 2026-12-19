@@ -6,6 +6,7 @@
 //   node tools/balance.mjs --n=400    … 1ステージあたりの戦闘数を変える
 //   node tools/balance.mjs --fit      … 目標に収まるよう、強さの補正を合わせ込んで data/fit.js に書き出す
 //   node tools/balance.mjs --refit    … ステージと腕試しの補正だけを合わせ直す（IDKの強さは変えない。仕上げ用）
+//   node tools/balance.mjs --solo     … 1体だけで勝てる編成だけを手早く調べる
 //   node tools/balance.mjs --out=ファイル … 結果を文章ファイルにも書き出す
 //
 // 勝率の目標（下の GOALS）: 1-1 は最初の2体だけで85〜90% / 第1章 70〜80% / 第2〜3章 60〜70% / 第4〜5章 50〜65% / 腕試し 65〜75%
@@ -123,6 +124,42 @@ function pickRates(n, extra = null) {
   return rec;
 }
 const diffOf = (r) => (r.w - r.e) / r.n; // 目標との差
+// 1種類のIDKだけの編成で、そのステージの目標以上に勝ててしまうものを探す（1-1は対象外）
+function soloList(n = 8) {
+  const list = [];
+  const byId = {}; // IDKごと: 挑めるステージ・腕試しの数と、1体だけで勝ててしまう数
+  for (const t of TARGETS) {
+    if (t.party) continue;
+    for (const id of poolAt(t.chapter)) {
+      let w = 0;
+      for (let i = 0; i < n; i++) if (simulate(t, [id], i * 17 + 3).result === 'win') w++;
+      byId[id] ??= { n: 0, w: 0 };
+      byId[id].n++;
+      if (w / n >= t.goal[2]) { byId[id].w++; list.push(`${t.name}: ${IDK_BY_ID[id].name}だけで ${w}/${n}`); }
+    }
+  }
+  const all = Object.entries(byId).filter(([, r]) => r.w === r.n).map(([id]) => IDK_BY_ID[id].name);
+  const top = Object.entries(byId).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)[0];
+  list.push(`1体だけで全部に勝てるIDK: ${all.length ? all.join('・') : 'なし'}（いちばん多いのは${IDK_BY_ID[top[0]].name}の ${top[1].w}/${top[1].n}）`);
+  return list;
+}
+// --probe=1-5 [--from=0.7 --to=0.9]: 1つのステージ・腕試しについて、補正を少しずつ変えたときの勝率を並べる（合わせ込みが決まらないときの確認用）
+if (args.probe) {
+  const t = TARGETS.find((x) => x.id === args.probe);
+  const from = Number(args.from || 0.5);
+  const to = Number(args.to || 1.5);
+  for (let i = 0; i <= 12; i++) {
+    const p = Math.round((from + ((to - from) * i) / 12) * 1000) / 1000;
+    console.log(`${t.name} 補正 ${p}: 勝率 ${pct(winrate(t, N, { power: p }))}`);
+  }
+  process.exit(0);
+}
+// --solo: 1体だけで勝てる編成だけを調べて終わる（数値を直すときの手早い確認用）
+if (args.solo) {
+  const list = soloList(Number(args.n || 8));
+  console.log(list.join('\n'));
+  process.exit(0);
+}
 // --refit: IDKの強さはそのままに、ステージと腕試しの補正だけを検証と同じ戦闘数で合わせ直す（目標の幅が狭いので、最後の仕上げに使う）
 if (args.fit || args.refit) {
   const n = Math.max(60, Math.round(N / 2));
@@ -243,17 +280,8 @@ out(strong.length ? strong.map(([k, c]) => `- ${k.split('+').map((id) => IDK_BY_
 out();
 
 out('## 6. 1体だけで勝てる編成（そのステージの目標以上に勝つもの。1-1は対象外）');
-const solo = [];
-for (const t of TARGETS) {
-  if (t.party) continue;
-  for (const id of poolAt(t.chapter)) {
-    let w = 0;
-    const n = 8;
-    for (let i = 0; i < n; i++) if (simulate(t, [id], i * 17 + 3).result === 'win') w++;
-    if (w / n >= t.goal[2]) solo.push(`${t.name}: ${IDK_BY_ID[id].name}だけで ${w}/${n}`);
-  }
-}
-out(solo.length ? solo.map((s) => `- ${s}`).join('\n') : '- なし');
+const solo = soloList();
+out(solo.map((s) => `- ${s}`).join('\n'));
 out();
 
 out('## 7. ハメの検出（敵が一度も攻撃できずに終わった勝ち戦の割合。ほぼ0が目安）');

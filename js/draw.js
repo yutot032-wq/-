@@ -227,11 +227,12 @@ export function drawStars(ctx, n, max, x, y, size = 18, color = '#ffd35c') {
 // form は形態番号。silhouette=true で黒塗り（未発見）。
 // 仮の絵の色の決まり: 第1・第2形態は白黒＋差し色1色。第3形態は多色＋光の縁取り。
 export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false }) {
-  let img = getImage(`assets/idk/${id}_${form}.png`);
-  let key = `${id}_${form}`;
+  const art = IDK_BY_ID[id]?.art || id; // 絵のファイル名（ほかのIDKの絵を借りるときは data/idk.js の art）
+  let img = getImage(`assets/idk/${art}_${form}.png`);
+  let key = `${art}_${form}`;
   if (!img && form > 1) {
-    img = getImage(`assets/idk/${id}_1.png`);
-    key = `${id}_1`;
+    img = getImage(`assets/idk/${art}_1.png`);
+    key = `${art}_1`;
   }
   if (img) {
     ctx.save();

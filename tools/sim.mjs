@@ -81,7 +81,7 @@ export const SCENARIOS = {
   } },
   tsuchinoko: { ids: ['kappa', 'zashiki', 'hanako', 'chupacabra', 'bigfoot'], items: ['sake'], play(b) {
     brute(b);
-    if (b.bossActive() && b.boss.stun <= 0 && b.boss.hp < b.boss.maxHp * 0.3) b.useItem('sake');
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.hp < b.boss.maxHp * 0.22) b.useItem('sake');
   } },
   // 壁を保ち、体力が半分を切ったらおとり人形で止めて一気に倒す
   chupacabra: { ids: ['kappa', 'zashiki', 'hanako', 'tsuchinoko', 'kuchisake'], items: ['decoy'], play(b) {

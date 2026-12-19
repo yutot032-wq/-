@@ -609,7 +609,7 @@ export class Battle {
     if (u.ab.projectile) this.effects.push({ type: 'ball', x: u.x, x2: target.x, t: 0.3, max: 0.3 });
     let dealt = 0;
     for (const t of hits) {
-      let amount = u.atk;
+      let amount = u.atk * (1 - R.damageSpread + this.rng() * R.damageSpread * 2); // 攻撃ごとに少しだけばらつく
       if (u.ab.bonusVsRole && t.kind === 'unit' && u.ab.bonusVsRole[t.role]) amount *= u.ab.bonusVsRole[t.role];
       dealt += this.damage(t, amount, u);
       this.effects.push({ type: 'hit', x: t.x - dir * Math.min(t.radius, 30), y: L.groundY - t.radius, t: 0.18, max: 0.18 });

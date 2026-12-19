@@ -41,7 +41,7 @@ export class TownScene {
     this.train = null; // 線路を走る電車 { path, pos, dir }
     this.facts = townFacts(game.state); // 街のようす（1秒に1回だけ作り直す）
     tickTown(game.state);
-    this.cam.zoom = Math.max(0.12, Math.min(1.3, 500 / (townSize(game.state) * T.tile))); // はじめは街ぜんたいが見える大きさ
+    this.cam.zoom = Math.max(0.12, Math.min(1.3, 610 / (townSize(game.state) * T.tile))); // はじめは街ぜんたいが見える大きさ
   }
 
   update(dt) {
@@ -173,7 +173,7 @@ export class TownScene {
   get ts() { return T.tile * this.cam.zoom; }
   origin() {
     const half = (townSize(this.game.state) * this.ts) / 2;
-    return { x: W / 2 - half + this.cam.x, y: 320 - half + this.cam.y };
+    return { x: W / 2 - half + this.cam.x, y: 388 - half + this.cam.y }; // 上の帯（60点）をのぞいた範囲のまんなか
   }
   // マスの左上の、画面での位置
   toScreen(gx, gy) {
@@ -382,7 +382,7 @@ export class TownScene {
         on = act === 'work';
         label = !c.worker ? '閉店' : on ? '営業中' : act === 'lunch' ? '昼休み' : '準備中';
       } else if (def.kind === 'house') {
-        const inside = c.residents.map((r) => this.walkers[r.id]).filter((w) => w && w.inside && !w.moving);
+        const inside = c.residents.map((r) => this.walkers[r.id]).filter((w) => w && w.dest === c && w.inside && !w.moving); // この家の中にいる住人
         on = inside.some((w) => w.act !== 'sleep');
         label = !c.residents.length ? '空き家' : inside.length && inside.every((w) => w.act === 'sleep') ? 'Zzz' : null;
       }

@@ -3,6 +3,7 @@
 <canvas id="game" width="1280" height="720"></canvas><div id="rotate"></div>
 <div id="transfer" style="display:none"><textarea id="transfer-code"></textarea><div id="transfer-msg"></div><button id="transfer-export"></button><button id="transfer-copy"></button><button id="transfer-import"></button><button id="transfer-close"></button></div>
 <pre id="log"></pre>
+<script>window.onerror=(m,s,l)=>{document.getElementById('log').textContent+='ERR '+m+' '+s+':'+l+'\n'};window.addEventListener('unhandledrejection',e=>{document.getElementById('log').textContent+='REJ '+(e.reason&&e.reason.stack||e.reason)+'\n'});</script>
 <script>localStorage.clear();</script>
 <script type="module">
 import './js/main.js';
