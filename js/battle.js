@@ -414,12 +414,14 @@ export class Battle {
     }
 
     // まわりを回復する味方（同じ種類の回復は重ならない＝いちばん強いものだけ効く）
-    const auras = this.units.filter((u) => u.alive && u.ab.auraHeal);
+    let auras = null;
+    for (const u of this.units) if (u.alive && u.ab.auraHeal) (auras ||= []).push(u);
     for (const u of this.units) {
       if (!u.alive) continue;
-      u.healPool = Math.min(u.maxHp * R.healCapPerSec, u.healPool + u.maxHp * R.healCapPerSec * dt);
+      const cap = u.maxHp * R.healCapPerSec;
+      if (u.healPool < cap) u.healPool = Math.min(cap, u.healPool + cap * dt);
       let rate = u.ab.regen || 0;
-      for (const a of auras) if (a.side === u.side && Math.abs(a.x - u.x) <= a.ab.auraHeal.radius) rate = Math.max(rate, a.ab.auraHeal.rate);
+      if (auras) for (const a of auras) if (a.side === u.side && Math.abs(a.x - u.x) <= a.ab.auraHeal.radius) rate = Math.max(rate, a.ab.auraHeal.rate);
       if (rate > 0) this.heal(u, u.maxHp * rate * dt);
     }
     const count = this.units.length; // このフレームで呼ばれた手下は、次のフレームから動く

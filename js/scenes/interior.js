@@ -85,7 +85,13 @@ export class InteriorScene {
     const def = BUILDING_BY_ID[cell.type];
     const tod = timeOfDay();
     const night = tod === 'night';
-    const facts = townFacts(st);
+    if (!this.facts || this.t - this.factsT >= 1) {
+      // 街のようすと食事に来ている客は、1秒に1回だけ調べる
+      this.facts = townFacts(st);
+      this.factsT = this.t;
+      this.guests = BUILDING_BY_ID[cell.type].food ? ownedIds(st).filter((id) => activityOf(st, id) === 'lunch' && lunchShopOf(st, id, this.facts) === cell) : [];
+    }
+    const facts = this.facts;
     const who = this.house ? cell.owner : cell.worker;
     const act = who ? activityOf(st, who) : null;
 
@@ -176,8 +182,7 @@ export class InteriorScene {
       } else text(ctx, '閉店中（店員がいない）', W / 2, FLOOR - 190, { size: 28, align: 'center', color: '#ff9a8a' });
       // 食事に来ている客
       if (def.food) {
-        const guests = ownedIds(st).filter((id) => activityOf(st, id) === 'lunch' && lunchShopOf(st, id, facts) === cell);
-        guests.slice(0, 4).forEach((id, i) => {
+        this.guests.slice(0, 4).forEach((id, i) => {
           const x = ROOM.x + 660 + i * 62;
           this.person(ctx, id, x, FLOOR - 40 - Math.abs(Math.sin(this.t * 3 + i)) * 3, 30, -1);
           text(ctx, 'もぐもぐ', x, FLOOR - 86, { size: 13, align: 'center', color: '#fff6d8', outline: true });

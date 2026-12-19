@@ -7,10 +7,10 @@ import { ITEM_BY_ID } from '../../data/items.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES, CHAT_LINES, FRIEND_LINES, PLAY_LINES, WEEKDAYS } from '../../data/schedule.js';
 import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
-  activityOf, affinityOf, assignHome, assignWorker, baseOf, buyLand, canBuild, canBuyLand, cellAt, collectAll, collectCell, facilityOpen, hangoutOf, holidayText, unlockText,
+  activityAt, activityOf, affinityOf, assignHome, assignWorker, baseOf, buyLand, canBuild, canBuyLand, cellAt, collectAll, collectCell, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
-import { TINT, drawIdk, drawItem, drawOrb, drawSky, getImage, panel, text } from '../draw.js';
+import { TINT, drawIdk, drawItem, drawOrb, drawSky, getImage, imagesLoaded, panel, text } from '../draw.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -38,14 +38,17 @@ function diamond(ctx, cx, top, hw, hh) {
 export function drawBuilding(ctx, def, cx, top, z, { lit = false, alpha = 1 } = {}) {
   const hw = (T.tileW / 2) * z;
   const hh = (T.tileH / 2) * z;
-  ctx.save();
-  ctx.globalAlpha *= alpha;
+  const faded = alpha !== 1;
+  if (faded) {
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+  }
   const img = getImage(`assets/building/${def.id}.png`);
   if (img) {
     const w = hw * 2;
     const h = w * (img.height / img.width);
     ctx.drawImage(img, cx - hw, top + hh * 2 - h, w, h);
-    ctx.restore();
+    if (faded) ctx.restore();
     return;
   }
   if (def.kind === 'ground') {
@@ -84,7 +87,7 @@ export function drawBuilding(ctx, def, cx, top, z, { lit = false, alpha = 1 } = 
       ctx.ellipse(cx, top + hh, hw * 0.12, hh * 0.12, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
+    if (faded) ctx.restore();
     return;
   }
   const h = def.height * z;
@@ -101,7 +104,7 @@ export function drawBuilding(ctx, def, cx, top, z, { lit = false, alpha = 1 } = 
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    ctx.restore();
+    if (faded) ctx.restore();
     return;
   }
   // 箱型の仮の絵
@@ -137,8 +140,8 @@ export function drawBuilding(ctx, def, cx, top, z, { lit = false, alpha = 1 } = 
     ctx.fillRect(cx - iw * 0.7, cy - h * 0.62 + ih * 0.3, ww, wh);
     ctx.fillRect(cx + iw * 0.42, cy - h * 0.62 + ih * 0.3, ww, wh);
   }
-  text(ctx, def.name, cx, cy - ih - h + ih, { size: Math.max(9, Math.round(12 * z)), align: 'center', color: '#1d1826', maxW: iw * 1.7 });
-  ctx.restore();
+  if (z >= 0.5) text(ctx, def.name, cx, cy - ih - h + ih, { size: Math.max(9, Math.round(12 * z)), align: 'center', color: '#1d1826', maxW: iw * 1.7 }); // 小さすぎて読めないときは描かない
+  if (faded) ctx.restore();
 }
 
 export class TownScene {
@@ -156,6 +159,9 @@ export class TownScene {
     this.chooserPage = 0;
     this.confirmRemove = false;
     this.walkers = {}; // 住民 id → { x, y, tx, ty, inside, act, say, sayT }
+    this.rev = 0; // 設置物を動かすたびに増やす（地面の作り置きを作り直す目印）
+    this.ground = null; // 地面と、地面に敷くものを描いておいた絵
+    this.facts = townFacts(game.state); // 街のようす（1秒に1回だけ作り直す）
     tickTown(game.state);
     const n = townSize(game.state);
     this.cam.zoom = n <= 8 ? 1 : Math.max(0.45, 8 / n + 0.1);
@@ -190,7 +196,7 @@ export class TownScene {
   // 時間割から、住民それぞれの行き先を決める（家・店・食事の店・お気に入りの場所）
   planWalkers() {
     const st = this.game.state;
-    const facts = townFacts(st);
+    const facts = (this.facts = townFacts(st));
     const now = new Date();
     const seen = {};
     this.station = facilityOpen(st, 'station');
@@ -309,6 +315,7 @@ export class TownScene {
       if (st.orbs < def.cost) { game.toast('霊玉が足りません'); return; }
       st.orbs -= def.cost;
       st.town.cells.push(newCell(st, def.id, g.x, g.y, { product: def.products ? def.products[0] : null }));
+      this.rev++;
       game.sfx('deploy');
       game.save();
     } else if (this.mode === 'move') {
@@ -316,6 +323,7 @@ export class TownScene {
       if (cellAt(st, g.x, g.y)) { game.toast('そこには、もう何かがあります'); return; }
       this.selected.x = g.x;
       this.selected.y = g.y;
+      this.rev++;
       this.mode = 'view';
       this.tick = 1;
       game.sfx('deploy');
@@ -343,6 +351,7 @@ export class TownScene {
     collectCell(st, cell);
     st.town.cells = st.town.cells.filter((c) => c !== cell);
     st.orbs += Math.floor(BUILDING_BY_ID[cell.type].cost * T.refundRatio);
+    this.rev++;
     this.selected = null;
     this.confirmRemove = false;
     this.tick = 1;
@@ -368,6 +377,55 @@ export class TownScene {
   }
 
   // ---- 描画 ----
+  // 地面のマスと、地面に敷くもの（道・池・草むら・線路）は、1枚の絵に描いておいて毎フレームはそれを貼るだけにする。
+  // 設置物を動かしたとき・拡大率が変わったとき・画像が届いたときだけ作り直す。大きすぎるときは作り置きせず直接描く。
+  drawGround(ctx, n, z) {
+    const st = this.game.state;
+    const hw = (T.tileW / 2) * z;
+    const hh = (T.tileH / 2) * z;
+    const w = Math.ceil(n * hw * 2) + 4;
+    const h = Math.ceil(n * hh * 2 + 18 * z) + 4;
+    const tiles = (g, ox, oy, visible) => {
+      for (let gx = 0; gx < n; gx++) {
+        for (let gy = 0; gy < n; gy++) {
+          const x = ox + (gx - gy) * hw;
+          const y = oy + (gx + gy) * hh;
+          if (visible && !visible(x, y)) continue;
+          diamond(g, x, y, hw, hh);
+          g.fillStyle = (gx + gy) % 2 ? '#4f8a4a' : '#579252'; // 白いキャラクターが見えるよう、やや暗めの緑
+          g.fill();
+        }
+      }
+      // 地面の厚み
+      g.fillStyle = '#5a4a38';
+      g.beginPath();
+      g.moveTo(ox - n * hw, oy + n * hh); g.lineTo(ox, oy + n * hh * 2); g.lineTo(ox + n * hw, oy + n * hh);
+      g.lineTo(ox + n * hw, oy + n * hh + 18 * z); g.lineTo(ox, oy + n * hh * 2 + 18 * z); g.lineTo(ox - n * hw, oy + n * hh + 18 * z);
+      g.fill();
+    };
+    const o = this.origin();
+    if (w > 4096 || h > 4096) {
+      tiles(ctx, o.x, o.y, (x, y) => x > -hw * 2 && x < W + hw * 2 && y > -hh * 2 && y < H + hh * 2);
+      return false;
+    }
+    const moveUid = this.mode === 'move' && this.selected ? this.selected.uid : 0;
+    const key = `${n}|${z}|${this.rev}|${moveUid}|${st.town.cells.length}|${imagesLoaded()}`;
+    if (!this.ground || this.ground.key !== key) {
+      const canvas = this.ground ? this.ground.canvas : document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const g = canvas.getContext('2d');
+      tiles(g, n * hw + 2, 2, null);
+      for (const c of st.town.cells) {
+        const def = BUILDING_BY_ID[c.type];
+        if (def.kind === 'ground' && c.uid !== moveUid) drawBuilding(g, def, n * hw + 2 + (c.x - c.y) * hw, 2 + (c.x + c.y) * hh, z);
+      }
+      this.ground = { key, canvas };
+    }
+    ctx.drawImage(this.ground.canvas, o.x - n * hw - 2, o.y - 2);
+    return true;
+  }
+
   draw(ctx) {
     const game = this.game;
     const st = game.state;
@@ -380,24 +438,7 @@ export class TownScene {
     const onScreen = (p) => p.x > -hw * 2 && p.x < W + hw * 2 && p.y > -160 * z && p.y < H + hh * 2;
 
     drawSky(ctx, tod, 0, 0, W, H);
-    // 地面（画面の外は描かない）
-    for (let gx = 0; gx < n; gx++) {
-      for (let gy = 0; gy < n; gy++) {
-        const p = this.toScreen(gx, gy);
-        if (!onScreen(p)) continue;
-        diamond(ctx, p.x, p.y, hw, hh);
-        ctx.fillStyle = (gx + gy) % 2 ? '#4f8a4a' : '#579252'; // 白いキャラクターが見えるよう、やや暗めの緑
-        ctx.fill();
-      }
-    }
-    const pl = this.toScreen(0, n);
-    const pb = this.toScreen(n, n);
-    const pr = this.toScreen(n, 0);
-    ctx.fillStyle = '#5a4a38';
-    ctx.beginPath();
-    ctx.moveTo(pl.x, pl.y); ctx.lineTo(pb.x, pb.y); ctx.lineTo(pr.x, pr.y);
-    ctx.lineTo(pr.x, pr.y + 18 * z); ctx.lineTo(pb.x, pb.y + 18 * z); ctx.lineTo(pl.x, pl.y + 18 * z);
-    ctx.fill();
+    const baked = this.drawGround(ctx, n, z);
 
     // 地面に敷くもの → 建物と住民（奥から手前へ）
     const marks = [];
@@ -417,8 +458,9 @@ export class TownScene {
           ctx.stroke();
         }
       };
-      if (def.kind === 'ground') drawOne();
-      else {
+      if (def.kind === 'ground') {
+        if (!baked || moving || this.selected === c) drawOne(); // ふだんは作り置きの絵に入っている
+      } else {
         things.push({ depth: c.x + c.y, draw: drawOne });
         if (def.kind === 'house' || def.kind === 'shop') marks.push({ c, p, def });
       }
@@ -457,7 +499,7 @@ export class TownScene {
       const top = m.p.y + hh - m.def.height * z - hh * 0.9;
       const c = m.c;
       if (m.def.kind === 'shop') {
-        const act = c.worker ? activityOf(st, c.worker, now) : null;
+        const act = c.worker ? activityAt(c.worker, true, now) : null; // 店員は働き手なので、店を探し直さずに引ける
         const open = act === 'work';
         if (lit && open) {
           ctx.fillStyle = 'rgba(255,211,92,0.22)';
@@ -466,7 +508,7 @@ export class TownScene {
           ctx.fill();
         }
         const label = !c.worker ? '閉店' : open ? '営業中' : act === 'lunch' ? '昼休み' : '準備中';
-        text(ctx, label, m.p.x + hw * 0.1, top - 4 * z, { size: Math.round(13 * z), align: 'center', color: !c.worker ? '#ff9a8a' : open ? '#ffd35c' : '#c9c0da', outline: true });
+        if (z >= 0.5 || !c.worker) text(ctx, label, m.p.x + hw * 0.1, top - 4 * z, { size: Math.round(13 * z), align: 'center', color: !c.worker ? '#ff9a8a' : open ? '#ffd35c' : '#c9c0da', outline: true });
         if (c.stock > 0) {
           // たまった品物（タップで受け取る）
           const bx = m.p.x - hw * 0.55;
@@ -593,7 +635,7 @@ export class TownScene {
       if (who) {
         const y = IDK_BY_ID[who];
         const act = activityOf(st, who);
-        const m = mood(st, who);
+        const m = mood(st, who, this.facts);
         drawIdk(ctx, { id: who, form: st.idk[who].form, name: idkName(st, who), color: y.color, x: 50, y: 652, r: 28 });
         text(ctx, `${role}: ${idkName(st, who)}${isShop(cell) ? `（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}）` : ''}`, 92, 626, { size: 19, maxW: 470 });
         text(ctx, `いま: ${ACTIVITY_NAMES[act]}　機嫌 ${m.level}/${m.max}　休日 ${holidayText(who)}曜`, 92, 654, { size: 15, bold: false, color: '#ffd35c', maxW: 470 });
@@ -601,7 +643,7 @@ export class TownScene {
           text(ctx, def.effect, 92, 688, { size: 15, bold: false, color: '#bfeaff', maxW: 470 });
         } else if (isShop(cell)) {
           const p = production(cell);
-          const rate = productionRate(st, cell);
+          const rate = productionRate(st, cell, this.facts);
           const left = cell.stock >= p.cap ? 'いっぱい' : act === 'work' ? `次まで ${Math.ceil((p.time - cell.progress) / rate)}秒` : '勤務時間に作る';
           drawItem(ctx, p.id, 106, 690, 13);
           text(ctx, `${p.name}  ${cell.stock}/${p.cap}　${left}（速さ×${rate.toFixed(2)}）`, 128, 690, { size: 16, color: '#bfeaff', maxW: 430 });

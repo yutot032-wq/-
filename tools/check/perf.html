@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><base href="../../"></head><body>
+<!-- 速さの計測用（実時間で測るため、tools/check/index.html とは別に持つ）。使い方: tools/perf.sh -->
+<canvas id="game" width="1280" height="720"></canvas><div id="rotate"></div>
+<div id="transfer" style="display:none"><textarea id="transfer-code"></textarea><div id="transfer-msg"></div><button id="transfer-export"></button><button id="transfer-copy"></button><button id="transfer-import"></button><button id="transfer-close"></button></div>
+<pre id="log"></pre>
+<script>localStorage.clear();</script>
+<script type="module">
+import './js/main.js';
+import run from './tools/check/perf.js';
+const g = window.__game, ui = window.__ui;
+const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+const frames = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) g.step(dt); };
+const tap = (label) => { frames(1); if (!ui.tapLabel(label)) throw new Error('ボタンが無い: ' + label); frames(1); };
+try { run({ g, ui, frames, tap, log }); } catch (e) { log('FAIL ' + (e.stack || e)); }
+</script></body></html>

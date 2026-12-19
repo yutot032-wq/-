@@ -22,10 +22,18 @@ export class HomeScene {
     this.lineIndex = 0;
     tickTown(game.state);
     ensureRumors(game.state);
+    this.refresh();
+  }
+  // ヒントとお知らせの印は、1秒に1回だけ調べる（毎フレーム調べ直さない）
+  refresh() {
+    const st = this.game.state;
+    this.info = { hint: nextHint(st), stock: pendingStock(st) > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
+    this.infoT = 1;
   }
   update(dt) {
     this.t += dt;
     if (this.speechT > 0) this.speechT -= dt;
+    if ((this.infoT -= dt) <= 0) this.refresh();
   }
   draw(ctx) {
     const game = this.game;
@@ -89,12 +97,12 @@ export class HomeScene {
     drawOrbs(ctx, st.orbs, W - 20, 31);
 
     // ボタン
-    const canForm = ownedIds(st).some((id) => formCheck(st, id).ok);
+    const { canForm, stock, hint: hintText } = this.info;
     const bx = 830;
     ui.button(ctx, { x: bx, y: 76, w: 420, h: 96 }, '仲間を探す', () => game.go('rumor'), { size: 38, fill: '#5a7a4a', badge: st.rumorsNew });
     ui.button(ctx, { x: bx, y: 184, w: 420, h: 96 }, '人間を攻める', () => game.go('map'), { size: 38, fill: '#b0503f', enabled: game.hasScene('map') });
     const small = [
-      ['街', 'town', pendingStock(st) > 0],
+      ['街', 'town', stock],
       ['編成', 'formation', false],
       ['育成', 'training', canForm],
       ['図鑑', 'zukan', false],
@@ -109,7 +117,7 @@ export class HomeScene {
     const hint = { x: 20, y: 640, w: 790, h: 64 };
     panel(ctx, hint, { fill: 'rgba(15,10,25,0.8)', radius: 10 });
     text(ctx, 'ヒント', hint.x + 16, hint.y + 32, { size: 16, color: '#ffd35c' });
-    wrapText(ctx, nextHint(st), hint.x + 78, hint.y + 22, hint.w - 92, 24, { size: 17 });
+    wrapText(ctx, hintText, hint.x + 78, hint.y + 22, hint.w - 92, 24, { size: 17 });
 
     if (st.tutorial < TUTORIAL.length) {
       ui.block(ctx, 0.45);

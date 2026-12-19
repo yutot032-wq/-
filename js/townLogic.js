@@ -66,11 +66,13 @@ export function assignWorker(state, cell, id, now = Date.now()) {
 // ================= 1日の時間割（IDKごと。data/idk.js の life） =================
 const inRange = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 // 食事の時刻（いちばん長い勤務のまんなか）
+const mealCache = {};
 export function mealHour(id) {
+  if (mealCache[id] != null) return mealCache[id];
   const blocks = IDK_BY_ID[id].life.work;
   const len = ([a, b]) => (b - a + 24) % 24;
   const [a, b] = blocks.reduce((m, w) => (len(w) > len(m) ? w : m));
-  return (a + Math.floor(len([a, b]) / 2)) % 24;
+  return (mealCache[id] = (a + Math.floor(len([a, b]) / 2)) % 24);
 }
 export function holidayText(id) {
   return IDK_BY_ID[id].life.holidays.map((d) => WEEKDAYS[d]).join('・');

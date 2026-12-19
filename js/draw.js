@@ -3,6 +3,9 @@ import { ROLES } from '../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../data/items.js';
 
 const cache = new Map();
+let loaded = 0;
+// これまでに読み込めた画像の数（作り置きした絵を、画像が届いたときに作り直す目印に使う）
+export const imagesLoaded = () => loaded;
 
 // 画像を読み込む。まだ読めていない・ファイルが無い場合は null を返す。
 export function getImage(path) {
@@ -11,7 +14,7 @@ export function getImage(path) {
     e = { img: null, ok: false };
     if (typeof Image !== 'undefined') {
       e.img = new Image();
-      e.img.onload = () => { e.ok = true; };
+      e.img.onload = () => { e.ok = true; loaded++; };
       e.img.src = path;
     }
     cache.set(path, e);
@@ -75,19 +78,49 @@ function outlined(img, key, dark = false) {
   return o;
 }
 
-export const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
-
-export function font(ctx, px, bold = true) {
-  ctx.font = `${bold ? 'bold ' : ''}${px}px ${FONT}`;
+// 縁取りつきの画像を、表示する大きさに近い大きさまで縮めたもの（64・128・256…の段階で作り置き）。
+// 500px 四方の絵を毎回小さく描くより速く、縮小もきれいになる。
+function shrunk(o, px) {
+  let size = 64;
+  while (size < px && size < o.canvas.width) size *= 2;
+  if (size >= o.canvas.width) return o.canvas;
+  o.small ||= {};
+  let c = o.small[size];
+  if (!c) {
+    c = o.small[size] = document.createElement('canvas');
+    c.width = size;
+    c.height = Math.round((size * o.canvas.height) / o.canvas.width);
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(o.canvas, 0, 0, c.width, c.height);
+  }
+  return c;
 }
 
-// 文字を1行描く。opts: size, color, align, bold, maxW, outline
+export const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
+
+// 文字の指定は作り置きする（毎回つくると、1フレームに何百回も文字列を組み立てることになる）
+const fontCache = new Map();
+export function font(ctx, px, bold = true) {
+  const key = bold ? px : -px;
+  let f = fontCache.get(key);
+  if (!f) fontCache.set(key, (f = `${bold ? 'bold ' : ''}${px}px ${FONT}`));
+  ctx.font = f;
+}
+
+// 文字を1行描く。opts: size, color, align, bold, maxW, outline, alpha
 export function text(ctx, str, x, y, { size = 20, color = '#f4efe6', align = 'left', bold = true, maxW, outline = false, alpha = 1 } = {}) {
-  ctx.save();
-  ctx.globalAlpha *= alpha;
   font(ctx, size, bold);
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
+  if (!outline && alpha === 1) {
+    // ふつうの文字（大半はこれ）は、状態の保存と復元をはぶいて速く描く
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y, maxW);
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha *= alpha;
   if (outline) {
     ctx.lineWidth = 4;
     ctx.lineJoin = 'round';
@@ -100,19 +133,31 @@ export function text(ctx, str, x, y, { size = 20, color = '#f4efe6', align = 'le
 }
 
 // 幅に合わせて折り返して描く。次の行の y を返す。
-export function wrapText(ctx, str, x, y, maxW, lineH, opts = {}) {
-  font(ctx, opts.size || 20, opts.bold ?? false);
+// 折り返しの位置は一度計算したらおぼえておく（同じ文を毎フレーム1文字ずつ測り直さない）。
+const wrapCache = new Map();
+function wrapLines(ctx, str, maxW, size, bold) {
+  const key = `${size}|${bold}|${maxW}|${str}`;
+  let lines = wrapCache.get(key);
+  if (lines) return lines;
+  font(ctx, size, bold);
+  lines = [];
   let line = '';
   for (const ch of str) {
     // 行の頭に句読点やとじ括弧が来ないようにする
     if (ch === '\n' || (ctx.measureText(line + ch).width > maxW && !'、。）」！？…'.includes(ch))) {
-      text(ctx, line, x, y, { bold: false, ...opts });
-      y += lineH;
+      lines.push(line);
       line = ch === '\n' ? '' : ch;
     } else line += ch;
   }
-  if (line) {
-    text(ctx, line, x, y, { bold: false, ...opts });
+  if (line) lines.push(line);
+  if (wrapCache.size > 400) wrapCache.clear();
+  wrapCache.set(key, lines);
+  return lines;
+}
+export function wrapText(ctx, str, x, y, maxW, lineH, opts = {}) {
+  const o = { bold: false, ...opts };
+  for (const line of wrapLines(ctx, str, maxW, o.size || 20, o.bold)) {
+    text(ctx, line, x, y, o);
     y += lineH;
   }
   return y;
@@ -202,7 +247,8 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     // 暗い色の部分（毛・黒髪など）が暗い背景に沈まないよう、外側に細い白い縁取りを付けて描く
     const o = outlined(img, key, sil);
     const k = (r * 2.6) / img.width;
-    ctx.drawImage(o.canvas, -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, o.canvas.width * k, o.canvas.height * k);
+    const w = o.canvas.width * k;
+    ctx.drawImage(shrunk(o, w * Math.abs(ctx.getTransform().a)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
     ctx.restore();
     return;
   }

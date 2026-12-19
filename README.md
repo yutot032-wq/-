@@ -60,6 +60,7 @@ node tools/sim.mjs                     # 腕試しを「ルールを3つ守る�
 ```
 tools/check.sh                # 画面を自動操作して、腕試し・侵攻・街・育成の流れを確かめる（要: 上の http.server と Chrome）
 tools/shot.sh 出力先 trial.js home   # 途中の画面を画像にする
+tools/perf.sh                 # 各画面の1フレームあたりの描画時間を測る（大きな街・戦闘など）
 ```
 
 ## フォルダ
