@@ -319,7 +319,11 @@ export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = 
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(facing, 1);
-    ctx.drawImage(sil ? silhouette(img, `h_${id}`) : img, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+    // 縦横の比を保ったまま、枠（r×2.6 の正方形）に収める。足元をそろえる。
+    const k = (r * 2.6) / Math.max(img.width, img.height);
+    const w = img.width * k;
+    const h = img.height * k;
+    ctx.drawImage(sil ? silhouette(img, `h_${id}`) : img, -w / 2, r * 1.3 - h, w, h);
     ctx.restore();
     return;
   }
