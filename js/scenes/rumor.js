@@ -28,7 +28,7 @@ export class RumorScene {
     ctx.fillRect(0, 0, W, H);
     // 掲示板の板
     panel(ctx, { x: 30, y: 76, w: W - 60, h: 540 }, { fill: '#8a6a48', stroke: '#4a3424', radius: 10 });
-    drawHeader(ctx, game, '噂掲示板');
+    drawHeader(ctx, game, '仲間のうわさ');
     text(ctx, `いまは${TIME_NAMES[timeOfDay()]}`, 760, 31, { size: 18, color: '#c9c0da', bold: false });
 
     const rumors = st.rumors;
@@ -63,7 +63,7 @@ export class RumorScene {
       text(ctx, '調査が進むと、うわさが増えていきます', 60 + rumors.length * 392 + 188, 340, { size: 18, align: 'center', color: '#d8c8a8', bold: false, maxW: 360 });
     }
 
-    text(ctx, '信憑度が低いうわさは、ガセのことがある（そのかわり報酬は多め）', 60, 650, { size: 17, color: '#d8c8a8', bold: false });
+    text(ctx, '信憑度が低いうわさは、ガセ（何も出ない・人間の待ち伏せ）のことがある。そのかわり報酬は多め', 60, 650, { size: 17, color: '#d8c8a8', bold: false });
     const cost = CONFIG.rumor.refreshCost;
     ui.button(ctx, { x: 880, y: 630, w: 360, h: 60 }, `噂を集めなおす（霊玉${cost}）`, () => {
       st.orbs -= cost;
@@ -99,12 +99,12 @@ export class RumorScene {
       const d = IDK_BY_ID[id];
       drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: p.x + 80 + i * 84, y: p.y + 350, r: 32 });
     });
-    text(ctx, '車に積む道具', p.x + 500, p.y + 290, { size: 20, color: '#ffd35c' });
+    text(ctx, '朧車に積む道具', p.x + 500, p.y + 290, { size: 20, color: '#ffd35c' });
     const tools = st.loadout.filter((id) => (st.items[id] || 0) > 0);
     tools.forEach((id, i) => {
       drawItem(ctx, id, p.x + 536 + i * 120, p.y + 345, 28);
       text(ctx, `${ITEM_BY_ID[id].name}`, p.x + 536 + i * 120, p.y + 390, { size: 14, align: 'center', bold: false, maxW: 110 });
-      text(ctx, `×${Math.min(st.items[id], CONFIG.itemCarry)}`, p.x + 536 + i * 120, p.y + 410, { size: 14, align: 'center', color: '#c9c0da', bold: false });
+      text(ctx, `×${Math.min(st.items[id], CONFIG.rules.itemCarry)}`, p.x + 536 + i * 120, p.y + 410, { size: 14, align: 'center', color: '#c9c0da', bold: false });
     });
     if (!tools.length) text(ctx, '（なにも積んでいない）', p.x + 500, p.y + 345, { size: 18, color: '#c9c0da', bold: false });
 

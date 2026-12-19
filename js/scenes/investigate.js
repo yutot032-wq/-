@@ -6,7 +6,7 @@ import { EVIDENCE_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
 import { applyNothingResult, rollEvidence } from '../progress.js';
 import { addEvidence, zukanEntry } from '../state.js';
-import { drawCar, drawItem, drawIdk, panel, text, wrapText } from '../draw.js';
+import { drawCar, drawHuman, drawIdk, drawItem, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -22,7 +22,7 @@ export class InvestigateScene {
     this.game = game;
     this.rumor = rumor;
     this.site = TRIALS[rumor.idkId].site;
-    this.actualId = rumor.truth === 'nothing' ? null : rumor.actualId;
+    this.actualId = rumor.truth === 'real' ? rumor.idkId : null; // ガセ（何も出ない・人間の待ち伏せ）なら null
     this.phase = 'travel';
     this.t = 0;
     this.picksLeft = INV.picks;
@@ -105,7 +105,7 @@ export class InvestigateScene {
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.stroke();
-    text(ctx, '未確認大都市', pts[0][0], pts[0][1] + 50, { size: 20, align: 'center' });
+    text(ctx, '隠れ里', pts[0][0], pts[0][1] + 50, { size: 20, align: 'center' });
     panel(ctx, { x: pts[0][0] - 30, y: pts[0][1] - 26, w: 60, h: 46 }, { fill: '#5a4a80' });
     // 現場の印
     const [ex, ey] = pts[pts.length - 1];
@@ -201,19 +201,21 @@ export class InvestigateScene {
         ctx.stroke();
       }
     }
-    const y = this.actualId ? IDK_BY_ID[this.actualId] : IDK_BY_ID[this.rumor.idkId];
+    const ambush = this.rumor.truth === 'ambush';
+    const y = IDK_BY_ID[this.rumor.idkId];
     if (this.step === 2 && !failed) {
       const x = -100 + Math.min(1, p) * (W + 200);
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x, y: 380, r: 80, facing: 1, silhouette: true });
     }
     if (this.step === 3) {
       const s = Math.min(1, p * 2.5);
-      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
+      if (ambush) for (let i = -1; i <= 1; i++) drawHuman(ctx, { id: 'hunter', name: '人間', color: '#6a8a5a', x: W / 2 + i * 150, y: 370 - Math.sin(this.t * 2 + i) * 6, r: 40 + 40 * s, facing: -1 });
+      else drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
     }
 
     let msg = STEPS[this.step];
     if (failed) msg = this.step === 1 ? '…ただの風だったようだ。' : '…近所の猫だったようだ。';
-    if (this.step === 3) msg = this.rumor.truth === 'other' ? `うわさと違う！ ${y.name}だ！` : `${y.name}があらわれた！`;
+    if (this.step === 3) msg = ambush ? 'うわさはガセ！ 人間の待ち伏せだ！' : `${y.name}があらわれた！`;
     text(ctx, msg, W / 2, 130, { size: 40, align: 'center', outline: true, color: this.step === 3 ? '#ffb0a0' : '#f4efe6' });
     ['気配', '物音', '影', '出現'].forEach((label, i) => {
       text(ctx, label, W / 2 - 180 + i * 120, 600, { size: 20, align: 'center', color: i <= this.step ? '#ffd35c' : '#4a4460' });
@@ -229,8 +231,9 @@ export class InvestigateScene {
     } else if (this.step === 3) {
       if (this.stepT > 0.6) {
         ui.button(ctx, { x: W / 2 - 160, y: 640, w: 320, h: 64 }, '戦う', () => {
+          if (ambush) { game.go('battle', { mode: 'invasion', stageId: `ambush-${this.rumor.chapter}` }); return; }
           zukanEntry(game.state, this.actualId).seen = true;
-          game.go('battle', { rumor: this.rumor, bossId: this.actualId });
+          game.go('battle', { mode: 'trial', rumor: this.rumor, bossId: this.actualId });
         }, { size: 28, fill: '#b0503f' });
       }
     } else {

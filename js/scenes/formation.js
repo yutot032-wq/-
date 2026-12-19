@@ -1,4 +1,4 @@
-// 編成: 出撃する怪異（最大5体）と、車に積む道具（最大3種）。
+// 編成: 出撃する怪異（最大5体）と、朧車に積む道具（最大3種）。
 import { CONFIG } from '../../data/config.js';
 import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
@@ -77,8 +77,8 @@ export class FormationScene {
 
     // 道具
     const tx = 800;
-    text(ctx, `車に積む道具（${st.loadout.length}/${CONFIG.loadoutMax}種類）`, tx, 92, { size: 20, color: '#ffd35c' });
-    text(ctx, `1回の戦闘で、1種類につき${CONFIG.itemCarry}個まで使える`, tx, 120, { size: 15, color: '#c9c0da', bold: false });
+    text(ctx, `朧車に積む道具（${st.loadout.length}/${CONFIG.loadoutMax}種類）`, tx, 92, { size: 20, color: '#ffd35c' });
+    text(ctx, `1回の戦闘で、1種類につき${CONFIG.rules.itemCarry}個まで使える`, tx, 120, { size: 15, color: '#c9c0da', bold: false });
     const tools = ITEMS.filter((it) => it.tool);
     tools.forEach((it, i) => {
       const r = { x: tx + (i % 3) * 150, y: 140 + Math.floor(i / 3) * 112, w: 140, h: 102 };

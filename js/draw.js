@@ -66,7 +66,8 @@ export function wrapText(ctx, str, x, y, maxW, lineH, opts = {}) {
   font(ctx, opts.size || 20, opts.bold ?? false);
   let line = '';
   for (const ch of str) {
-    if (ch === '\n' || ctx.measureText(line + ch).width > maxW) {
+    // 行の頭に句読点やとじ括弧が来ないようにする
+    if (ch === '\n' || (ctx.measureText(line + ch).width > maxW && !'、。）」！？…'.includes(ch))) {
       text(ctx, line, x, y, { bold: false, ...opts });
       y += lineH;
       line = ch === '\n' ? '' : ch;

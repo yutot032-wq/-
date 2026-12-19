@@ -18,7 +18,7 @@ export class TitleScene {
   start() {
     this.game.state = newState();
     this.game.save();
-    this.game.go('home');
+    this.game.go('story', { id: 'opening', next: { scene: 'home' } }); // 冒頭の紙芝居（飛ばせる）
   }
   draw(ctx) {
     const game = this.game;
@@ -38,7 +38,7 @@ export class TitleScene {
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 90 + i * 122, y: H - 60 + Math.sin(this.t * 1.5 + i) * 6, r: 34, silhouette: true });
     });
     text(ctx, CONFIG.title, W / 2, 170, { size: 96, align: 'center', color: '#f4efe6', outline: true });
-    text(ctx, '怪異だけが住む街を、つくろう。', W / 2, 250, { size: 26, align: 'center', color: '#c9c0da', bold: false });
+    text(ctx, 'IDKだけの隠れ里を、大都市へ。', W / 2, 250, { size: 26, align: 'center', color: '#c9c0da', bold: false });
 
     const saved = hasSave();
     ui.button(ctx, { x: W / 2 - 170, y: 320, w: 340, h: 70 }, 'つづきから', () => {

@@ -1,0 +1,111 @@
+// 侵攻の地図: 章とステージの選択。
+import { CONFIG } from '../../data/config.js';
+import { CHAPTERS, STAGES, nightStage } from '../../data/stages.js';
+import { ENEMY_BY_ID } from '../../data/enemies.js';
+import { IDK_BY_ID } from '../../data/idk.js';
+import { allCleared, currentChapter, stageOpen } from '../progress.js';
+import { idkName } from '../state.js';
+import { drawHuman, drawIdk, drawOrb, drawRole, panel, text } from '../draw.js';
+import { ui, drawHeader } from '../ui.js';
+
+const W = CONFIG.screen.w;
+const H = CONFIG.screen.h;
+
+export class MapScene {
+  constructor(game, args = {}) {
+    this.game = game;
+    this.t = 0;
+    const st = game.state;
+    this.chapter = args.chapter || currentChapter(st);
+    this.night = !!args.night && allCleared(st);
+    this.selected = null;
+    // 章に初めて入るときは、短い紙芝居を先に見せる
+    const key = `ch${currentChapter(st)}_start`;
+    if (!st.story[key] && !allCleared(st)) game.go('story', { id: key, next: { scene: 'map' } });
+  }
+  update(dt) { this.t += dt; }
+  draw(ctx) {
+    const game = this.game;
+    const st = game.state;
+    const cur = currentChapter(st);
+    const done = allCleared(st);
+    ctx.fillStyle = this.night ? '#101020' : '#26352e';
+    ctx.fillRect(0, 0, W, H);
+    drawHeader(ctx, game, this.night ? '深夜の侵攻' : '人間を攻める');
+
+    // 章の選択
+    CHAPTERS.forEach((ch, i) => {
+      const open = ch.n <= cur;
+      const r = { x: 24 + i * 208, y: 76, w: 198, h: 64 };
+      ui.button(ctx, r, open ? `第${ch.n}章 ${ch.name}` : `第${ch.n}章 ？？？`, () => { this.chapter = ch.n; this.selected = null; }, { size: 18, fill: this.chapter === ch.n ? '#b0503f' : '#3d3552', enabled: open, id: `章${ch.n}` });
+    });
+    if (done) {
+      ui.button(ctx, { x: W - 216, y: 76, w: 196, h: 64 }, this.night ? '昼の侵攻へ' : '深夜の侵攻へ', () => { this.night = !this.night; this.selected = null; }, { size: 20, fill: '#2b3b78', id: '深夜切替' });
+    }
+
+    // ステージ（道でつなぐ）
+    const stages = STAGES.filter((s) => s.chapter === this.chapter).map((s) => (this.night ? nightStage(s) : s));
+    const pos = (i) => ({ x: 140 + i * 250, y: 300 + (i % 2 ? -50 : 40) });
+    ctx.strokeStyle = '#c9b88a';
+    ctx.lineWidth = 12;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    stages.forEach((s, i) => { const p = pos(i); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.stroke();
+    const book = this.night ? st.invasion.night : st.invasion.cleared;
+    stages.forEach((s, i) => {
+      const p = pos(i);
+      const base = STAGES.find((b) => b.id === (s.baseId || s.id));
+      const open = stageOpen(st, base, this.night);
+      const cleared = !!book[base.id];
+      const r = { x: p.x - 100, y: p.y - 60, w: 200, h: 120 };
+      panel(ctx, r, { fill: cleared ? '#3d5048' : open ? '#5a4a80' : '#2a2438', stroke: this.selected === s.id ? '#ffd35c' : 'rgba(255,255,255,0.3)' });
+      ctx.save();
+      if (!open) ctx.globalAlpha = 0.45;
+      text(ctx, `${s.chapter}-${s.index}`, r.x + 14, r.y + 22, { size: 16, color: '#c9c0da' });
+      text(ctx, s.boss ? 'ボス' : '', r.x + r.w - 14, r.y + 22, { size: 16, align: 'right', color: '#ff9a8a' });
+      text(ctx, s.name, p.x, p.y - 6, { size: 20, align: 'center', maxW: r.w - 16 });
+      text(ctx, `目安 レベル${s.level}`, p.x, p.y + 22, { size: 15, align: 'center', bold: false, color: '#c9c0da' });
+      text(ctx, cleared ? '落とした' : open ? '攻められる' : 'まだ行けない', p.x, p.y + 44, { size: 15, align: 'center', color: cleared ? '#6fd08c' : open ? '#ffd35c' : '#8a84a0' });
+      ctx.restore();
+      if (open) ui.hit(r, () => { this.selected = s.id; game.sfx('tap'); }, `ステージ${s.chapter}-${s.index}`);
+    });
+    text(ctx, `落とした拠点 ${Object.keys(st.invasion.cleared).length} / ${STAGES.length}　拠点を落とすと、土地を取り戻して隠れ里が広がる`, 30, 170, { size: 17, bold: false, color: '#d8d0e8' });
+
+    const sel = stages.find((s) => s.id === this.selected);
+    if (sel) this.drawDetail(ctx, sel);
+    else text(ctx, 'ステージをえらんでください', W / 2, 560, { size: 22, align: 'center', color: '#c9c0da', bold: false });
+  }
+
+  drawDetail(ctx, s) {
+    const game = this.game;
+    const st = game.state;
+    const p = { x: 24, y: 440, w: W - 48, h: 262 };
+    panel(ctx, p, { fill: 'rgba(15,10,25,0.9)' });
+    text(ctx, `${s.name}`, p.x + 24, p.y + 34, { size: 28, maxW: 420 });
+    text(ctx, `目安 レベル${s.level}　${s.fortName}を落とせば勝ち`, p.x + 24, p.y + 72, { size: 17, bold: false, color: '#c9c0da', maxW: 440 });
+    drawOrb(ctx, p.x + 36, p.y + 108, 11);
+    text(ctx, `報酬 霊玉 ${s.reward.orbs * (s.night ? CONFIG.rewards.nightMul : 1)}（はじめて落とすと2倍）`, p.x + 54, p.y + 108, { size: 17, color: '#bfeaff', maxW: 400 });
+    // 出てくる人間（会ったことのない相手は影）
+    text(ctx, '出てくる人間', p.x + 24, p.y + 150, { size: 17, color: '#ffd35c' });
+    const ids = [...new Set([...s.spawn.table.map((e) => e.id), ...(s.boss ? [s.boss] : [])])];
+    ids.forEach((id, i) => {
+      const e = ENEMY_BY_ID[id];
+      const seen = st.humans[id] != null;
+      const x = p.x + 54 + i * 76;
+      drawHuman(ctx, { id, name: e.name, color: e.color, x, y: p.y + 200, r: 22, silhouette: !seen });
+      if (seen) drawRole(ctx, e.role, x - 22, p.y + 176, 7);
+      text(ctx, seen ? e.name : '？？？', x, p.y + 240, { size: 12, align: 'center', bold: false, maxW: 74 });
+    });
+    // 出撃する仲間
+    text(ctx, '出撃する仲間', p.x + 520, p.y + 34, { size: 17, color: '#ffd35c' });
+    st.party.forEach((id, i) => {
+      const d = IDK_BY_ID[id];
+      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: p.x + 554 + i * 78, y: p.y + 90, r: 30 });
+      text(ctx, `Lv${st.idk[id].level}`, p.x + 554 + i * 78, p.y + 136, { size: 14, align: 'center', color: st.idk[id].level >= s.level - 2 ? '#c9c0da' : '#ff9a8a' });
+    });
+    ui.button(ctx, { x: p.x + 520, y: p.y + 170, w: 230, h: 72 }, '編成を変える', () => game.go('formation', { returnTo: 'map' }), { size: 22, fill: '#5a4a80' });
+    ui.button(ctx, { x: p.x + 770, y: p.y + 170, w: 230, h: 72 }, '出撃', () => game.go('battle', { mode: 'invasion', stageId: s.id }), { size: 30, fill: '#b0503f' });
+    ui.button(ctx, { x: p.x + 1020, y: p.y + 170, w: 190, h: 72 }, 'とじる', () => { this.selected = null; }, { size: 22 });
+  }
+}

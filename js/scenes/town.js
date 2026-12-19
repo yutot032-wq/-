@@ -4,7 +4,7 @@ import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { TIME_NAMES, isAwake, ownedIds, timeOfDay, idkName } from '../state.js';
-import { canOwn, cellAt, collectAll, collectCell, homeOf, production, tickTown, townSize, wishOk } from '../townLogic.js';
+import { canOwn, cellAt, collectAll, collectCell, homeOf, production, productionRate, tickTown, townSize, wishOk } from '../townLogic.js';
 import { TINT, drawItem, drawOrb, drawSky, drawIdk, getImage, panel, text } from '../draw.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 
@@ -12,6 +12,7 @@ const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const T = CONFIG.town;
 const PALETTE_PER_PAGE = 7;
+const BUILDABLE = BUILDINGS.filter((b) => !b.fixed);
 
 // 色を暗く（f<1）・明るく（f>1）する
 function shade(hex, f) {
@@ -140,6 +141,7 @@ export class TownScene {
     this.page = 0;
     this.chooser = null; // 'owner' | 'product'
     this.confirmRemove = false;
+    this.walkers = {}; // 歩いている住民 id → { x, y, tx, ty, wait }
     tickTown(game.state);
     const n = townSize(game.state);
     this.cam.zoom = n <= 8 ? 1 : Math.max(0.6, 8 / n + 0.1);
@@ -152,6 +154,44 @@ export class TownScene {
       this.tick = 0;
       tickTown(this.game.state);
     }
+    this.updateWalkers(dt);
+  }
+
+  // 起きている住民は街を歩く（建物のないマスと、道・草むらなどの上を、家の近くでうろうろする）
+  walkable(x, y) {
+    const st = this.game.state;
+    const n = townSize(st);
+    if (x < 0 || y < 0 || x >= n || y >= n) return false;
+    const c = cellAt(st, x, y);
+    return !c || (BUILDING_BY_ID[c.type].kind === 'ground' && c.type !== 'pond');
+  }
+  updateWalkers(dt) {
+    const st = this.game.state;
+    const tod = timeOfDay();
+    const seen = {};
+    for (const c of st.town.cells) {
+      if (!c.owner || !isAwake(IDK_BY_ID[c.owner], tod)) continue;
+      seen[c.owner] = true;
+      let w = this.walkers[c.owner];
+      if (!w) w = this.walkers[c.owner] = { x: c.x, y: c.y + 1, tx: c.x, ty: c.y + 1, wait: Math.random() * 2, face: 1 };
+      if (w.wait > 0) { w.wait -= dt; continue; }
+      const dx = w.tx - w.x;
+      const dy = w.ty - w.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.05) {
+        // 次の行き先: となりのマスのうち、歩けて、家から離れすぎない所
+        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ax, ay]) => [Math.round(w.x) + ax, Math.round(w.y) + ay])
+          .filter(([x, y]) => this.walkable(x, y) && Math.abs(x - c.x) + Math.abs(y - c.y) <= 4);
+        if (opts.length) [w.tx, w.ty] = opts[Math.floor(Math.random() * opts.length)];
+        w.wait = Math.random() < 0.3 ? 1 + Math.random() * 2 : 0;
+        continue;
+      }
+      const step = Math.min(d, T.walkSpeed * dt);
+      w.x += (dx / d) * step;
+      w.y += (dy / d) * step;
+      if (Math.abs(dx - dy) > 0.01) w.face = dx - dy > 0 ? 1 : -1;
+    }
+    for (const id of Object.keys(this.walkers)) if (!seen[id]) delete this.walkers[id];
   }
 
   // ---- 座標 ----
@@ -286,15 +326,14 @@ export class TownScene {
     ctx.lineTo(pr.x, pr.y + 18 * z); ctx.lineTo(pb.x, pb.y + 18 * z); ctx.lineTo(pl.x, pl.y + 18 * z);
     ctx.fill();
 
-    // 建物と住民（奥から手前へ）
-    const cells = [...st.town.cells].sort((a, b) => a.x + a.y - (b.x + b.y));
+    // 地面に敷くもの → 建物と歩く住民（奥から手前へ）
     const marks = [];
-    for (const kind of ['ground', 'other']) {
-      for (const c of cells) {
-        const def = BUILDING_BY_ID[c.type];
-        if ((def.kind === 'ground') !== (kind === 'ground')) continue;
-        const p = this.toScreen(c.x, c.y);
-        const moving = this.mode === 'move' && this.selected === c;
+    const things = [];
+    for (const c of st.town.cells) {
+      const def = BUILDING_BY_ID[c.type];
+      const p = this.toScreen(c.x, c.y);
+      const moving = this.mode === 'move' && this.selected === c;
+      const drawOne = () => {
         drawBuilding(ctx, def, p.x, p.y, z, { lit, alpha: moving ? 0.4 : 1 });
         if (this.selected === c && this.mode !== 'move') {
           diamond(ctx, p.x, p.y, hw, hh);
@@ -302,20 +341,26 @@ export class TownScene {
           ctx.lineWidth = 3;
           ctx.stroke();
         }
-        if (kind === 'other' && c.owner) {
-          const y = IDK_BY_ID[c.owner];
-          const awake = isAwake(y, tod);
-          if (awake) {
-            // 起きている住民は、家のまわりをうろうろする
-            const wx = p.x + Math.sin(this.t * 0.6 + c.uid) * hw * 0.7;
-            const wy = p.y + hh * 1.9 + Math.cos(this.t * 0.45 + c.uid * 2) * hh * 0.25;
-            const facing = Math.cos(this.t * 0.6 + c.uid) >= 0 ? 1 : -1;
-            drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, name: idkName(st, y.id), color: y.color, x: wx, y: wy - 14 * z - Math.abs(Math.sin(this.t * 5 + c.uid)) * 3 * z, r: 15 * z, facing });
-          }
-          marks.push({ c, p, awake, def });
-        }
+      };
+      if (def.kind === 'ground') drawOne();
+      else {
+        things.push({ depth: c.x + c.y, draw: drawOne });
+        if (c.owner || c.stock > 0) marks.push({ c, p, def, awake: c.owner ? isAwake(IDK_BY_ID[c.owner], tod) : true });
       }
     }
+    for (const [id, w] of Object.entries(this.walkers)) {
+      const y = IDK_BY_ID[id];
+      things.push({
+        depth: w.x + w.y + 0.5,
+        draw: () => {
+          const p = this.toScreen(w.x, w.y);
+          const moving = w.wait <= 0;
+          drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: p.x, y: p.y + hh - 15 * z - (moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 3 * z : 0), r: 15 * z, facing: w.face });
+        },
+      });
+    }
+    things.sort((a, b) => a.depth - b.depth);
+    for (const th of things) th.draw();
     if (TINT[tod]) {
       ctx.fillStyle = TINT[tod];
       ctx.fillRect(0, 0, W, H);
@@ -345,7 +390,7 @@ export class TownScene {
     }
 
     drawHeader(ctx, game, '街');
-    text(ctx, `いまは${TIME_NAMES[tod]}　ドラッグで移動・ピンチ（ホイール）で拡大縮小`, 330, 31, { size: 16, color: '#c9c0da', bold: false });
+    text(ctx, `土地 ${n}×${n}マス（人間の拠点を落とすと広がる）　いまは${TIME_NAMES[tod]}　ドラッグで移動・ピンチ（ホイール）で拡大縮小`, 230, 31, { size: 16, color: '#c9c0da', bold: false });
 
     if (this.mode === 'view') this.drawSideButtons(ctx);
     if (this.mode === 'build') this.drawPalette(ctx);
@@ -364,7 +409,7 @@ export class TownScene {
     const st = game.state;
     const x = W - 232;
     ui.button(ctx, { x, y: 72, w: 220, h: 56 }, '建てる', () => { this.mode = 'build'; this.selected = null; this.buildType = this.buildType || 'road'; }, { size: 22, fill: '#5a4a80' });
-    const pending = st.town.cells.some((c) => c.owner && c.stock > 0);
+    const pending = st.town.cells.some((c) => c.stock > 0);
     ui.button(ctx, { x, y: 136, w: 220, h: 56 }, 'まとめて回収', () => {
       const got = collectAll(st);
       const parts = Object.entries(got).map(([name, n]) => `${name}×${n}`);
@@ -372,17 +417,6 @@ export class TownScene {
       if (parts.length) game.sfx('get');
       game.save();
     }, { size: 22, badge: pending, enabled: pending });
-    const next = st.town.sizeIndex + 1;
-    if (next < T.sizes.length) {
-      const cost = T.expandCosts[next];
-      ui.button(ctx, { x, y: 200, w: 220, h: 56 }, `土地を広げる（${cost}）`, () => {
-        st.orbs -= cost;
-        st.town.sizeIndex = next;
-        game.toast(`土地が ${T.sizes[next]}×${T.sizes[next]} マスに広がりました`);
-        game.sfx('ok');
-        game.save();
-      }, { size: 18, enabled: st.orbs >= cost, id: '土地を広げる' });
-    }
   }
 
   drawPalette(ctx) {
@@ -390,9 +424,9 @@ export class TownScene {
     const bar = { x: 0, y: 590, w: W, h: 130 };
     panel(ctx, bar, { fill: 'rgba(15,10,25,0.92)', radius: 0, stroke: null });
     ui.hit(bar, () => {}, '');
-    const pages = Math.ceil(BUILDINGS.length / PALETTE_PER_PAGE);
+    const pages = Math.ceil(BUILDABLE.length / PALETTE_PER_PAGE);
     ui.button(ctx, { x: 8, y: 606, w: 56, h: 98 }, '◀', () => { this.page = (this.page + pages - 1) % pages; }, { size: 26 });
-    BUILDINGS.slice(this.page * PALETTE_PER_PAGE, (this.page + 1) * PALETTE_PER_PAGE).forEach((def, i) => {
+    BUILDABLE.slice(this.page * PALETTE_PER_PAGE, (this.page + 1) * PALETTE_PER_PAGE).forEach((def, i) => {
       const r = { x: 72 + i * 140, y: 600, w: 132, h: 110 };
       const on = this.buildType === def.id;
       const can = st.orbs >= def.cost;
@@ -425,9 +459,9 @@ export class TownScene {
         drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, name: idkName(st, y.id), color: y.color, x: 50, y: 652, r: 28 });
         text(ctx, `持ち主: ${idkName(st, y.id)}`, 92, 628, { size: 19 });
         const good = wishOk(st, cell);
-        text(ctx, good ? `機嫌: 良い♪（${y.wish.text}）生産が速い` : `機嫌: ふつう（住みたがる場所: ${y.wish.text}）`, 92, 656, { size: 16, bold: false, color: good ? '#ffd35c' : '#c9c0da', maxW: 520 });
+        text(ctx, (good ? `機嫌: 良い♪（${y.wish.text}）` : `機嫌: ふつう（住みたがる場所: ${y.wish.text}）`) + (y.shop === cell.type ? '　得意な店！' : ''), 92, 656, { size: 16, bold: false, color: good ? '#ffd35c' : '#c9c0da', maxW: 520 });
         const p = production(cell);
-        const rate = good ? T.moodSpeed : 1;
+        const rate = productionRate(st, cell);
         const left = cell.stock >= p.cap ? 'いっぱい' : `次まで ${Math.ceil((p.time - cell.progress) / rate)}秒`;
         if (p.id !== 'orbs') drawItem(ctx, p.id, 106, 692, 13);
         else drawOrb(ctx, 106, 692, 10);
@@ -435,6 +469,11 @@ export class TownScene {
       } else {
         text(ctx, '持ち主がいません。怪異に与えると、ものを作ってくれます。', 24, 640, { size: 18, bold: false, color: '#c9c0da', maxW: 620 });
       }
+    } else if (def.auto) {
+      const p = production(cell);
+      text(ctx, '朧車がひとりでに道具を作っている（持ち主はいらない）。', 24, 630, { size: 17, bold: false, color: '#c9c0da', maxW: 540 });
+      drawItem(ctx, p.id, 40, 676, 14);
+      text(ctx, `${p.name}  ${cell.stock}/${p.cap}　${cell.stock >= p.cap ? 'いっぱい' : `次まで ${Math.ceil(p.time - cell.progress)}秒`}`, 64, 676, { size: 17, color: '#bfeaff' });
     } else {
       text(ctx, def.kind === 'ground' ? '地面に敷くもの' : 'かざり・施設', 24, 630, { size: 18, bold: false, color: '#c9c0da' });
     }
@@ -445,8 +484,12 @@ export class TownScene {
       if (def.kind === 'shop' && def.products.length > 1) btns.push(['作るもの', () => { this.chooser = 'product'; }, true]);
       btns.push(['回収', () => this.collect(cell), cell.stock > 0]);
     }
+    if (def.auto) {
+      btns.push(['作るもの', () => { this.chooser = 'product'; }, true]);
+      btns.push(['回収', () => this.collect(cell), cell.stock > 0]);
+    }
     btns.push(['移動', () => { this.mode = 'move'; }, true]);
-    btns.push(['撤去', () => { this.confirmRemove = true; }, true]);
+    if (!def.fixed) btns.push(['撤去', () => { this.confirmRemove = true; }, true]);
     btns.push(['とじる', () => { this.selected = null; }, true]);
     const bw = 92;
     btns.forEach(([label, act, enabled], i) => {

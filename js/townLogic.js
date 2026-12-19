@@ -3,6 +3,7 @@ import { CONFIG } from '../data/config.js';
 import { BUILDING_BY_ID } from '../data/buildings.js';
 import { IDK_BY_ID } from '../data/idk.js';
 import { ITEM_BY_ID } from '../data/items.js';
+import { FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS } from '../data/furniture.js';
 import { addItem } from './state.js';
 
 // 土地の広さ。侵攻でステージを落とすごとに広がる。
@@ -94,19 +95,42 @@ export function productionRate(state, cell) {
 }
 
 // 時間を進めて生産する。ゲームを閉じていた間のぶんも、上限つきで進む。
+// 持ち主がいる家・店では、家具を置くための時間（furnT）もたまる。
 export function tickTown(state, now = Date.now()) {
   const maxDt = CONFIG.town.offlineMaxHours * 3600;
   for (const cell of state.town.cells) {
     const p = production(cell);
-    if (!p || (!cell.owner && !BUILDING_BY_ID[cell.type].auto)) { cell.last = now; continue; }
     const dt = Math.max(0, Math.min(maxDt, (now - (cell.last || now)) / 1000));
     cell.last = now;
+    if (!p) continue;
+    if (cell.owner) cell.furnT = (cell.furnT || 0) + dt;
+    if (!cell.owner && !BUILDING_BY_ID[cell.type].auto) continue;
     if (cell.stock >= p.cap) { cell.progress = 0; continue; }
     cell.progress += dt * productionRate(state, cell);
     const made = Math.min(Math.floor(cell.progress / p.time), p.cap - cell.stock);
     cell.stock += made;
     cell.progress = cell.stock >= p.cap ? 0 : cell.progress - made * p.time;
   }
+}
+
+// その建物に置かれている家具（持ち主が自分で置いたもの＋贈られたもの）。床と壁の置き場の数まで。
+export function furnitureOf(cell) {
+  const own = cell.owner ? IDK_BY_ID[cell.owner].likes.slice(0, Math.floor((cell.furnT || 0) / (CONFIG.town.furnitureMinutes * 60))) : [];
+  const all = [...own.map((id) => ({ id, gift: false })), ...(cell.gifts || []).map((id) => ({ id, gift: true }))];
+  const floor = [];
+  const wall = [];
+  for (const it of all) {
+    const def = FURNITURE_BY_ID[it.id];
+    if (!def) continue;
+    if (def.place === 'floor' && floor.length < FLOOR_SLOTS) floor.push(it);
+    if (def.place === 'wall' && wall.length < WALL_SLOTS) wall.push(it);
+  }
+  return { floor, wall };
+}
+// 家具を贈れるか（置き場が空いているか）
+export function canGift(cell, furnitureId) {
+  const f = furnitureOf(cell);
+  return FURNITURE_BY_ID[furnitureId].place === 'floor' ? f.floor.length < FLOOR_SLOTS : f.wall.length < WALL_SLOTS;
 }
 
 // たまっている生産物の合計（ホームのお知らせ用）

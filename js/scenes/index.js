@@ -11,6 +11,8 @@ import { TownScene } from './town.js';
 import { InteriorScene } from './interior.js';
 import { TrainingScene } from './training.js';
 import { ZukanScene } from './zukan.js';
+import { StoryScene } from './story.js';
+import { MapScene } from './map.js';
 
 export const SCENES = {
   title: TitleScene,
@@ -25,4 +27,6 @@ export const SCENES = {
   interior: InteriorScene,
   training: TrainingScene,
   zukan: ZukanScene,
+  story: StoryScene,
+  map: MapScene,
 };

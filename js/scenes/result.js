@@ -1,8 +1,10 @@
-// 結果画面。守れたルール、仲間化の成否、報酬を出して、ホームへ戻る。
+// 結果画面。腕試しでは守れたルールと仲間化の成否、侵攻では取り戻したものを出す。
 import { CONFIG } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
+import { EVIDENCE_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
-import { drawOrb, drawIdk, panel, text } from '../draw.js';
+import { townSize } from '../townLogic.js';
+import { drawItem, drawOrb, drawIdk, panel, text } from '../draw.js';
 import { ui } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -13,9 +15,16 @@ export class ResultScene {
     this.game = game;
     this.s = summary;
     this.t = 0;
-    if (summary.kind === 'battle' && summary.joined) game.sfx('get');
+    if (summary.joined || (summary.kind === 'invasion' && summary.first)) game.sfx('get');
   }
   update(dt) { this.t += dt; }
+  // 章の終わりや結末では、紙芝居をはさんでからホームへ
+  next() {
+    const s = this.s;
+    if (s.kind === 'invasion' && s.chapterDone && this.game.hasScene('story')) {
+      this.game.go('story', { id: `ch${s.chapterDone}_end`, next: s.ending ? { scene: 'story', args: { id: 'ending', next: { scene: 'home' } } } : { scene: 'home' } });
+    } else this.game.go('home');
+  }
   draw(ctx) {
     const s = this.s;
     const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -25,12 +34,27 @@ export class ResultScene {
     ctx.fillRect(0, 0, W, H);
 
     if (s.kind === 'nothing') {
-      text(ctx, '調査結果: ガセだった', W / 2, 180, { size: 48, align: 'center' });
+      text(ctx, 'うわさはガセだった', W / 2, 180, { size: 48, align: 'center' });
       text(ctx, 'なにも出なかった。まあ、そういう日もある。', W / 2, 260, { size: 24, align: 'center', color: '#c9c0da', bold: false });
       this.reward(ctx, s.orbs, 360);
+    } else if (s.kind === 'invasion') {
+      text(ctx, s.win ? `${s.stageName}を落とした！` : `${s.stageName}: 敗北…`, W / 2, 110, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8', maxW: W - 80 });
+      const q = { x: 240, y: 190, w: 800, h: 190 };
+      panel(ctx, q, { fill: s.win ? 'rgba(90,140,90,0.4)' : 'rgba(15,10,25,0.6)' });
+      let line = '朧車がぼろぼろだ。今日のところは里へ帰ろう。';
+      let sub = '失ったのは、使った道具だけ。育成でレベルを上げるか、仲間を増やして、また攻めよう。';
+      if (s.win && s.ambush) { line = '待ち伏せを返り討ちにした。'; sub = 'うわさはガセだったが、霊玉は手に入った。'; }
+      else if (s.win && s.first && s.landGrew) { line = '土地を取り戻した！'; sub = `隠れ里が ${townSize(this.game.state)}×${townSize(this.game.state)} マスに広がった。`; }
+      else if (s.win && s.first) { line = '人間は逃げ出した。'; sub = 'この調子で、次の拠点も取り返そう。'; }
+      else if (s.win) { line = '人間は逃げ出した。'; sub = s.night ? '深夜の侵攻は、何度でも挑める。' : '一度落とした場所も、何度でも攻められる。'; }
+      text(ctx, line, q.x + 30, q.y + 56, { size: 32, maxW: q.w - 60 });
+      text(ctx, sub, q.x + 30, q.y + 110, { size: 20, bold: false, color: '#d8d0e8', maxW: q.w - 60 });
+      if (s.chapterDone) text(ctx, `第${s.chapterDone}章をすべて落とした！ 新しいうわさが届く。`, q.x + 30, q.y + 154, { size: 20, color: '#ffd35c', maxW: q.w - 60 });
+      this.reward(ctx, s.orbs, 440, s.first ? '（はじめて落とした分は2倍）' : '');
+      this.evidence(ctx, s, 500);
     } else {
       const y = IDK_BY_ID[s.bossId];
-      text(ctx, s.win ? '調査結果: 勝利！' : '調査結果: 敗北…', W / 2, 70, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8' });
+      text(ctx, s.win ? '腕試し: 勝利！' : '腕試し: 敗北…', W / 2, 70, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8' });
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1 });
       text(ctx, y.name, 250, 400, { size: 26, align: 'center' });
 
@@ -49,25 +73,33 @@ export class ResultScene {
       // 仲間化
       const q = { x: 470, y: 340, w: 760, h: 100 };
       panel(ctx, q, { fill: s.joined ? 'rgba(90,140,90,0.5)' : 'rgba(15,10,25,0.6)' });
-      let line = 'ルールを3つとも守って勝つと、かならず仲間になる。';
-      let sub = '現場を調べてルールを知り、もう一度挑もう。';
-      if (s.joined && s.duplicate) { line = `${y.name}が、もう1体仲間になった！`; sub = '同じ怪異が重なると、能力が少し上がる。'; }
-      else if (s.joined) { line = `${y.name}が仲間になった！`; sub = '街に家や店を建てて、住まわせてあげよう。'; }
-      else if (s.win) line = `${y.name}は、仲間にはならなかった…`;
-      else { line = '車がぼろぼろだ。今日のところは帰ろう。'; sub = '仲間を育てたり、道具を用意したりして、また挑もう。'; }
-      text(ctx, line, q.x + 24, q.y + 36, { size: 26, color: s.joined ? '#fff6d8' : '#f4efe6', maxW: q.w - 48 });
+      let line = `${y.name}は「まいった」と言ったが、まだ信用してくれない…`;
+      let sub = 'ルールを3つとも守って勝つと、認められてかならず仲間になる。';
+      if (s.joined && s.duplicate) { line = `${y.name}が、もう1体仲間になった！`; sub = '同じIDKが重なると、能力が少し上がる。'; }
+      else if (s.joined) { line = `${y.name}が認めてくれた。仲間になった！`; sub = '街に家や店を建てて、住まわせてあげよう。'; }
+      else if (!s.win) { line = '朧車がぼろぼろだ。今日のところは里へ帰ろう。'; sub = '失ったのは、使った道具だけ。仲間を育てたり道具を用意したりして、また挑もう。'; }
+      text(ctx, line, q.x + 24, q.y + 36, { size: 24, color: s.joined ? '#fff6d8' : '#f4efe6', maxW: q.w - 48 });
       text(ctx, sub, q.x + 24, q.y + 72, { size: 18, bold: false, color: '#d8d0e8', maxW: q.w - 48 });
 
       this.reward(ctx, s.orbs, 490);
-      let x = W / 2 + 140;
-      if (s.photo) { text(ctx, '証拠「写真」+1', x, 490, { size: 22, color: '#d0d0d8' }); x += 190; }
-      if (s.rankUp) text(ctx, `調査員ランクが ${s.rankUp} に上がった！`, W / 2, 546, { size: 24, align: 'center', color: '#ffd35c' });
+      this.evidence(ctx, s, 540);
     }
-    ui.button(ctx, { x: W / 2 - 170, y: 600, w: 340, h: 76 }, 'ホームへ', () => this.game.go('home'), { size: 28, fill: '#5a4a80' });
+    ui.button(ctx, { x: W / 2 - 170, y: 610, w: 340, h: 76 }, 'ホームへ', () => this.next(), { size: 28, fill: '#5a4a80' });
   }
-  reward(ctx, orbs, y) {
+  reward(ctx, orbs, y, note = '') {
     text(ctx, '報酬', W / 2 - 150, y, { size: 22, color: '#c9c0da' });
     drawOrb(ctx, W / 2 - 60, y, 14);
     text(ctx, `霊玉 +${orbs}`, W / 2 - 36, y, { size: 28, color: '#bfeaff' });
+    if (note) text(ctx, note, W / 2 + 130, y, { size: 16, bold: false, color: '#c9c0da' });
+  }
+  evidence(ctx, s, y) {
+    const list = [];
+    if (s.evidence) list.push(s.evidence);
+    if (s.photo) list.push('photo');
+    list.forEach((ev, i) => {
+      const x = W / 2 - 150 + i * 260;
+      drawItem(ctx, ev, x + 16, y, 16);
+      text(ctx, `証拠「${EVIDENCE_BY_ID[ev].name}」を取り返した`, x + 40, y, { size: 18, color: '#d0d0d8' });
+    });
   }
 }
