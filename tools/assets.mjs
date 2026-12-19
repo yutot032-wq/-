@@ -40,6 +40,7 @@ table('道具・好物・証拠（assets/item/）', '戦闘のボタン、店、
   ...ITEMS.map((i) => [`item/${i.id}.png`, `${i.name}: ${i.desc}`, '128×128 透過']),
   ...EVIDENCE.map((e) => [`item/${e.id}.png`, `証拠「${e.name}」`, '128×128 透過']),
 ]);
+table('内装（assets/interior/）', '家・店の中の背景。店は建物のidと同じ名前。家の部屋は room_house / room_house_b / room_old_house。', [...BUILDINGS.filter((b) => b.kind === 'shop').map((b) => [`interior/${b.id}.png`, `${b.name}の中`, '横長（約16:9）']), ['interior/room_house.png', '家の部屋（1つ目）', '正方形くらい'], ['interior/room_house_b.png', '家の部屋（2つ目。部屋ごとに交互に使う）', '正方形くらい'], ['interior/room_old_house.png', '古い家の部屋', '正方形くらい']]);
 table('背景（assets/bg/）', '戦闘の背景。下の操作欄をのぞいた部分に表示される。地面は下から約90pxの位置。', [
   ...CHAPTERS.map((c) => [`bg/${c.bg}.png`, `侵攻 第${c.n}章「${c.name}」`, '1280×528']),
   ...IDKS.map((y) => [`bg/${y.id}.png`, `腕試し「${y.name}」の現場`, '1280×528']),

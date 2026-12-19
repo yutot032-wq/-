@@ -128,22 +128,29 @@ export class InteriorScene {
       rooms.forEach((room, i) => this.drawRoom(ctx, room, i, rooms.length, tod, now));
       status = who ? this.states[who].status : '';
     } else {
-      this.window(ctx, tod, ROOM.x + 380, 150, 110);
       let here = false; // 店員が、いまこの店の中にいるか
-      // ---- 店: 種類ごとの設備（寝床は無い） ----
-      for (const id of def.interior) {
-        const f = SHOP_FIXTURES[id];
-        drawThing(ctx, id, f, ROOM.x + FIXTURE_X[f.place], FLOOR);
+      // ---- 店: 内装の絵（assets/interior/{建物のid}.png）。無ければ、種類ごとの設備を仮の絵で置く（寝床は無い） ----
+      const bg = getImage(`assets/interior/${cell.type}.png`);
+      if (bg) {
+        // 横幅を合わせ、はみ出す分は天井側を切る
+        const sh = bg.width * (ROOM.h / ROOM.w);
+        ctx.drawImage(bg, 0, bg.height - sh, bg.width, sh, ROOM.x, ROOM.y, ROOM.w, ROOM.h);
+      } else {
+        this.window(ctx, tod, ROOM.x + 380, 150, 110);
+        for (const id of def.interior) {
+          const f = SHOP_FIXTURES[id];
+          drawThing(ctx, id, f, ROOM.x + FIXTURE_X[f.place], FLOOR);
+        }
       }
       const p = production(cell);
-      if (p) for (let i = 0; i < cell.stock; i++) drawItem(ctx, p.id, ROOM.x + 350 + (i % 8) * 28, FLOOR - 96 - Math.floor(i / 8) * 28, 12);
+      if (p) for (let i = 0; i < cell.stock; i++) drawItem(ctx, p.id, ROOM.x + 30 + i * 28, bg ? ROOM.y + ROOM.h - 20 : FLOOR - 96, 12);
       if (who) {
         if (act === 'work') {
           here = true;
           status = '働いている';
           // カウンターの中で、せっせと作る
-          this.person(ctx, who, ROOM.x + 450 + Math.sin(this.t * 1.3) * 40, FLOOR - 118 - Math.abs(Math.sin(this.t * 6)) * 5, 46, Math.cos(this.t * 1.3) >= 0 ? 1 : -1);
-          drawThing(ctx, 'counter', SHOP_FIXTURES.counter, ROOM.x + FIXTURE_X.mid, FLOOR);
+          this.person(ctx, who, ROOM.x + (bg ? 250 : 450) + Math.sin(this.t * 1.3) * 40, FLOOR - (bg ? 40 : 118) - Math.abs(Math.sin(this.t * 6)) * 5, 46, Math.cos(this.t * 1.3) >= 0 ? 1 : -1);
+          if (!bg) drawThing(ctx, 'counter', SHOP_FIXTURES.counter, ROOM.x + FIXTURE_X.mid, FLOOR);
         } else if (act === 'lunch') status = '昼休み（食事に出ている）';
         else if (act === 'holiday') status = `休日（${holidayText(who)}曜は休み）`;
         else if (act === 'sleep') status = '勤務時間外（家で寝ている）';
@@ -230,11 +237,14 @@ export class InteriorScene {
     const x0 = ROOM.x + i * rw;
     const s = rw / lay.L; // 間取りを部屋の幅に合わせて縮める
     const X = (lx) => x0 + lx * s;
+    // 部屋の絵（assets/interior/room_*.png）。ふつうの家は2種類を部屋ごとに交互に使う。無ければ窓だけ描く。
+    const bg = getImage(`assets/interior/room_${this.cell.type}${this.cell.type === 'house' && i % 2 ? '_b' : ''}.png`);
+    if (bg) ctx.drawImage(bg, x0 + (i ? 5 : 0), ROOM.y, rw - (i ? 5 : 0), ROOM.h);
+    else this.window(ctx, tod, X(lay.win), lay.winW * s, 110 * s);
     if (i) {
       ctx.fillStyle = '#5a4030'; // 部屋の仕切り
       ctx.fillRect(x0 - 5, ROOM.y, 10, ROOM.h);
     }
-    this.window(ctx, tod, X(lay.win), lay.winW * s, 110 * s);
     drawThing(ctx, 'bed', { name: '寝床', w: 240, h: 60, color: '#9a7a9a' }, X(lay.bed), FLOOR, s);
     drawThing(ctx, 'pillow', { name: '', w: 60, h: 26, color: '#f4efe6' }, X(lay.bed - 80), FLOOR - 54 * s, s);
     if (!room) {
