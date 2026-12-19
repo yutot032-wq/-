@@ -21,6 +21,10 @@ export default function({g,ui,frames,tap,log}){
   for(let i=0;i<120;i++) st.town.cells.push(newCell(st,shops[i%shops.length].id,(i%24)*2,5+2*Math.floor(i/24),{worker:IDKS[i%10].id,stock:2})); // 店を多めに（100体ぶんの負荷の代わり）
   log('街の設置物 '+st.town.cells.length);
   g.go('town'); time('街（全体が見える）',200,step);
+  { const all=st.town.cells; const kind=(c)=>BUILDINGS.find(b=>b.id===c.type).kind;
+    st.town.cells=all.filter(c=>kind(c)==='ground'); g.go('town'); time('　内訳: 地面だけ',200,step);
+    st.town.cells=all.filter(c=>kind(c)==='ground'||kind(c)==='deco'); g.go('town'); time('　内訳: ＋木や施設',200,step);
+    st.town.cells=all; g.go('town'); time('　内訳: ＋家と店',200,step); }
   g.scene.onZoom(3,640,360); time('街（拡大）',200,step);
   g.scene.selected=st.town.cells.find(c=>c.worker); time('街（店を選んだ状態）',200,step);
   g.go('interior',{uid:st.town.cells.find(c=>c.type==='diner').uid}); time('店の中',300,step);

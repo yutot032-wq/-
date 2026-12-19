@@ -18,7 +18,7 @@ function weightedPick(entries, rng) {
 }
 
 // ---- 侵攻の進み具合 ----
-export function chapterCleared(state, n) {
+function chapterCleared(state, n) {
   return STAGES.filter((s) => s.chapter === n).every((s) => state.invasion.cleared[s.id]);
 }
 // いまの章（1〜5）。全部落としても5のまま。
@@ -36,18 +36,18 @@ export function stageOpen(state, stage, night = false) {
   return stage.index === 1 || !!state.invasion.cleared[`${stage.chapter}-${stage.index - 1}`];
 }
 // 次に攻めるステージ（全部落としていれば null）
-export function nextStage(state) {
+function nextStage(state) {
   return STAGES.find((s) => !state.invasion.cleared[s.id]) || null;
 }
 
 // ---- 噂 ----
 // 噂に出てくるIDK（いまの章までに解放されたもの。最初の2体は1章を越えると出る）
-export function rumorPool(state) {
+function rumorPool(state) {
   const ch = currentChapter(state);
   return IDKS.filter((y) => (y.rumorChapter >= 1 && y.rumorChapter <= ch) || (y.rumorChapter === 0 && ch >= 2)).map((y) => y.id);
 }
 // まだ仲間になっていない、いちばん早く出会えるIDK（この噂は必ず信憑度最高で1件出る）
-export function rumorTarget(state) {
+function rumorTarget(state) {
   return [...rumorPool(state)].sort((a, b) => IDK_BY_ID[a].rumorChapter - IDK_BY_ID[b].rumorChapter).find((id) => !state.idk[id] && IDK_BY_ID[id].rumorChapter >= 1) || null;
 }
 

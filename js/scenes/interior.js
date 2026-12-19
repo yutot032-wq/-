@@ -8,7 +8,7 @@ import { ITEM_BY_ID } from '../../data/items.js';
 import { FURNITURE, FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, SHOP_FIXTURES } from '../../data/furniture.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES } from '../../data/schedule.js';
 import { timeOfDay, idkName, ownedIds } from '../state.js';
-import { activityOf, affinityOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, jobOf, lunchShopOf, mood, production, productionRate, tickTown, townFacts } from '../townLogic.js';
+import { activityAt, activityOf, affinityOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, jobOf, lunchShopOf, mood, production, productionRate, tickTown, townFacts } from '../townLogic.js';
 import { SKY, drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
@@ -89,7 +89,8 @@ export class InteriorScene {
       // 街のようすと食事に来ている客は、1秒に1回だけ調べる
       this.facts = townFacts(st);
       this.factsT = this.t;
-      this.guests = BUILDING_BY_ID[cell.type].food ? ownedIds(st).filter((id) => activityOf(st, id) === 'lunch' && lunchShopOf(st, id, this.facts) === cell) : [];
+      const now = new Date();
+      this.guests = BUILDING_BY_ID[cell.type].food ? ownedIds(st).filter((id) => activityAt(id, !!this.facts.jobBy[id], now) === 'lunch' && lunchShopOf(st, id, this.facts) === cell) : [];
     }
     const facts = this.facts;
     const who = this.house ? cell.owner : cell.worker;

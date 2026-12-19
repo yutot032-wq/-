@@ -60,7 +60,7 @@ export const CHAPTERS = [
 ];
 
 // 報酬の霊玉（レベルが上がるほど育成の費用も増えるので、同じ形で増やす）
-export const stageOrbs = (level) => Math.round(40 + 16 * level + level * level);
+const stageOrbs = (level) => Math.round(40 + 16 * level + level * level);
 
 export const STAGES = [];
 for (const ch of CHAPTERS) {
@@ -80,14 +80,14 @@ for (const ch of CHAPTERS) {
 }
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 export const NIGHT_LEVEL_ADD = 22; // 深夜の侵攻は、この分だけレベルが高い
-export const NIGHT_POWER = 1.5; // さらに敵の体力と攻撃にかかる倍率
+const NIGHT_POWER = 1.5; // さらに敵の体力と攻撃にかかる倍率
 
 // 深夜の侵攻（クリア後の高難度版）
 export function nightStage(stage) {
   return { ...stage, id: `N${stage.id}`, baseId: stage.id, night: true, level: stage.level + NIGHT_LEVEL_ADD, powerMul: NIGHT_POWER, name: `深夜の${stage.name}` };
 }
 // 噂がガセで「人間の待ち伏せ」だったときのステージ（その章の2つ目を短くしたもの）
-export function ambushStage(chapter) {
+function ambushStage(chapter) {
   const base = STAGE_BY_ID[`${chapter}-2`];
   return { ...base, id: `ambush-${chapter}`, ambush: true, name: '人間の待ち伏せ', fortName: '待ち伏せの陣', fortHp: base.fortHp * 0.6, reward: { orbs: Math.round(base.reward.orbs * 0.6) } };
 }

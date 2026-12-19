@@ -16,7 +16,7 @@ function pick(b, order) {
   return false;
 }
 // ふつうの遊び方: 壁を保ち、霊力がたまったら高い仲間から出す
-export function brute(b, { max = 99, avoid = [] } = {}) {
+function brute(b, { max = 99, avoid = [] } = {}) {
   const ids = b.party.map((p) => p.id).filter((id) => !avoid.includes(id));
   if (b.allyCount() >= max) return;
   if (ids.includes('zashiki') && !b.allyCount('zashiki')) b.deploy('zashiki');
@@ -111,7 +111,7 @@ export const SCENARIOS = {
   } },
 };
 
-export function run(id, { levelAdd = 2, seed = 1, ids } = {}) {
+function run(id, { levelAdd = 2, seed = 1, ids } = {}) {
   const sc = SCENARIOS[id];
   const level = TRIALS[id].level + levelAdd;
   const party = (ids || sc.ids).slice(0, 5).map((y) => buildUnit(y, { count: 1, level, form: formAt(level) }));

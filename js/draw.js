@@ -97,7 +97,7 @@ function shrunk(o, px) {
   return c;
 }
 
-export const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
+const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
 
 // 文字の指定は作り置きする（毎回つくると、1フレームに何百回も文字列を組み立てることになる）
 const fontCache = new Map();
@@ -312,7 +312,7 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
 
 // 人間を1体描く。画像は assets/human/{id}.png（置けばいつでも差し替わる）。
 // 仮の絵の決まり: 中間のグレー基調、角ばった形、目は細い横線、差し色は全員共通のくすんだ青。
-export const HUMAN_ACCENT = '#5a7a9a';
+const HUMAN_ACCENT = '#5a7a9a';
 export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = -1, silhouette: sil = false }) {
   const img = getImage(`assets/human/${id}.png`);
   if (img) {

@@ -196,7 +196,14 @@ function nearest(cells, from) {
 // 街のようすをまとめたもの（何度も数えないよう、1回作って使い回す）
 export function townFacts(state) {
   const cells = state.town.cells;
+  const homeBy = {}; // IDKのid → 住んでいる家
+  const jobBy = {}; // IDKのid → 働いている店
+  for (const c of cells) {
+    if (c.owner) homeBy[c.owner] = c;
+    if (c.worker) jobBy[c.worker] = c;
+  }
   return {
+    homeBy, jobBy,
     foodShops: cells.filter((c) => BUILDING_BY_ID[c.type].food && c.worker), // 店員のいる、食べ物の店
     fun: cells.filter((c) => (c.type === 'bathhouse' || c.type === 'cinema') && c.worker), // 営業している銭湯・映画館
     homes: cells.filter((c) => c.owner),
@@ -204,16 +211,18 @@ export function townFacts(state) {
   };
 }
 // そのIDKの拠点（家。無ければ店。どちらも無ければ街の入口）
-export function baseOf(state, id) {
-  return homeOf(state, id) || jobOf(state, id) || { x: 0, y: townSize(state) - 1 };
+export function baseOf(state, id, facts = null) {
+  const home = facts ? facts.homeBy[id] : homeOf(state, id);
+  const job = facts ? facts.jobBy[id] : jobOf(state, id);
+  return home || job || { x: 0, y: townSize(state) - 1 };
 }
 // 食事に行く店（家からいちばん近い、店員のいる食べ物の店）
 export function lunchShopOf(state, id, facts = townFacts(state)) {
-  return nearest(facts.foodShops, baseOf(state, id));
+  return nearest(facts.foodShops, baseOf(state, id, facts));
 }
 // 自由時間の行き先: お気に入りの場所（いちばん近いもの）。銭湯や映画館があれば、時間によってはそちらへ行く。
 export function hangoutOf(state, id, facts = townFacts(state), date = new Date()) {
-  const base = baseOf(state, id);
+  const base = baseOf(state, id, facts);
   if (facts.fun.length && (date.getHours() + id.length) % 3 === 0) return nearest(facts.fun, base);
   const spots = IDK_BY_ID[id].hangout.tiles.flatMap((t) => facts.byType[t] || []).filter((c) => c !== base);
   return nearest(spots, base);
@@ -223,7 +232,7 @@ export function hangoutOf(state, id, facts = townFacts(state), date = new Date()
 // 機嫌は、いま満たしている条件の数。影響するのは仕事（生産）の速さだけ。戦闘には関係しない。
 export function mood(state, id, facts = townFacts(state)) {
   const def = IDK_BY_ID[id];
-  const home = homeOf(state, id);
+  const home = facts.homeBy[id] || null;
   const near = !!home && facts.homes.some((c) => c !== home && Math.abs(c.x - home.x) + Math.abs(c.y - home.y) <= T.friendDistance);
   const hang = def.hangout.tiles.some((t) => (facts.byType[t] || []).some((c) => c !== home));
   const liked = !!home && (home.gifts || []).some((g) => def.likes.includes(g));
@@ -233,7 +242,7 @@ export function mood(state, id, facts = townFacts(state)) {
     { label: `お気に入りの場所（${def.hangout.text}）`, ok: hang },
     { label: '会話（近くに仲間の家がある）', ok: near },
     { label: '遊び（公園がある）', ok: (facts.byType.park || []).length > 0 },
-    { label: `相性の良い仲間（${IDK_BY_ID[def.friend].name}が街に住んでいる）`, ok: facts.homes.some((c) => c.owner === def.friend) },
+    { label: `相性の良い仲間（${IDK_BY_ID[def.friend].name}が街に住んでいる）`, ok: !!facts.homeBy[def.friend] },
     { label: '好みの家具を贈られた', ok: liked },
     { label: '銭湯（営業している）', ok: facts.fun.some((c) => c.type === 'bathhouse') },
     { label: '映画館（営業していて、2体以上住んでいる）', ok: facts.fun.some((c) => c.type === 'cinema') && facts.homes.length >= 2 },

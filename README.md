@@ -67,6 +67,7 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 
 - `data/` … ゲームデータ（上の表）
 - `js/battle.js` … 戦闘の計算、`js/rules.js` … 腕試しのルール判定（種類を足すときはここ）
+- `js/buildingArt.js` … 街に置くものの絵
 - `js/state.js` … セーブデータ、`js/progress.js` … 章・噂・結果の反映、`js/townLogic.js` … 街の計算（土地・時間割・機嫌・生産・家具）
 - `js/scenes/` … 画面ごとの描画と操作、`js/ui.js` `js/draw.js` … 共通部品、`js/sfx.js` … 効果音
 - `tools/` … 検証と動作確認の道具（ゲーム本体には不要）
