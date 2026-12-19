@@ -247,7 +247,7 @@ export class TownScene {
       if (cell) { game.toast('そこには、もう何かがあります'); return; }
       if (st.orbs < def.cost) { game.toast('霊玉が足りません'); return; }
       st.orbs -= def.cost;
-      st.town.cells.push({ uid: st.town.nextUid++, type: def.id, x: g.x, y: g.y, owner: null, product: def.products ? def.products[0] : null, stock: 0, progress: 0, last: Date.now() });
+      st.town.cells.push({ uid: st.town.nextUid++, type: def.id, x: g.x, y: g.y, owner: null, product: def.products ? def.products[0] : null, stock: 0, progress: 0, last: Date.now(), furnT: 0, gifts: [] });
       game.sfx('deploy');
       game.save();
     } else if (this.mode === 'move') {

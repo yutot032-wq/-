@@ -65,7 +65,7 @@ export class InteriorScene {
     const f = FURNITURE_BY_ID[id];
     if (st.orbs < f.cost || !canGift(this.cell, id)) return;
     st.orbs -= f.cost;
-    this.cell.gifts.push(id);
+    (this.cell.gifts ??= []).push(id);
     this.gifting = false;
     const owner = this.cell.owner ? idkName(st, this.cell.owner) : null;
     this.game.toast(owner ? `${owner}に「${f.name}」を贈った。さっそく置いてくれた` : `「${f.name}」を置いた`);
