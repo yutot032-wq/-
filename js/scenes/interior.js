@@ -92,9 +92,9 @@ export class InteriorScene {
     ctx.lineTo(ROOM.x + ROOM.w + 40, ROOM.y);
     ctx.fill();
     const old = cell.type === 'old_house';
-    ctx.fillStyle = old ? '#c9b48a' : '#e8dcc0';
+    ctx.fillStyle = old ? '#7a6a52' : '#8a7c6c'; // 白いキャラクターが埋もれない、中間の色の壁
     ctx.fillRect(ROOM.x, ROOM.y, ROOM.w, ROOM.h);
-    ctx.fillStyle = old ? '#8a9a5a' : '#b08a5a';
+    ctx.fillStyle = old ? '#5a6a3a' : '#6a5038';
     ctx.fillRect(ROOM.x, FLOOR, ROOM.w, ROOM.y + ROOM.h - FLOOR);
     ctx.fillStyle = '#5a4030';
     ctx.fillRect(ROOM.x - 14, ROOM.y, 14, ROOM.h);

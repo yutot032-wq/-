@@ -45,6 +45,10 @@ export class RumorScene {
       ctx.fill();
       const seen = zukanEntry(st, r.idkId).seen;
       const y = IDK_BY_ID[r.idkId];
+      ctx.fillStyle = '#4a4058';
+      ctx.beginPath();
+      ctx.arc(card.x + card.w / 2, card.y + 90, 62, 0, Math.PI * 2);
+      ctx.fill();
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: card.x + card.w / 2, y: card.y + 90, r: 46, facing: -1, silhouette: !seen });
       text(ctx, seen ? `${y.name} のうわさ` : '正体不明のうわさ', card.x + card.w / 2, card.y + 160, { size: 22, align: 'center', color: '#3a2a20' });
       wrapText(ctx, r.text, card.x + 22, card.y + 200, card.w - 44, 28, { size: 18, color: '#3a2a20' });

@@ -37,6 +37,44 @@ function silhouette(img, key) {
   return c;
 }
 
+// 画像の外側に細い縁取りを付けたもの（一度作ったら使い回す）。
+// dark=true は未発見用: 中を黒く塗りつぶし、縁取りはうすい色にする。
+const OUTLINE_RATIO = 0.022; // 縁取りの太さ（画像の幅に対する割合）
+const outlineCache = new Map();
+function outlined(img, key, dark = false) {
+  const ck = `${key}:${dark ? 'd' : 'n'}`;
+  let o = outlineCache.get(ck);
+  if (!o) {
+    const t = Math.max(2, Math.round(img.width * OUTLINE_RATIO));
+    const pad = t + 2;
+    // 画像の形を1色で塗ったもの
+    const tint = (color) => {
+      const m = document.createElement('canvas');
+      m.width = img.width;
+      m.height = img.height;
+      const g = m.getContext('2d');
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = color;
+      g.fillRect(0, 0, m.width, m.height);
+      return m;
+    };
+    const edge = tint(dark ? '#4a4266' : '#ffffff');
+    const c = document.createElement('canvas');
+    c.width = img.width + pad * 2;
+    c.height = img.height + pad * 2;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      g.drawImage(edge, pad + Math.cos(a) * t, pad + Math.sin(a) * t);
+    }
+    g.drawImage(dark ? tint('#0c0912') : img, pad, pad);
+    o = { canvas: c, pad };
+    outlineCache.set(ck, o);
+  }
+  return o;
+}
+
 export const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
 
 export function font(ctx, px, bold = true) {
@@ -161,7 +199,10 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(facing, 1);
-    ctx.drawImage(sil ? silhouette(img, key) : img, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+    // 暗い色の部分（毛・黒髪など）が暗い背景に沈まないよう、外側に細い白い縁取りを付けて描く
+    const o = outlined(img, key, sil);
+    const k = (r * 2.6) / img.width;
+    ctx.drawImage(o.canvas, -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, o.canvas.width * k, o.canvas.height * k);
     ctx.restore();
     return;
   }
@@ -359,8 +400,9 @@ export function drawOrb(ctx, x, y, r = 11) {
 
 // 時間帯ごとの空の色
 export const SKY = {
-  morning: ['#f6c9a0', '#bfe0f0', '#9fd0e8'],
-  day: ['#7cc0ee', '#b8e0f8', '#dff2fb'],
+  // 白基調のキャラクターが埋もれないよう、朝と昼も中間の明るさにしてある
+  morning: ['#b87a5a', '#6f98b8', '#5f88a8'],
+  day: ['#2f6fa8', '#4f8fc0', '#6fa8cc'],
   evening: ['#2b1f4a', '#a0506a', '#f0a060'],
   night: ['#0d0a1c', '#1b1838', '#3a2f55'],
 };

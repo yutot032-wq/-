@@ -312,7 +312,7 @@ export class TownScene {
         const gy = s - gx;
         const p = this.toScreen(gx, gy);
         diamond(ctx, p.x, p.y, hw, hh);
-        ctx.fillStyle = (gx + gy) % 2 ? '#7fb36a' : '#88bc72';
+        ctx.fillStyle = (gx + gy) % 2 ? '#4f8a4a' : '#579252'; // 白いキャラクターが見えるよう、やや暗めの緑
         ctx.fill();
       }
     }
@@ -355,7 +355,7 @@ export class TownScene {
         draw: () => {
           const p = this.toScreen(w.x, w.y);
           const moving = w.wait <= 0;
-          drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: p.x, y: p.y + hh - 15 * z - (moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 3 * z : 0), r: 15 * z, facing: w.face });
+          drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: p.x, y: p.y + hh - 20 * z - (moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 3 * z : 0), r: 20 * z, facing: w.face });
         },
       });
     }
