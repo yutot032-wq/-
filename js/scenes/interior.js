@@ -6,9 +6,9 @@ import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { FURNITURE, FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, SHOP_FIXTURES } from '../../data/furniture.js';
-import { SCHEDULES, WEEKDAYS, ACTIVITY_NAMES } from '../../data/schedule.js';
+import { ACTIVITY_NAMES, AFFINITY_NAMES } from '../../data/schedule.js';
 import { timeOfDay, idkName, ownedIds } from '../state.js';
-import { activityOf, canGift, daysLived, furnitureOf, hangoutOf, holidayOf, isHouse, jobOf, lunchShopOf, mood, production, productionRate, tickTown, townFacts } from '../townLogic.js';
+import { activityOf, affinityOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, jobOf, lunchShopOf, mood, production, productionRate, tickTown, townFacts } from '../townLogic.js';
 import { SKY, drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
@@ -56,7 +56,7 @@ export class InteriorScene {
   gift(id) {
     const st = this.game.state;
     const f = FURNITURE_BY_ID[id];
-    if (st.orbs < f.cost || !canGift(this.cell, id)) return;
+    if (st.orbs < f.cost || giftBlock(st, this.cell, id)) return;
     st.orbs -= f.cost;
     (this.cell.gifts ??= []).push(id);
     this.gifting = false;
@@ -160,7 +160,7 @@ export class InteriorScene {
         drawThing(ctx, id, f, ROOM.x + FIXTURE_X[f.place], FLOOR);
       }
       const p = production(cell);
-      for (let i = 0; i < cell.stock; i++) drawItem(ctx, p.id, ROOM.x + 350 + (i % 8) * 28, FLOOR - 96 - Math.floor(i / 8) * 28, 12);
+      if (p) for (let i = 0; i < cell.stock; i++) drawItem(ctx, p.id, ROOM.x + 350 + (i % 8) * 28, FLOOR - 96 - Math.floor(i / 8) * 28, 12);
       if (who) {
         if (act === 'work') {
           here = true;
@@ -169,9 +169,9 @@ export class InteriorScene {
           this.person(ctx, who, ROOM.x + 450 + Math.sin(this.t * 1.3) * 40, FLOOR - 118 - Math.abs(Math.sin(this.t * 6)) * 5, 46, Math.cos(this.t * 1.3) >= 0 ? 1 : -1);
           drawThing(ctx, 'counter', SHOP_FIXTURES.counter, ROOM.x + FIXTURE_X.mid, FLOOR);
         } else if (act === 'lunch') status = '昼休み（食事に出ている）';
-        else if (act === 'holiday') status = `休日（${WEEKDAYS[holidayOf(who)]}曜は休み）`;
+        else if (act === 'holiday') status = `休日（${holidayText(who)}曜は休み）`;
         else if (act === 'sleep') status = '勤務時間外（家で寝ている）';
-        else status = `勤務時間外（${SCHEDULES[IDK_BY_ID[who].active].work}時から）`;
+        else status = '勤務時間外';
         if (!here) text(ctx, '準備中', W / 2, FLOOR - 190, { size: 32, align: 'center', color: 'rgba(255,255,255,0.55)' });
       } else text(ctx, '閉店中（店員がいない）', W / 2, FLOOR - 190, { size: 28, align: 'center', color: '#ff9a8a' });
       // 食事に来ている客
@@ -209,22 +209,22 @@ export class InteriorScene {
     const role = this.house ? '持ち主' : '店員';
     if (who) {
       const d = IDK_BY_ID[who];
-      const s = SCHEDULES[d.active];
       const m = mood(st, who, facts);
       drawIdk(ctx, { id: who, form: st.idk[who].form, name: idkName(st, who), color: d.color, x: 76, y: 650, r: 44 });
       text(ctx, `${role}: ${idkName(st, who)}`, 136, 606, { size: 24, maxW: 330 });
       text(ctx, `いま: ${ACTIVITY_NAMES[act]}（${status}）`, 136, 636, { size: 15, color: '#ffd35c', maxW: 340 });
-      text(ctx, `起床${s.wake}時・出勤${s.work}時・食事${s.lunch}時・退勤${s.off}時・就寝${s.sleep}時`, 136, 662, { size: 13, bold: false, color: '#c9c0da', maxW: 340 });
-      text(ctx, `休日 ${WEEKDAYS[holidayOf(who)]}曜　好物 ${ITEM_BY_ID[d.food].name}`, 136, 684, { size: 13, bold: false, color: '#c9c0da', maxW: 340 });
+      text(ctx, lifeText(who), 136, 662, { size: 13, bold: false, color: '#c9c0da', maxW: 350 });
+      text(ctx, `休日 ${holidayText(who)}曜　好物 ${ITEM_BY_ID[d.food].name}`, 136, 684, { size: 13, bold: false, color: '#c9c0da', maxW: 340 });
       if (this.house) text(ctx, `住んで${daysLived(cell)}日（${CONFIG.town.furnitureDays}日ごとに好みの家具が1つ増える）`, 136, 706, { size: 12, bold: false, color: '#c9c0da', maxW: 340 });
       else {
         const p = production(cell);
-        text(ctx, `${p.name} ${cell.stock}/${p.cap}（速さ×${productionRate(st, cell, facts).toFixed(2)}${d.shop === cell.type ? '・得意な店' : ''}）`, 136, 706, { size: 13, color: '#bfeaff', maxW: 340 });
+        if (p) text(ctx, `${p.name} ${cell.stock}/${p.cap}（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}・速さ×${productionRate(st, cell, facts).toFixed(2)}）`, 136, 706, { size: 13, color: '#bfeaff', maxW: 350 });
+        else text(ctx, def.effect, 136, 706, { size: 13, color: '#bfeaff', maxW: 350 });
       }
       // 機嫌（生産の速さだけに影響する）
-      text(ctx, `機嫌 ${'●'.repeat(m.level)}${'○'.repeat(5 - m.level)}（良いほど仕事が速い）`, 500, 604, { size: 16, color: '#ffd35c' });
+      text(ctx, `機嫌 ${m.level} / ${m.max}（良いほど仕事が速い。戦いには関係しない）`, 500, 604, { size: 16, color: '#ffd35c' });
       m.items.forEach((it, i) => {
-        text(ctx, `${it.ok ? '○' : '・'} ${it.label}`, 500 + (i % 2) * 280, 632 + Math.floor(i / 2) * 26, { size: 13, bold: false, color: it.ok ? '#f4efe6' : '#8a84a0', maxW: 270 });
+        text(ctx, `${it.ok ? '○' : '・'} ${it.label}`, 500 + (i % 3) * 194, 632 + Math.floor(i / 3) * 27, { size: 12, bold: false, color: it.ok ? '#f4efe6' : '#8a84a0', maxW: 188 });
       });
     } else {
       text(ctx, this.house ? '空き家' : '閉店中', 40, 630, { size: 28 });
@@ -248,7 +248,9 @@ export class InteriorScene {
     const pages = Math.ceil(FURNITURE.length / per);
     FURNITURE.slice(this.page * per, (this.page + 1) * per).forEach((f, i) => {
       const r = { x: p.x + 30 + (i % 6) * 184, y: p.y + 70 + Math.floor(i / 6) * 150, w: 176, h: 140 };
-      const ok = st.orbs >= f.cost && canGift(this.cell, f.id);
+      const why = giftBlock(st, this.cell, f.id);
+      const ok = st.orbs >= f.cost && !why;
+      const liked = this.cell.owner && IDK_BY_ID[this.cell.owner].likes.includes(f.id);
       panel(ctx, r, { fill: ok ? '#463c60' : '#2a2438' });
       ctx.save();
       if (!ok) ctx.globalAlpha = 0.45;
@@ -256,6 +258,8 @@ export class InteriorScene {
       text(ctx, f.name, r.x + r.w / 2, r.y + 100, { size: 15, align: 'center', maxW: r.w - 8 });
       text(ctx, `${f.place === 'floor' ? '床' : '壁'}・霊玉 ${f.cost}`, r.x + r.w / 2, r.y + 122, { size: 14, align: 'center', bold: false, color: '#bfeaff' });
       ctx.restore();
+      if (why) text(ctx, why, r.x + r.w / 2, r.y + 16, { size: 12, align: 'center', color: '#ff9a8a' });
+      else if (liked) text(ctx, '好み！', r.x + r.w - 10, r.y + 16, { size: 13, align: 'right', color: '#ffd35c' });
       if (ok) ui.hit(r, () => this.gift(f.id), `家具:${f.id}`);
     });
     ui.button(ctx, { x: p.x + 30, y: p.y + p.h - 74, w: 160, h: 56 }, '◀ 前へ', () => { this.page = (this.page + pages - 1) % pages; }, { size: 20 });

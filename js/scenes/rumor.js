@@ -33,7 +33,8 @@ export class RumorScene {
 
     const rumors = st.rumors;
     rumors.forEach((r, i) => {
-      const card = { x: 60 + i * 392, y: 100, w: 376, h: 492 };
+      const cw = rumors.length > 3 ? 284 : 376; // 郵便局があると4件になる
+      const card = { x: 60 + i * (cw + 16), y: 100, w: cw, h: 492 };
       ctx.save();
       ctx.translate(card.x + card.w / 2, card.y);
       ctx.rotate((i - 1) * 0.012);

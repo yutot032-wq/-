@@ -52,7 +52,7 @@ export class HomeScene {
     ctx.fillRect(440, GROUND - 190, 14, 190);
     ctx.fillRect(740, GROUND - 190, 14, 190);
     panel(ctx, { x: 430, y: GROUND - 230, w: 334, h: 56 }, { fill: '#e8dcc0', stroke: '#5a4030', radius: 8 });
-    text(ctx, done ? CONFIG.title : '隠れ里', 597, GROUND - 201, { size: 32, align: 'center', color: '#3a2a20' });
+    text(ctx, st.townName || (done ? CONFIG.title : '隠れ里'), 597, GROUND - 201, { size: 32, align: 'center', color: '#3a2a20', maxW: 320 });
     ctx.fillStyle = '#4a4458';
     ctx.fillRect(0, GROUND, W, H - GROUND);
     ctx.fillStyle = '#5a5468';

@@ -26,6 +26,7 @@ export function newState() {
     settings: { volume: 0.5 },
     tutorial: 0,
     battleTip: false, // 最初の戦闘の説明を見たか
+    townName: null, // 市役所で付けた街の名前
   };
   for (const id of STARTERS) {
     state.idk[id] = { count: 1, level: 1, form: 1 };
@@ -82,6 +83,9 @@ function normalize(data) {
   state.party = (state.party || []).filter((id) => state.idk[id] && IDK_BY_ID[id]);
   if (!state.party.length) state.party = Object.keys(state.idk).slice(0, 1);
   state.town.bought ??= 0;
+  // 以前のセーブ: 人間のidを新しい名前に読み替える
+  const HUMAN_IDS = { villager: 'murabito', dog: 'ryoken', hunter: 'ryoshi', riot: 'kidotai', reporter: 'kisha', scientist: 'kagakusha', soldier: 'heishi', robot: 'robo', boss_hunter: 'boss_ryoyukai', boss_police: 'boss_keisatsu', boss_lab: 'boss_kenkyu', boss_general: 'boss_shogun', boss_king: 'boss_ou' };
+  state.humans = Object.fromEntries(Object.entries(state.humans || {}).map(([k, v]) => [HUMAN_IDS[k] || k, v]));
   const now = Date.now();
   for (const c of state.town.cells) {
     c.gifts ??= [];

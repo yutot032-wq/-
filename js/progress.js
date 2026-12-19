@@ -88,12 +88,21 @@ export function refreshRumors(state, rng = Math.random) {
     if (pool.includes(t.idkId) && rumorTimeOk(t.time, tod)) cands.push({ idkId: t.idkId, timed: t, weight: 3 + (boost[t.idkId] || 0) });
   }
   const credEntries = Object.entries(CONFIG.rumor.credWeights).map(([c, weight]) => ({ cred: Number(c), weight }));
-  while (list.length < 3) {
+  const open = (type) => state.town.cells.some((c) => c.type === type && c.worker); // 施設が営業しているか
+  const max = open('post') ? 4 : 3; // 郵便局があると、うわさが4件に増える
+  while (list.length < max) {
     const rest = cands.filter((c) => !used.has(c.idkId));
     if (!rest.length) break;
     const pick = weightedPick(rest, rng);
     used.add(pick.idkId);
     list.push(makeRumor(state, pick.idkId, weightedPick(credEntries, rng).cred, rng, pick.timed));
+  }
+  // 駅があると、遠い土地のうわさが1件まじる（報酬が多い）
+  if (open('station') && list.length > 1) {
+    const r = list[list.length - 1];
+    r.far = true;
+    r.orbs = Math.round(r.orbs * 1.5);
+    r.text = `【遠方】${r.text}`;
   }
   state.rumors = list;
   state.rumorsNew = true;
@@ -141,6 +150,8 @@ export function applyTrialResult(state, battle, rumor) {
       orbs = Math.round(orbs * CONFIG.rewards.befriendBonus);
     }
     if (Math.random() < CONFIG.rewards.trialEvidenceChance) evidence = rollEvidence();
+    // 尾ひれは、ルール3つを守って勝ったときに低い確率で出る
+    if (battle.befriend && Math.random() < CONFIG.rewards.tailTrial) evidence = 'tail';
   }
   state.orbs += orbs;
   if (evidence) addEvidence(state, evidence, 1);
@@ -169,6 +180,8 @@ export function applyInvasionResult(state, battle, stage) {
   if (win) {
     if (!stage.ambush) book[key] = true;
     if (Math.random() < stage.evidenceChance) evidence = rollEvidence(Math.random, !!stage.night);
+    // 尾ひれは、章のボスを倒したときに低い確率で出る
+    if (stage.boss && Math.random() < CONFIG.rewards.tailBoss) evidence = 'tail';
   }
   state.orbs += orbs;
   if (evidence) addEvidence(state, evidence, 1);

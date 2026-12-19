@@ -6,6 +6,8 @@
 //           interior は店の中に置かれる設備（data/furniture.js の SHOP_FIXTURES）。
 // 得意な店（data/idk.js の shop）で働くと、生産が速い。
 // unique: true … 街に1軒だけ置ける。height は仮の絵の高さ。
+// 店との相性（得意・普通・苦手）で生産の速さが変わる（data/config.js の affinity、data/idk.js の shop と dislike）。
+// 新しい施設を足すときは、この一覧に1行足す（効果を増やすときは js/townLogic.js の facilityOpen を使う）。
 export const BUILDINGS = [
   { id: 'road', name: '道', kind: 'ground', cost: 5, color: '#8a8794', height: 0 },
   { id: 'pond', name: '池', kind: 'ground', cost: 15, color: '#4f9fd0', height: 0 },
@@ -29,6 +31,25 @@ export const BUILDINGS = [
   { id: 'barber', name: '床屋', kind: 'shop', cost: 200, color: '#d8d2b0', height: 42, cap: 12, products: ['pomade'], interior: ['barber_chair', 'counter', 'shelf'] },
   { id: 'fish_shop', name: '魚屋', kind: 'shop', cost: 250, color: '#f09080', height: 42, cap: 12, food: true, products: ['salmon'], interior: ['fish_case', 'counter', 'shelf'] },
   { id: 'workshop', name: '朧車の工房', kind: 'shop', cost: 150, color: '#7fd0d0', height: 46, cap: 12, unique: true, products: ['flashlight', 'camera', 'sonic'], interior: ['worktable', 'counter', 'shelf'] },
+  // ---- 施設（章の進行や住民の数で建てられるようになる。店と同じく店員を1体割り当てる。品物は作らない） ----
+  // unlock: { chapter: n }＝第n章をすべて落とす / { residents: n }＝家に住んでいるIDKがn体以上。effect は画面に出す説明。
+  { id: 'sawmill', name: '製材所', kind: 'shop', facility: true, cost: 300, color: '#b08a5a', height: 44, products: [], interior: ['saw', 'counter', 'lumber'],
+    unlock: { chapter: 1 }, effect: '木の家具（いす、棚、机など）を贈れるようになる' },
+  { id: 'tailor', name: '仕立て屋', kind: 'shop', facility: true, cost: 500, color: '#e0a0b0', height: 44, products: [], interior: ['sewing', 'counter', 'cloth_rack'],
+    unlock: { chapter: 2 }, effect: '布の家具（カーテン、じゅうたん、のれんなど）を贈れるようになる' },
+  { id: 'bathhouse', name: '銭湯', kind: 'shop', facility: true, cost: 600, color: '#9fc7e8', height: 50, products: [], interior: ['bath', 'counter', 'lockers'],
+    unlock: { residents: 5 }, effect: '自由時間の行き先になる。街のIDKの機嫌が上がる' },
+  { id: 'post', name: '郵便局', kind: 'shop', facility: true, cost: 600, color: '#c0443a', height: 46, products: [], interior: ['mailbox', 'counter', 'bench'],
+    unlock: { chapter: 2 }, effect: '噂掲示板のうわさが3件から4件に増える' },
+  { id: 'factory', name: '工場', kind: 'shop', facility: true, cost: 1000, color: '#6a7a8a', height: 56, products: [], interior: ['machine', 'counter', 'conveyor'],
+    unlock: { chapter: 3 }, effect: '機械の家具（冷蔵庫、テレビ、扇風機など）を贈れるようになる' },
+  { id: 'station', name: '駅', kind: 'shop', facility: true, cost: 1200, color: '#8a9aaa', height: 48, products: [], interior: ['ticket', 'counter', 'bench'],
+    unlock: { chapter: 3 }, effect: '線路を敷ける。遠い行き先へは電車で行く。遠い土地のうわさが届く' },
+  { id: 'rail', name: '線路', kind: 'ground', cost: 10, color: '#6a5a4a', height: 0, unlock: { chapter: 3 } },
+  { id: 'cinema', name: '映画館', kind: 'shop', facility: true, cost: 1500, color: '#7a4a8a', height: 54, products: [], interior: ['screen', 'counter', 'seats'],
+    unlock: { chapter: 4 }, effect: '自由時間の行き先になる。街に2体以上住んでいると機嫌が上がる' },
+  { id: 'cityhall', name: '市役所', kind: 'shop', facility: true, unique: true, cost: 3000, color: '#d8c8a8', height: 64, products: [], interior: ['desk_office', 'counter', 'bench'],
+    unlock: { chapter: 5 }, effect: '街に名前を付けられる。大都市の完成のしるし' },
 ];
 export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
 

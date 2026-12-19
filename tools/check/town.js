@@ -1,6 +1,7 @@
 // 街: 設置物の移動・撤去、土地の購入、家と店、1日の生活、勤務時間だけの生産、機嫌、家具、セーブ
 import { exportCode, importCode, loadState } from '../../js/state.js';
-import { cellAt, townSize, landCost, furnitureOf, productionRate, mood, activityOf, dutySeconds, homeOf, jobOf, tickTown, wishOk } from '../../js/townLogic.js';
+import { BUILDING_BY_ID } from '../../data/buildings.js';
+import { cellAt, townSize, landCost, furnitureOf, productionRate, mood, activityOf, affinityOf, unlockText, dutySeconds, homeOf, jobOf, tickTown, wishOk } from '../../js/townLogic.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
   // 時計を自由に動かせるようにする（2026-12-15 は火曜）
   const Real=Date; let fake=new Real(2026,11,15,10,0,0).getTime();
@@ -26,7 +27,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   tapCell(6,2); tap('持ち主'); frames(1); at('ownerChooser'); tap('持ち主:zashiki'); tap('とじる');
   tapCell(2,2); tap('店員'); frames(1); at('workerChooser'); tap('店員:zashiki'); tap('とじる');
   tapCell(5,2); log('働き手のいない店 '+(g.scene.selected.worker===null)); tap('店員'); tap('店員:kappa'); tap('とじる');
-  log('zashiki 家 '+homeOf(st,'zashiki').type+' 店 '+jobOf(st,'zashiki').type+' / kappa 店 '+jobOf(st,'kappa').type+' 家 '+homeOf(st,'kappa').type+' / 住みたい場所 '+wishOk(st,homeOf(st,'zashiki')));
+  log('相性 '+['zashiki','kappa','jinmenken'].map(id=>id+':'+affinityOf(id,'candy_shop')).join(' ')+' / 製材所 '+unlockText(st,BUILDING_BY_ID.sawmill)+' 銭湯 '+unlockText(st,BUILDING_BY_ID.bathhouse)); log('zashiki 家 '+homeOf(st,'zashiki').type+' 店 '+jobOf(st,'zashiki').type+' / kappa 店 '+jobOf(st,'kappa').type+' 家 '+homeOf(st,'kappa').type+' / 住みたい場所 '+wishOk(st,homeOf(st,'zashiki')));
   log('機嫌 zashiki '+JSON.stringify(mood(st,'zashiki').items.map(i=>i.ok?1:0))+' 速さ 駄菓子屋 '+productionRate(st,cellAt(st,2,2)).toFixed(2)+' 八百屋 '+productionRate(st,cellAt(st,5,2)).toFixed(2));
   // 4. 1日の生活: 時刻を進めると行き先が変わり、歩いて移動する
   const where=()=>Object.entries(g.scene.walkers).map(([id,w])=>`${id}:${w.act}${w.inside&&!w.moving?'(中)':w.moving?'(歩)':'(外)'}`).join(' ');
@@ -49,7 +50,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   setTime(18,10,0); tapCell(2,2); tap('中に入る'); frames(3); at('shopWork');
   setTime(18,12,20); g.go('interior',{uid:cellAt(st,2,2).uid}); frames(3); at('shopLunch');
   setTime(18,2,0); g.go('interior',{uid:cellAt(st,6,2).uid}); frames(3); at('houseSleep');
-  setTime(18,10,0); g.go('interior',{uid:cellAt(st,6,2).uid}); frames(3); at('houseAway'); tap('家具を贈る'); tap('家具:tv'); log('贈った家具 '+JSON.stringify(oh.gifts));
+  setTime(18,10,0); g.go('interior',{uid:cellAt(st,6,2).uid}); frames(3); at('houseAway'); tap('家具を贈る'); tap('家具:plant'); log('贈った家具 '+JSON.stringify(oh.gifts));
   g.go('interior',{uid:cellAt(st,4,0).uid}); frames(3); at('shopClosed'); tap('ホーム');
   // セーブと引き継ぎコード
   g.save(); const loaded=loadState(); log('save ok '+(loaded && loaded.town.cells.length===st.town.cells.length && loaded.town.bought===2));

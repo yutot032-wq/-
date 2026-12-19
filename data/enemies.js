@@ -1,7 +1,8 @@
 // 敵のデータ。数値はレベル1のときの値（仮値）。戦闘ではステージのレベルと強さの補正がかかる。
 // 役割は味方と同じ4種類（wall=壁 / fast=速攻 / power=火力 / ranged=遠距離）。
 // ability の書き方は data/idk.js と同じ（特殊効果は 回復・足止め・吹き飛ばし・霊力増加 の4種類だけ）。
-// ボスだけ summon { every, ids } を持てる（every 秒ごとに ids の手下を呼ぶ。仮の「固有の動き」）。
+// ボスだけ summon { every, ids } を持てる（every 秒ごとに ids の手下を呼ぶ）。
+// 人間の画像は assets/human/{id}.png。置けばいつでも仮の絵と差し替わる（id は下の id と同じ）。
 
 // 腕試しでIDKのボスが連れている手下（IDKの影）
 export const MINIONS = {
@@ -14,38 +15,50 @@ export const MINIONS = {
 
 // 人間（侵攻の敵）
 export const HUMANS = [
-  { id: 'villager', name: '村人', role: 'fast', hp: 60, atk: 8, interval: 1.0, range: 'near', speed: 'fastish', size: 'small', color: '#b8a888',
+  { id: 'murabito', name: '村人', role: 'fast', hp: 60, atk: 8, interval: 1.0, range: 'near', speed: 'fastish', size: 'small', color: '#8a9098',
     desc: '最弱。くわを持って走ってくる。' },
-  { id: 'dog', name: '猟犬', role: 'fast', hp: 38, atk: 9, interval: 0.7, range: 'near', speed: 'veryFast', size: 'small', color: '#a88868', ability: { dash: true },
+  { id: 'ryoken', name: '猟犬', role: 'fast', hp: 38, atk: 9, interval: 0.7, range: 'near', speed: 'veryFast', size: 'small', color: '#8a9098', ability: { dash: true },
     desc: 'とても速い。体力は低い。骨つき肉に弱い。' },
-  { id: 'hunter', name: '猟師', role: 'ranged', hp: 45, atk: 9, interval: 2.2, range: 'far', speed: 'slow', size: 'normal', color: '#6a8a5a', ability: { stunOnHit: { duration: 1.5 }, projectile: true },
+  { id: 'ryoshi', name: '猟師', role: 'ranged', hp: 45, atk: 9, interval: 2.2, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { stunOnHit: { duration: 1.5 }, projectile: true },
     desc: '網を撃つ。当たると足止めされる。' },
-  { id: 'riot', name: '機動隊員', role: 'wall', hp: 320, atk: 9, interval: 1.4, range: 'near', speed: 'slowish', size: 'normal', color: '#5a6a8a',
+  { id: 'kidotai', name: '機動隊員', role: 'wall', hp: 320, atk: 9, interval: 1.4, range: 'near', speed: 'slowish', size: 'normal', color: '#8a9098',
     desc: '盾で硬い。' },
-  { id: 'reporter', name: '記者', role: 'ranged', hp: 40, atk: 1, interval: 3.0, range: 'far', speed: 'slow', size: 'normal', color: '#c8c8d8', ability: { stunOnHit: { duration: 2 } },
+  { id: 'kisha', name: '記者', role: 'ranged', hp: 40, atk: 1, interval: 3.0, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { stunOnHit: { duration: 2 } },
     desc: 'カメラの閃光で足止めしてくる。攻撃力はほぼない。' },
-  { id: 'scientist', name: '科学者', role: 'ranged', hp: 36, atk: 30, interval: 2.4, range: 'far', speed: 'slow', size: 'normal', color: '#e8e8f0', ability: { projectile: true },
+  { id: 'kagakusha', name: '科学者', role: 'ranged', hp: 36, atk: 30, interval: 2.4, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { projectile: true },
     desc: '光線を撃つ。火力は高いが体力が低い。' },
-  { id: 'soldier', name: '兵士', role: 'power', hp: 170, atk: 26, interval: 1.2, range: 'near', speed: 'normal', size: 'normal', color: '#6a7a4a', ability: { bonusVsRole: { wall: 1.5 } },
+  { id: 'heishi', name: '兵士', role: 'power', hp: 170, atk: 26, interval: 1.2, range: 'near', speed: 'normal', size: 'normal', color: '#8a9098', ability: { bonusVsRole: { wall: 1.5 } },
     desc: '標準的な強敵。壁役に強い。' },
-  { id: 'robot', name: '捕獲ロボ', role: 'wall', hp: 850, atk: 36, interval: 2.4, range: 'near', speed: 'slow', size: 'large', color: '#8a9aaa', tags: ['large'], ability: { knockback: 50 },
+  { id: 'robo', name: '捕獲ロボ', role: 'wall', hp: 850, atk: 36, interval: 2.4, range: 'near', speed: 'slow', size: 'large', color: '#8a9098', tags: ['large'], ability: { knockback: 50 },
     desc: '体力が非常に高く、吹き飛ばしてくる。' },
-  // ---- ボス ----
-  { id: 'boss_hunter', name: '猟友会の会長', role: 'ranged', boss: true, hp: 680, atk: 14, interval: 1.8, range: 'far', speed: 'verySlow', size: 'large', color: '#4a6a3a',
-    ability: { stunOnHit: { duration: 1.5 }, projectile: true }, summon: { every: 16, ids: ['dog', 'dog'] },
-    desc: '村の猟友会をまとめる。口笛で猟犬を呼ぶ。' },
-  { id: 'boss_police', name: '警察署長', role: 'wall', boss: true, hp: 1440, atk: 20, interval: 1.5, range: 'near', speed: 'verySlow', size: 'large', color: '#3a4a7a',
-    ability: {}, summon: { every: 18, ids: ['riot', 'reporter'] },
-    desc: '大きな盾を構える。号令で隊員と記者を呼ぶ。' },
-  { id: 'boss_lab', name: '研究所の所長', role: 'ranged', boss: true, hp: 900, atk: 27, interval: 2.2, range: 'far', speed: 'verySlow', size: 'large', color: '#d0d0e8',
-    ability: { splashRadius: 70, projectile: true }, summon: { every: 22, ids: ['robot'] },
-    desc: '広がる光線を撃つ。捕獲ロボを起動する。' },
-  { id: 'boss_general', name: '将軍', role: 'power', boss: true, hp: 1710, atk: 36, interval: 1.4, range: 'near', speed: 'verySlow', size: 'large', color: '#5a5a3a',
-    ability: { knockback: 40, bonusVsRole: { wall: 1.5 } }, summon: { every: 18, ids: ['soldier', 'soldier'] },
-    desc: '基地の司令官。突撃の号令で兵士を呼ぶ。' },
-  { id: 'boss_king', name: '人間の王', role: 'power', boss: true, hp: 2480, atk: 39, interval: 1.6, range: 'mid', speed: 'verySlow', size: 'huge', color: '#d8b84a',
-    ability: { regen: 0.01, splashRadius: 60 }, summon: { every: 15, ids: ['soldier', 'scientist', 'riot'] },
-    desc: '最初に裏切った者の末裔。王笏を振るい、少しずつ傷を治す。' },
+  // ---- ボス（足止め・吹き飛ばし・回復は半分だけ効く）。どれも特殊効果4種類の範囲で作る ----
+  // stationary=砦の前から動かない / closeWeak=近接の攻撃で受けるダメージの倍率 / takenMul=受けるダメージの倍率
+  // phases=体力が減ると戦い方が変わる（above の割合より上のあいだ、その型。上から順に書く）
+  // 遠距離型: 後方から網を撃ち足止め。近づかれると弱い。猟犬を呼ぶ
+  { id: 'boss_ryoyukai', name: '猟友会の会長', role: 'ranged', boss: true, type: '遠距離型', hp: 520, atk: 14, interval: 1.8, range: 'far', speed: 'none', size: 'large', color: '#7a8088',
+    stationary: true, closeWeak: 1.6, ability: { stunOnHit: { duration: 1.5 }, projectile: true }, summon: { every: 14, ids: ['ryoken', 'ryoken'] },
+    desc: '後ろから網を撃ってくる。近づかれると弱い。口笛で猟犬を呼ぶ。' },
+  // 耐久型: 大盾で非常に硬い。動きは遅い。機動隊員を前に並べる
+  { id: 'boss_keisatsu', name: '警察署長', role: 'wall', boss: true, type: '耐久型', hp: 2200, atk: 14, interval: 1.6, range: 'near', speed: 'verySlow', size: 'large', color: '#7a8088',
+    takenMul: 0.7, ability: {}, summon: { every: 15, ids: ['kidotai', 'kidotai'] },
+    desc: '大盾を構えていて、とても硬い。動きは遅い。機動隊員を前に並べる。' },
+  // 召喚型: 本人は弱いが、捕獲ロボを一定間隔で出し続ける
+  { id: 'boss_kenkyu', name: '研究所の所長', role: 'ranged', boss: true, type: '召喚型', hp: 480, atk: 9, interval: 2.4, range: 'far', speed: 'none', size: 'large', color: '#7a8088',
+    stationary: true, ability: { projectile: true }, summon: { every: 11, ids: ['robo'] },
+    desc: '本人は弱い。捕獲ロボを次々に起動する。ロボを放っておくと押し切られる。' },
+  // 近距離型: 突進して吹き飛ばす高火力。体力は中程度。兵士が横に並ぶ
+  { id: 'boss_shogun', name: '将軍', role: 'power', boss: true, type: '近距離型', hp: 1300, atk: 44, interval: 1.3, range: 'near', speed: 'normal', size: 'large', color: '#7a8088',
+    ability: { dash: true, knockback: 50, bonusVsRole: { wall: 1.4 } }, summon: { every: 17, ids: ['heishi', 'heishi'] },
+    desc: '突進してきて吹き飛ばす。火力が高い。兵士を横に並べる。' },
+  // 切り替え型: 体力が減るごとに 遠距離型 → 耐久型 → 近距離型
+  { id: 'boss_ou', name: '人間の王', role: 'power', boss: true, type: '切り替え型', hp: 2400, atk: 34, interval: 1.6, range: 'far', speed: 'none', size: 'huge', color: '#7a8088',
+    ability: { projectile: true, splashRadius: 60 }, summon: { every: 16, ids: ['heishi', 'kagakusha'] },
+    phases: [
+      { above: 0.66, type: '遠距離型', range: 'far', speed: 'none', atkMul: 1, takenMul: 1, ability: { projectile: true, splashRadius: 60 } },
+      { above: 0.33, type: '耐久型', range: 'near', speed: 'verySlow', atkMul: 0.7, takenMul: 0.5, ability: {} },
+      { above: 0, type: '近距離型', range: 'near', speed: 'normal', atkMul: 1.5, takenMul: 1, ability: { dash: true, knockback: 45 } },
+    ],
+    desc: '最初に裏切った者の末裔。体力が減ると、遠距離型 → 耐久型 → 近距離型 と戦い方を変える。' },
 ];
 export const HUMAN_BY_ID = Object.fromEntries(HUMANS.map((h) => [h.id, h]));
 export const ENEMY_BY_ID = { ...MINIONS, ...HUMAN_BY_ID };

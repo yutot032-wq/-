@@ -5,9 +5,10 @@
 //   node tools/balance.mjs            … 検証して結果を表示（1ステージあたり200戦）
 //   node tools/balance.mjs --n=400    … 1ステージあたりの戦闘数を変える
 //   node tools/balance.mjs --fit      … 目標に収まるよう、強さの補正を合わせ込んで data/fit.js に書き出す
+//   node tools/balance.mjs --refit    … ステージと腕試しの補正だけを合わせ直す（IDKの強さは変えない。仕上げ用）
 //   node tools/balance.mjs --out=ファイル … 結果を文章ファイルにも書き出す
 //
-// 勝率の目標（下の GOALS）: 1-1 は最初の2体だけで95%以上 / 第1章は80〜90% / 第2章以降はなだらかに難しくなる
+// 勝率の目標（下の GOALS）: 1-1 は最初の2体だけで85〜90% / 第1章 70〜80% / 第2〜3章 60〜70% / 第4〜5章 50〜65% / 腕試し 65〜75%
 // ほかの目安: 同じコスト帯のIDK同士で採用時勝率（目標との差）の開きが10ポイント以内 / ハメ検出の割合がほぼ0
 import fs from 'node:fs';
 import { Battle } from '../js/battle.js';
@@ -28,12 +29,13 @@ const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
 
 // ---- 勝率の目標（章ごと）: [下限, 上限, 合わせ込みで狙う値] ----
 export const GOALS = {
-  first: [0.95, 1.0, 0.975], // 1-1（最初の2体だけ）
-  1: [0.8, 0.9, 0.85],
-  2: [0.7, 0.85, 0.78],
-  3: [0.62, 0.78, 0.7],
-  4: [0.55, 0.71, 0.63],
-  5: [0.48, 0.64, 0.56],
+  first: [0.85, 0.9, 0.875], // 1-1（最初の2体だけ）
+  1: [0.7, 0.8, 0.75],
+  2: [0.6, 0.7, 0.65],
+  3: [0.6, 0.7, 0.65],
+  4: [0.5, 0.65, 0.575],
+  5: [0.5, 0.65, 0.575],
+  trial: [0.65, 0.75, 0.7], // 腕試し（ルール無視で勝つだけ）
 };
 
 function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -46,7 +48,7 @@ const TARGETS = [
   })),
   ...Object.entries(TRIALS).map(([id, t]) => {
     const chapter = Math.max(1, IDK_BY_ID[id].rumorChapter || 2);
-    return { kind: 'trial', id, name: `腕試し ${IDK_BY_ID[id].name}`, stage: t, level: t.level, chapter, goal: GOALS[chapter], party: null };
+    return { kind: 'trial', id, name: `腕試し ${IDK_BY_ID[id].name}`, stage: t, level: t.level, chapter, goal: GOALS.trial, party: null };
   }),
 ];
 // その章までに仲間にできるIDK
@@ -125,9 +127,10 @@ function pickRates(n, extra = null) {
   return rec;
 }
 const diffOf = (r) => (r.w - r.e) / r.n; // 目標との差
-if (args.fit) {
+// --refit: IDKの強さはそのままに、ステージと腕試しの補正だけを検証と同じ戦闘数で合わせ直す（目標の幅が狭いので、最後の仕上げに使う）
+if (args.fit || args.refit) {
   const n = Math.max(60, Math.round(N / 2));
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < (args.refit ? 0 : 3); round++) {
     console.log(`合わせ込み ${round + 1}/3: ステージと腕試しの強さ…`);
     for (const t of TARGETS) setFit(t, fitTarget(t, n));
     console.log('  IDKの強さ…');
@@ -141,7 +144,7 @@ if (args.fit) {
       });
     }
   }
-  for (const t of TARGETS) setFit(t, fitTarget(t, n));
+  for (const t of TARGETS) setFit(t, fitTarget(t, N));
   const body = `// 検証機能（tools/balance.mjs --fit）が書き出す、強さの補正。手で書き換えてもよい。
 // stage / trial … そのステージ・腕試しの敵の体力と攻撃にかかる倍率
 // idk … そのIDKの体力と攻撃にかかる倍率
@@ -218,7 +221,7 @@ const count = (t, ids, win, b) => {
 const pick = pickRates(N, count);
 for (const t of TARGETS.filter((x) => x.party)) winrate(t, N, {}, (ids, win, b) => count(t, ids, win, b));
 
-out('## 3. 適正レベルでの勝率（目標: 1-1 は最初の2体だけで95%以上 / 第1章 80〜90% / 以降はなだらかに難しく）');
+out('## 3. 適正レベルでの勝率（目標: 1-1 は最初の2体だけで85〜90% / 第1章 70〜80% / 第2〜3章 60〜70% / 第4〜5章 50〜65% / 腕試し 65〜75%）');
 let bad = 0;
 for (const t of TARGETS) {
   const wr = stageStat[t.name].w / stageStat[t.name].n;
@@ -273,5 +276,30 @@ const night = CHAPTERS.map((ch) => {
   return `${ch.name}${pct(wr)}`;
 });
 out(`- 章ごとの平均勝率: ${night.join(' / ')}`);
+
+out();
+
+// ---- 10. ボスごとに「特定の1編成だけが極端に有利」になっていないか ----
+out('## 10. ボス戦の偏り（そのボス戦で、いちばん勝つ編成と、IDKごとの採用時勝率の開き）');
+for (const t of TARGETS.filter((x) => x.stage.boss && x.kind === 'invasion')) {
+  const c = {};
+  const p = {};
+  let w = 0;
+  const n = N * 2;
+  winrate(t, n, {}, (ids, win) => {
+    if (win) w++;
+    const key = ids.join('+');
+    c[key] ??= { n: 0, w: 0 };
+    c[key].n++;
+    if (win) c[key].w++;
+    for (const id of ids) { p[id] ??= { n: 0, w: 0 }; p[id].n++; if (win) p[id].w++; }
+  });
+  const mean = w / n;
+  const best = Object.entries(c).filter(([, v]) => v.n >= 8).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)[0];
+  const rates = Object.entries(p).map(([id, v]) => [id, v.w / v.n]).sort((a, b) => b[1] - a[1]);
+  const gap = rates[0][1] - rates[rates.length - 1][1];
+  const lone = best && best[1].w / best[1].n - mean >= 0.35; // 1編成だけが35ポイント以上高い
+  out(`- ${t.name}（${ENEMY_BY_ID[t.stage.boss].type}）: 全体${pct(mean)} / いちばん勝つ編成 ${best ? best[0].split('+').map((id) => IDK_BY_ID[id].name).join('・') + pct(best[1].w / best[1].n) + `（${best[1].n}戦）` : 'なし'} / IDKごとの開き ${Math.round(gap * 100)}ポイント（${IDK_BY_ID[rates[0][0]].name}〜${IDK_BY_ID[rates[rates.length - 1][0]].name}）${lone || gap > 0.3 ? '  ← 偏りあり' : ''}`);
+}
 
 if (args.out) fs.writeFileSync(args.out, lines.join('\n') + '\n');

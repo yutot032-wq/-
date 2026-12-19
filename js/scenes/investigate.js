@@ -210,7 +210,7 @@ export class InvestigateScene {
     }
     if (this.step === 3) {
       const s = Math.min(1, p * 2.5);
-      if (ambush) for (let i = -1; i <= 1; i++) drawHuman(ctx, { id: 'hunter', name: '人間', color: '#6a8a5a', x: W / 2 + i * 150, y: 370 - Math.sin(this.t * 2 + i) * 6, r: 40 + 40 * s, facing: -1 });
+      if (ambush) for (let i = -1; i <= 1; i++) drawHuman(ctx, { id: 'ryoshi', name: '人間', color: '#6a8a5a', x: W / 2 + i * 150, y: 370 - Math.sin(this.t * 2 + i) * 6, r: 40 + 40 * s, facing: -1 });
       else drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
     }
 

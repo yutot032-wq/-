@@ -4,8 +4,9 @@ import { CONFIG } from '../data/config.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { IDKS, IDK_BY_ID } from '../data/idk.js';
 import { ITEM_BY_ID } from '../data/items.js';
-import { FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS } from '../data/furniture.js';
-import { SCHEDULES, LUNCH_HOURS, HOLIDAY_STEP } from '../data/schedule.js';
+import { FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, MATERIAL_FACILITY } from '../data/furniture.js';
+import { LUNCH_HOURS, WEEKDAYS } from '../data/schedule.js';
+import { STAGES } from '../data/stages.js';
 import { addItem } from './state.js';
 
 const T = CONFIG.town;
@@ -62,29 +63,38 @@ export function assignWorker(state, cell, id, now = Date.now()) {
   cell.last = now;
 }
 
-// ================= 1日の時間割 =================
-// 休日の曜日（0=日…6=土）。IDKごとにずれる。
-export function holidayOf(id) {
-  return (IDKS.findIndex((y) => y.id === id) * HOLIDAY_STEP) % 7;
+// ================= 1日の時間割（IDKごと。data/idk.js の life） =================
+const inRange = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
+// 食事の時刻（いちばん長い勤務のまんなか）
+export function mealHour(id) {
+  const blocks = IDK_BY_ID[id].life.work;
+  const len = ([a, b]) => (b - a + 24) % 24;
+  const [a, b] = blocks.reduce((m, w) => (len(w) > len(m) ? w : m));
+  return (a + Math.floor(len([a, b]) / 2)) % 24;
 }
-// その時刻の行動: 'sleep' | 'work' | 'lunch' | 'free' | 'holiday'
-// hasJob が false なら、起きている間はずっと自由時間（食事はする）。
+export function holidayText(id) {
+  return IDK_BY_ID[id].life.holidays.map((d) => WEEKDAYS[d]).join('・');
+}
+export function lifeText(id) {
+  const l = IDK_BY_ID[id].life;
+  const t = (h) => `${h}時`;
+  return `起床${t(l.wake)}・勤務${l.work.map(([a, b]) => `${a}〜${b}時`).join('と')}・食事${t(mealHour(id))}・就寝${t(l.sleep)}${l.nap ? `・昼寝${l.nap.map(([a, b]) => `${a}〜${b}時`).join('')}` : ''}`;
+}
+// その時刻の行動: 'sleep'（昼寝もふくむ）| 'work' | 'lunch' | 'free' | 'holiday'
+// hasJob が false なら、勤務の時間も自由時間（食事はする）。休日は働かない。
 export function activityAt(id, hasJob, date = new Date()) {
-  const s = SCHEDULES[IDK_BY_ID[id].active];
-  const hour = date.getHours() + date.getMinutes() / 60;
-  const h = (hour - s.wake + 24) % 24; // 起きてから何時間か
-  const awake = (s.sleep - s.wake + 24) % 24;
-  if (h >= awake) return 'sleep';
-  const lunch = (s.lunch - s.wake + 24) % 24;
-  if (h >= lunch && h < lunch + LUNCH_HOURS) return 'lunch';
+  const l = IDK_BY_ID[id].life;
+  const h = date.getHours() + date.getMinutes() / 60;
+  if (!inRange(h, [l.wake, l.sleep])) return 'sleep';
+  if (l.nap && l.nap.some((n) => inRange(h, n))) return 'sleep';
+  const meal = mealHour(id);
+  if (inRange(h, [meal, (meal + LUNCH_HOURS) % 24])) return 'lunch';
+  if (!l.work.some((w) => inRange(h, w))) return 'free';
   // 休日は「その日に起きた曜日」で決める（夜型は日付をまたぐため）
-  const local = (date.getTime() - date.getTimezoneOffset() * 60000) / 3600000 - s.wake;
+  const local = (date.getTime() - date.getTimezoneOffset() * 60000) / 3600000 - l.wake;
   const weekday = (Math.floor(local / 24) + 4) % 7; // 1970-01-01 は木曜
-  if (weekday === holidayOf(id)) return 'holiday';
-  if (!hasJob) return 'free';
-  const work = (s.work - s.wake + 24) % 24;
-  const off = (s.off - s.wake + 24) % 24;
-  return h >= work && h < off ? 'work' : 'free';
+  if (l.holidays.includes(weekday)) return 'holiday';
+  return hasJob ? 'work' : 'free';
 }
 export function activityOf(state, id, date = new Date()) {
   return activityAt(id, !!jobOf(state, id), date);
@@ -100,6 +110,25 @@ export function dutySeconds(id, t0, t1) {
     if (activityAt(id, true, new Date((t + end) / 2)) === 'work') sec += (end - t) / 1000;
   }
   return sec;
+}
+
+// ================= 店との相性・施設 =================
+// 'good'=得意 / 'normal'=普通 / 'bad'=苦手
+export function affinityOf(id, shopType) {
+  const def = IDK_BY_ID[id];
+  return def.shop === shopType ? 'good' : def.dislike === shopType ? 'bad' : 'normal';
+}
+// その施設が建っていて、店員がいるか（施設の効果は、これが true のときだけ出る）
+export function facilityOpen(state, type) {
+  return state.town.cells.some((c) => c.type === type && c.worker);
+}
+// 建てられるようになったか。まだなら理由を返す。
+export function unlockText(state, def) {
+  const u = def.unlock;
+  if (!u) return null;
+  if (u.chapter && !STAGES.filter((s) => s.chapter === u.chapter).every((s) => state.invasion.cleared[s.id])) return `第${u.chapter}章クリアで解放`;
+  if (u.residents && state.town.cells.filter((c) => c.owner).length < u.residents) return `住民${u.residents}体で解放`;
+  return null;
 }
 
 // ================= 住みたがる場所 =================
@@ -167,6 +196,7 @@ export function townFacts(state) {
   const cells = state.town.cells;
   return {
     foodShops: cells.filter((c) => BUILDING_BY_ID[c.type].food && c.worker), // 店員のいる、食べ物の店
+    fun: cells.filter((c) => (c.type === 'bathhouse' || c.type === 'cinema') && c.worker), // 営業している銭湯・映画館
     homes: cells.filter((c) => c.owner),
     byType: cells.reduce((m, c) => { (m[c.type] ||= []).push(c); return m; }, {}),
   };
@@ -179,42 +209,48 @@ export function baseOf(state, id) {
 export function lunchShopOf(state, id, facts = townFacts(state)) {
   return nearest(facts.foodShops, baseOf(state, id));
 }
-// 自由時間に行くお気に入りの場所（家からいちばん近いもの）
-export function hangoutOf(state, id, facts = townFacts(state)) {
-  return nearest(facts.byType[IDK_BY_ID[id].hangout.tile] || [], baseOf(state, id));
+// 自由時間の行き先: お気に入りの場所（いちばん近いもの）。銭湯や映画館があれば、時間によってはそちらへ行く。
+export function hangoutOf(state, id, facts = townFacts(state), date = new Date()) {
+  const base = baseOf(state, id);
+  if (facts.fun.length && (date.getHours() + id.length) % 3 === 0) return nearest(facts.fun, base);
+  const spots = IDK_BY_ID[id].hangout.tiles.flatMap((t) => facts.byType[t] || []).filter((c) => c !== base);
+  return nearest(spots, base);
 }
 
 // ================= 機嫌 =================
-// 機嫌は、いま満たしている条件の数（0〜5）。影響するのは仕事（生産）の速さだけ。戦闘には関係しない。
+// 機嫌は、いま満たしている条件の数。影響するのは仕事（生産）の速さだけ。戦闘には関係しない。
 export function mood(state, id, facts = townFacts(state)) {
   const def = IDK_BY_ID[id];
   const home = homeOf(state, id);
-  const friend = !!home && facts.homes.some((c) => c !== home && Math.abs(c.x - home.x) + Math.abs(c.y - home.y) <= T.friendDistance);
-  const hang = facts.byType[def.hangout.tile] || [];
+  const near = !!home && facts.homes.some((c) => c !== home && Math.abs(c.x - home.x) + Math.abs(c.y - home.y) <= T.friendDistance);
+  const hang = def.hangout.tiles.some((t) => (facts.byType[t] || []).some((c) => c !== home));
+  const liked = !!home && (home.gifts || []).some((g) => def.likes.includes(g));
   const items = [
     { label: `住みたい場所（${def.wish.text}）`, ok: wishOk(state, home) },
     { label: '食事（食べ物の店が開いている）', ok: facts.foodShops.length > 0 },
-    { label: `お気に入りの場所（${def.hangout.text}）`, ok: hang.length > 0 },
-    { label: '会話（近くに仲間の家がある）', ok: friend },
+    { label: `お気に入りの場所（${def.hangout.text}）`, ok: hang },
+    { label: '会話（近くに仲間の家がある）', ok: near },
     { label: '遊び（公園がある）', ok: (facts.byType.park || []).length > 0 },
+    { label: `相性の良い仲間（${IDK_BY_ID[def.friend].name}が街に住んでいる）`, ok: facts.homes.some((c) => c.owner === def.friend) },
+    { label: '好みの家具を贈られた', ok: liked },
+    { label: '銭湯（営業している）', ok: facts.fun.some((c) => c.type === 'bathhouse') },
+    { label: '映画館（営業していて、2体以上住んでいる）', ok: facts.fun.some((c) => c.type === 'cinema') && facts.homes.length >= 2 },
   ];
-  return { level: items.filter((i) => i.ok).length, items };
+  return { level: items.filter((i) => i.ok).length, max: items.length, items };
 }
 
 // ================= 生産 =================
 // その店が作っているもの: { id, name, time（1個あたりの秒数）, cap }
 export function production(cell) {
   const def = BUILDING_BY_ID[cell.type];
-  if (def.kind !== 'shop') return null;
+  if (def.kind !== 'shop' || !def.products.length) return null; // 施設は品物を作らない
   const id = def.products.includes(cell.product) ? cell.product : def.products[0];
   return { id, name: ITEM_BY_ID[id].name, time: ITEM_BY_ID[id].time, cap: def.cap };
 }
-// 生産の速さ（機嫌が良い・得意な店だと速い）
+// 生産の速さ = 店との相性（得意1.0・普通0.7・苦手0.4）×（1 + 機嫌の分）
 export function productionRate(state, cell, facts = townFacts(state)) {
   if (!cell.worker) return 0;
-  let rate = 1 + T.moodSpeed * mood(state, cell.worker, facts).level;
-  if (IDK_BY_ID[cell.worker].shop === cell.type) rate *= T.specialtySpeed;
-  return rate;
+  return T.affinity[affinityOf(cell.worker, cell.type)] * (1 + T.moodSpeed * mood(state, cell.worker, facts).level);
 }
 // 時間を進めて生産する。店員が勤務していた時間だけ進む（閉じていた間のぶんも、時間割と休日から計算する）。
 export function tickTown(state, now = Date.now()) {
@@ -274,14 +310,18 @@ export function furnitureOf(cell, now = Date.now()) {
   }
   return { floor, wall };
 }
-// 家具を贈れるか（家で、置き場が空いているか）
-export function canGift(cell, furnitureId) {
-  if (!isHouse(cell)) return false;
+// 家具を贈れるか。できないときは理由を返す（できるなら null）。
+export function giftBlock(state, cell, furnitureId) {
+  if (!isHouse(cell)) return '家にだけ贈れる';
+  const def = FURNITURE_BY_ID[furnitureId];
+  const need = MATERIAL_FACILITY[def.material];
+  if (need && !facilityOpen(state, need)) return `${BUILDING_BY_ID[need].name}が要る`;
   const f = furnitureOf(cell);
-  return FURNITURE_BY_ID[furnitureId].place === 'floor' ? f.floor.length < FLOOR_SLOTS : f.wall.length < WALL_SLOTS;
+  if (def.place === 'floor' ? f.floor.length >= FLOOR_SLOTS : f.wall.length >= WALL_SLOTS) return '置き場がいっぱい';
+  return null;
 }
-// 建てられる数に限りがあるもの（工房は1軒だけ）
+// 建てられるか（解放の条件を満たし、1軒だけのものはまだ無い）
 export function canBuild(state, def) {
-  return !def.unique || !state.town.cells.some((c) => c.type === def.id);
+  return !unlockText(state, def) && (!def.unique || !state.town.cells.some((c) => c.type === def.id));
 }
 export const BUILDABLE = BUILDINGS;

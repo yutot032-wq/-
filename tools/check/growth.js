@@ -16,7 +16,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   log('lv '+st.idk.kappa.level+' check '+JSON.stringify(formCheck(st,'kappa'))); frames(2); at('need3');
   // 全10体を真の姿に
   st.evidence={photo:99,footprint:99,hair:99,recording:99,tail:99};
-  for(const y of IDKS){ st.idk[y.id]=st.idk[y.id]||{count:1,level:1,form:1}; st.idk[y.id].level=Math.max(30,st.idk[y.id].level); st.idk[y.id].form=2; st.items[y.food]=10; }
+  for(const y of IDKS){ st.idk[y.id]=st.idk[y.id]||{count:1,level:1,form:1}; st.idk[y.id].level=Math.max(30,st.idk[y.id].level); st.idk[y.id].form=2; st.items[y.food]=15; }
   for(const y of IDKS){ frames(1); tap('育成:'+y.id); tap('形態変化'); const u=unitDef(st,y.id); log(`${y.name} → ${u.name}（第${st.idk[y.id].form}形態）${u.abilityText} ${JSON.stringify(u.ability)} 好物残り${st.items[y.food]}`); }
   frames(4); at('form3'); log('evidence left '+JSON.stringify(st.evidence));
   for(let i=0;i<20;i++) tap('レベルを上げる'); frames(1); log('max level '+st.idk.nessie.level+' labels has レベルを上げる: '+ui.labels().includes('レベルを上げる'));
@@ -30,6 +30,6 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   // 図鑑
   tap('ホーム'); tap('図鑑'); frames(2); at('zukan'); log('zukan kappa '+zukanPercent(st,'kappa')+'% nessie '+zukanPercent(st,'nessie')+'%');
   tap('図鑑:kappa'); frames(2); at('zukanDetail'); tap('とじる');
-  st.humans={villager:12,dog:3,hunter:0,boss_hunter:1}; tap('図鑑人間'); frames(2); at('zukanHuman'); tap('図鑑IDK');
+  st.humans={murabito:12,ryoken:3,ryoshi:0,boss_ryoyukai:1}; tap('図鑑人間'); frames(2); at('zukanHuman'); tap('図鑑IDK');
   tap('ホーム'); tap('街'); frames(3); at('townForm');
 }

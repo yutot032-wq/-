@@ -4,10 +4,10 @@ import { CONFIG } from '../../data/config.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { ACTIVITY_NAMES, CHAT_LINES, PLAY_LINES, WEEKDAYS } from '../../data/schedule.js';
+import { ACTIVITY_NAMES, AFFINITY_NAMES, CHAT_LINES, FRIEND_LINES, PLAY_LINES, WEEKDAYS } from '../../data/schedule.js';
 import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
-  activityOf, assignHome, assignWorker, baseOf, buyLand, canBuild, canBuyLand, cellAt, collectAll, collectCell, hangoutOf, holidayOf,
+  activityOf, affinityOf, assignHome, assignWorker, baseOf, buyLand, canBuild, canBuyLand, cellAt, collectAll, collectCell, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
 import { TINT, drawIdk, drawItem, drawOrb, drawSky, getImage, panel, text } from '../draw.js';
@@ -67,6 +67,15 @@ export function drawBuilding(ctx, def, cx, top, z, { lit = false, alpha = 1 } = 
         ctx.beginPath();
         ctx.moveTo(cx + i * hw * 0.22, top + hh * 1.15);
         ctx.lineTo(cx + i * hw * 0.22 + 3 * z, top + hh * 0.7);
+        ctx.stroke();
+      }
+    } else if (def.id === 'rail') {
+      ctx.strokeStyle = '#d8d0c0';
+      ctx.lineWidth = 2 * z;
+      for (const o of [-0.18, 0.18]) {
+        ctx.beginPath();
+        ctx.moveTo(cx - hw * 0.5 + o * hw, top + hh * 0.5 - o * hh);
+        ctx.lineTo(cx + hw * 0.5 + o * hw, top + hh * 1.5 - o * hh);
         ctx.stroke();
       }
     } else if (def.id === 'road') {
@@ -170,7 +179,8 @@ export class TownScene {
       const d = Math.hypot(dx, dy);
       w.moving = d > 0.03;
       if (!w.moving) continue;
-      const step = Math.min(d, T.walkSpeed * dt);
+      w.train = this.station && d > T.trainDistance ? true : w.train && d > 0.5;
+      const step = Math.min(d, (w.train ? T.trainSpeed : T.walkSpeed) * dt);
       w.x += (dx / d) * step;
       w.y += (dy / d) * step;
       if (Math.abs(dx - dy) > 0.01) w.face = dx - dy > 0 ? 1 : -1;
@@ -183,6 +193,7 @@ export class TownScene {
     const facts = townFacts(st);
     const now = new Date();
     const seen = {};
+    this.station = facilityOpen(st, 'station');
     for (const id of ownedIds(st)) {
       const home = homeOf(st, id);
       const job = jobOf(st, id);
@@ -204,7 +215,7 @@ export class TownScene {
       const ty = dest.y + (inside ? 0.45 : 0.55 + ((k % 3) - 1) * 0.14);
       let w = this.walkers[id];
       if (!w) w = this.walkers[id] = { x: tx, y: ty, face: 1, sayT: 0, say: '' };
-      Object.assign(w, { tx, ty, inside, act, dest });
+      Object.assign(w, { id, tx, ty, inside, act, dest });
     }
     for (const id of Object.keys(this.walkers)) if (!seen[id]) delete this.walkers[id];
   }
@@ -217,7 +228,8 @@ export class TownScene {
         const b = out[j];
         if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > T.chatDistance || Math.random() > 0.4) continue;
         const playing = a.dest && BUILDING_BY_ID[a.dest.type]?.id === 'park';
-        const lines = playing ? PLAY_LINES : CHAT_LINES;
+        const friends = a.id && b.id && IDK_BY_ID[a.id].friend === b.id; // 相性の良い仲間は話が弾む
+        const lines = playing ? PLAY_LINES : friends ? FRIEND_LINES : CHAT_LINES;
         const who = Math.random() < 0.5 ? a : b;
         if (who.sayT <= 0) {
           who.say = lines[Math.floor(Math.random() * lines.length)];
@@ -292,6 +304,7 @@ export class TownScene {
       const def = BUILDING_BY_ID[this.buildType];
       if (!def || !this.inTown(g)) return;
       if (cellAt(st, g.x, g.y)) { game.toast('そこには、もう何かがあります'); return; }
+      if (unlockText(st, def)) { game.toast(`${def.name}は、${unlockText(st, def)}`); return; }
       if (!canBuild(st, def)) { game.toast(`${def.name}は、街に1軒だけです`); return; }
       if (st.orbs < def.cost) { game.toast('霊玉が足りません'); return; }
       st.orbs -= def.cost;
@@ -334,6 +347,15 @@ export class TownScene {
     this.confirmRemove = false;
     this.tick = 1;
     this.game.sfx('tap');
+    this.game.save();
+  }
+  // 市役所: 街に名前を付ける（文字の入力が要るので、ブラウザの入力窓を使う）
+  nameTown() {
+    const st = this.game.state;
+    const name = window.prompt('街の名前を付けてください（12文字まで）', st.townName || CONFIG.title);
+    if (name == null) return;
+    st.townName = name.trim().slice(0, 12) || null;
+    this.game.toast(st.townName ? `街の名前は「${st.townName}」になった` : '街の名前を元に戻した');
     this.game.save();
   }
   assign(cell, id) {
@@ -411,7 +433,14 @@ export class TownScene {
         draw: () => {
           const asleep = w.act === 'sleep' && !w.moving;
           const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 3 * z : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 6 * z : 0;
-          drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: p.x, y: p.y + hh - 20 * z - hop, r: 20 * z, facing: w.face });
+          if (w.train && w.moving) {
+            // 電車に乗っている
+            ctx.fillStyle = '#c0443a';
+            ctx.fillRect(p.x - 26 * z, p.y + hh - 24 * z, 52 * z, 22 * z);
+            ctx.fillStyle = '#f4efe6';
+            ctx.fillRect(p.x - 20 * z, p.y + hh - 20 * z, 40 * z, 8 * z);
+          }
+          drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: p.x, y: p.y + hh - (w.train && w.moving ? 30 : 20) * z - hop, r: (w.train && w.moving ? 12 : 20) * z, facing: w.face });
           if (asleep) text(ctx, 'Zzz', p.x + 14 * z, p.y + hh - 44 * z, { size: Math.round(14 * z), color: '#cfe0ff', outline: true });
         },
       });
@@ -532,6 +561,7 @@ export class TownScene {
     BUILDINGS.slice(this.page * PALETTE_PER_PAGE, (this.page + 1) * PALETTE_PER_PAGE).forEach((def, i) => {
       const r = { x: 72 + i * 140, y: 600, w: 132, h: 110 };
       const on = this.buildType === def.id;
+      const lock = unlockText(st, def);
       const can = st.orbs >= def.cost && canBuild(st, def);
       panel(ctx, r, { fill: on ? '#5a4a80' : '#2a2438', stroke: on ? '#ffd35c' : 'rgba(255,255,255,0.25)', radius: 8 });
       ctx.save();
@@ -541,6 +571,7 @@ export class TownScene {
       drawOrb(ctx, r.x + r.w / 2 - 22, r.y + 98, 7);
       text(ctx, `${def.cost}`, r.x + r.w / 2 - 10, r.y + 99, { size: 14, color: '#bfeaff' });
       ctx.restore();
+      if (lock) text(ctx, lock, r.x + r.w / 2, r.y + 44, { size: 12, align: 'center', color: '#ff9a8a', outline: true, maxW: r.w - 4 });
       ui.hit(r, () => { this.buildType = def.id; }, `建物:${def.id}`);
     });
     ui.button(ctx, { x: 72 + PALETTE_PER_PAGE * 140, y: 606, w: 56, h: 98 }, '▶', () => { this.page = (this.page + 1) % pages; }, { size: 26 });
@@ -564,9 +595,11 @@ export class TownScene {
         const act = activityOf(st, who);
         const m = mood(st, who);
         drawIdk(ctx, { id: who, form: st.idk[who].form, name: idkName(st, who), color: y.color, x: 50, y: 652, r: 28 });
-        text(ctx, `${role}: ${idkName(st, who)}${isShop(cell) && y.shop === cell.type ? '（得意な店！）' : ''}`, 92, 626, { size: 19, maxW: 470 });
-        text(ctx, `いま: ${ACTIVITY_NAMES[act]}　機嫌 ${'●'.repeat(m.level)}${'○'.repeat(5 - m.level)}　休日 ${WEEKDAYS[holidayOf(who)]}曜`, 92, 654, { size: 15, bold: false, color: '#ffd35c', maxW: 470 });
-        if (isShop(cell)) {
+        text(ctx, `${role}: ${idkName(st, who)}${isShop(cell) ? `（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}）` : ''}`, 92, 626, { size: 19, maxW: 470 });
+        text(ctx, `いま: ${ACTIVITY_NAMES[act]}　機嫌 ${m.level}/${m.max}　休日 ${holidayText(who)}曜`, 92, 654, { size: 15, bold: false, color: '#ffd35c', maxW: 470 });
+        if (isShop(cell) && !production(cell)) {
+          text(ctx, def.effect, 92, 688, { size: 15, bold: false, color: '#bfeaff', maxW: 470 });
+        } else if (isShop(cell)) {
           const p = production(cell);
           const rate = productionRate(st, cell);
           const left = cell.stock >= p.cap ? 'いっぱい' : act === 'work' ? `次まで ${Math.ceil((p.time - cell.progress) / rate)}秒` : '勤務時間に作る';
@@ -577,7 +610,7 @@ export class TownScene {
           text(ctx, job ? `${BUILDING_BY_ID[job.type].name}で働いている` : 'どの店でも働いていない', 92, 688, { size: 15, bold: false, color: '#c9c0da' });
         }
       } else {
-        text(ctx, isHouse(cell) ? '空き家。IDKに与えると、ここに住む。' : '閉店中。店員がいると、勤務している時間だけ品物を作る。', 24, 640, { size: 18, bold: false, color: '#c9c0da', maxW: 540 });
+        text(ctx, isHouse(cell) ? '空き家。IDKに与えると、ここに住む。' : def.facility ? `閉店中。店員がいると: ${def.effect}` : '閉店中。店員がいると、勤務している時間だけ品物を作る。', 24, 640, { size: 18, bold: false, color: '#c9c0da', maxW: 540 });
       }
     } else {
       text(ctx, def.kind === 'ground' ? '地面に敷くもの' : 'かざり・施設', 24, 630, { size: 18, bold: false, color: '#c9c0da' });
@@ -588,7 +621,8 @@ export class TownScene {
       if (isHouse(cell)) btns.push(['持ち主', () => { this.chooser = 'owner'; this.chooserPage = 0; }, true]);
       else btns.push(['店員', () => { this.chooser = 'worker'; this.chooserPage = 0; }, true]);
       if (isShop(cell) && def.products.length > 1) btns.push(['作るもの', () => { this.chooser = 'product'; }, true]);
-      if (isShop(cell)) btns.push(['受け取る', () => this.collect(cell), cell.stock > 0]);
+      if (isShop(cell) && production(cell)) btns.push(['受け取る', () => this.collect(cell), cell.stock > 0]);
+      if (cell.type === 'cityhall' && cell.worker) btns.push(['街の名前', () => this.nameTown(), true]);
     }
     btns.push(['移動', () => { this.mode = 'move'; }, true]);
     btns.push(['撤去', () => this.askRemove(cell), true]);
@@ -608,7 +642,7 @@ export class TownScene {
     const p = { x: 140, y: 80, w: 1000, h: 570 };
     panel(ctx, p);
     text(ctx, `${BUILDING_BY_ID[cell.type].name}の${owner ? '持ち主' : '店員'}をえらぶ`, W / 2, p.y + 36, { size: 26, align: 'center' });
-    text(ctx, owner ? '住む家は1体につき1軒。ほかの家に住んでいれば、引っ越します。' : '働く店は1体につき1軒。どの店でも働けますが、得意な店だと生産が速くなります。', W / 2, p.y + 70, { size: 16, align: 'center', bold: false, color: '#c9c0da' });
+    text(ctx, owner ? '住む家は1体につき1軒。ほかの家に住んでいれば、引っ越します。' : '働く店は1体につき1軒。どの店でも働けますが、相性で速さが変わります（得意1.0・普通0.7・苦手0.4）。', W / 2, p.y + 70, { size: 16, align: 'center', bold: false, color: '#c9c0da' });
     const ids = ownedIds(st);
     const pages = Math.max(1, Math.ceil(ids.length / CHOOSER_PER_PAGE));
     const cur = owner ? cell.owner : cell.worker;
@@ -617,11 +651,12 @@ export class TownScene {
       const r = { x: p.x + 30 + (i % 5) * 190, y: p.y + 92 + Math.floor(i / 5) * 178, w: 180, h: 168 };
       const place = owner ? homeOf(st, id) : jobOf(st, id);
       const here = cur === id;
-      const good = !owner && y.shop === cell.type;
+      const aff = owner ? null : affinityOf(id, cell.type);
+      const good = aff === 'good';
       panel(ctx, r, { fill: here ? '#3d5048' : '#463c60', stroke: here ? '#ffd35c' : good ? '#6fd08c' : 'rgba(255,255,255,0.25)' });
       drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: r.x + r.w / 2, y: r.y + 50, r: 34 });
       text(ctx, y.name, r.x + r.w / 2, r.y + 100, { size: 17, align: 'center', maxW: r.w - 8 });
-      text(ctx, owner ? `好み: ${y.wish.text}` : good ? '得意な店！' : `得意: ${BUILDING_BY_ID[y.shop].name}`, r.x + r.w / 2, r.y + 124, { size: 12, align: 'center', bold: false, color: good ? '#6fd08c' : '#ffd35c', maxW: r.w - 8 });
+      text(ctx, owner ? `好み: ${y.wish.text}` : `相性: ${AFFINITY_NAMES[aff]}（速さ×${T.affinity[aff]}）`, r.x + r.w / 2, r.y + 124, { size: 12, align: 'center', bold: false, color: good ? '#6fd08c' : aff === 'bad' ? '#ff9a8a' : '#ffd35c', maxW: r.w - 8 });
       text(ctx, here ? (owner ? 'ここに住んでいる' : 'ここで働いている') : place ? `いまは${BUILDING_BY_ID[place.type].name}` : owner ? '家なし' : '働いていない', r.x + r.w / 2, r.y + 146, { size: 12, align: 'center', bold: false, color: '#c9c0da', maxW: r.w - 8 });
       ui.hit(r, () => this.assign(cell, id), `${owner ? '持ち主' : '店員'}:${id}`);
     });

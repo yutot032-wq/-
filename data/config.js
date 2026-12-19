@@ -74,6 +74,8 @@ export const CONFIG = {
     firstClearMul: 2, // 侵攻のステージを初めて落としたときの倍率
     trialEvidenceChance: 0.5, // 腕試しに勝ったとき証拠が出る確率
     nightMul: 2, // 深夜の侵攻の報酬倍率
+    tailTrial: 0.15, // 腕試しでルール3つを守って勝ったとき、尾ひれが出る確率
+    tailBoss: 0.25, // 章のボスを倒したとき、尾ひれが出る確率
   },
 
   // ---- 噂と調査 ----
@@ -92,8 +94,8 @@ export const CONFIG = {
     evidenceChanceHit: 0.5, // 当たりの場所で証拠が出る確率
     evidenceChanceMiss: 0.12,
     missOrbs: [5, 15],
-    evidenceWeights: { photo: 30, footprint: 30, hair: 25, recording: 15, tail: 3 },
-    timedTailBonus: 6, // 時間限定の噂では尾ひれが出やすい
+    evidenceWeights: { photo: 30, footprint: 30, hair: 25, recording: 20, tail: 0 }, // 尾ひれは下の2つの場面でだけ出る
+    timedTailBonus: 0,
   },
 
   // ---- 街 ----
@@ -104,12 +106,14 @@ export const CONFIG = {
     landCostBase: 200, // 土地を買う霊玉（1回で縦横1マスずつ広がる）
     landCostGrowth: 1.3, // 買うたびに値段がこの倍率で上がる
     offlineMaxDays: 14, // 閉じていた間の生産を計算する上限（日）
-    moodSpeed: 0.15, // 機嫌1つごとの、仕事（生産）の速さの上乗せ
-    specialtySpeed: 1.25, // 得意な店で働いたときの生産の速さ
+    affinity: { good: 1.0, normal: 0.7, bad: 0.4 }, // 店との相性ごとの生産の速さ（得意・普通・苦手）
+    moodSpeed: 0.08, // 機嫌1つごとの、仕事（生産）の速さの上乗せ
     friendDistance: 4, // この距離（マス）以内にほかの住民の家があると「話し相手がいる」
     refundRatio: 0.5, // 撤去で戻る霊玉
-    furnitureDays: 1, // 住んで何日ごとに、好みの家具が1つ増えるか
+    furnitureDays: 2, // 住んで何日ごとに、好みの家具が1つ増えるか
     walkSpeed: 0.9, // 住民が歩く速さ（マス/秒）
+    trainDistance: 8, // 駅があるとき、これより遠い行き先へは電車で行く（速く移動する）
+    trainSpeed: 4, // 電車の速さ（マス/秒）
     chatDistance: 1.3, // この距離（マス）以内にいると立ち話をする
     tileW: 96, tileH: 48,
   },

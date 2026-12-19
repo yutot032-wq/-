@@ -264,8 +264,10 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
   text(ctx, base.length > 3 ? base.slice(0, 2) : base, x, y + r * 0.3, { size: Math.max(11, Math.round(r * 0.5)), align: 'center', color: '#1d1826', maxW: r * 1.8 });
 }
 
-// 人間を1体描く。仮の絵は四角い体（IDKの丸い体と見分けがつくように）。
-export function drawHuman(ctx, { id, name, color, x, y, r, facing = -1, silhouette: sil = false }) {
+// 人間を1体描く。画像は assets/human/{id}.png（置けばいつでも差し替わる）。
+// 仮の絵の決まり: 中間のグレー基調、角ばった形、目は細い横線、差し色は全員共通のくすんだ青。
+export const HUMAN_ACCENT = '#5a7a9a';
+export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = -1, silhouette: sil = false }) {
   const img = getImage(`assets/human/${id}.png`);
   if (img) {
     ctx.save();
@@ -275,22 +277,29 @@ export function drawHuman(ctx, { id, name, color, x, y, r, facing = -1, silhouet
     ctx.restore();
     return;
   }
-  rr(ctx, x - r * 0.8, y - r * 0.5, r * 1.6, r * 1.5, r * 0.25);
-  ctx.fillStyle = sil ? '#0c0912' : color;
-  ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = sil ? '#3a3350' : '#1d1826';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, y - r * 0.7, r * 0.45, 0, Math.PI * 2);
-  ctx.fillStyle = sil ? '#0c0912' : '#f0d8c0';
-  ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = sil ? '#0c0912' : color;
+  ctx.fillRect(x - r * 0.8, y - r * 0.4, r * 1.6, r * 1.4); // 角ばった体
+  ctx.strokeRect(x - r * 0.8, y - r * 0.4, r * 1.6, r * 1.4);
+  ctx.fillStyle = sil ? '#0c0912' : '#b0b4ba';
+  ctx.fillRect(x - r * 0.5, y - r * 1.15, r, r * 0.8); // 角ばった頭
+  ctx.strokeRect(x - r * 0.5, y - r * 1.15, r, r * 0.8);
   if (sil) {
     text(ctx, '？', x, y + r * 0.3, { size: Math.round(r * 0.8), align: 'center', color: '#3a3350' });
     return;
   }
-  text(ctx, name.length > 3 ? name.slice(0, 2) : name, x, y + r * 0.3, { size: Math.max(10, Math.round(r * 0.45)), align: 'center', color: '#1d1826', maxW: r * 1.5 });
+  ctx.fillStyle = HUMAN_ACCENT; // 差し色（共通のくすんだ青）
+  ctx.fillRect(x - r * 0.8, y - r * 0.4, r * 1.6, r * 0.28);
+  ctx.strokeStyle = '#1d1826'; // 目は細い横線
+  ctx.lineWidth = Math.max(1.5, r * 0.07);
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.32 + facing * r * 0.08, y - r * 0.8);
+  ctx.lineTo(x - r * 0.08 + facing * r * 0.08, y - r * 0.8);
+  ctx.moveTo(x + r * 0.08 + facing * r * 0.08, y - r * 0.8);
+  ctx.lineTo(x + r * 0.32 + facing * r * 0.08, y - r * 0.8);
+  ctx.stroke();
+  text(ctx, name.length > 3 ? name.slice(0, 2) : name, x, y + r * 0.45, { size: Math.max(10, Math.round(r * 0.42)), align: 'center', color: '#1d1826', maxW: r * 1.5 });
 }
 
 // 手下（IDKの影）。黒いもやに白い目。

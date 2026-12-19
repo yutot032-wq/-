@@ -337,6 +337,15 @@ export class BattleScene {
           ctx.lineTo(e.x + Math.cos(a) * (12 + p * 20), e.y + Math.sin(a) * (12 + p * 20));
           ctx.stroke();
         }
+      } else if (e.type === 'fall') {
+        // 倒された人間: ぱたりと横に倒れ、少しして消える（流血や傷は描かない）
+        const tip = Math.min(1, p * 4);
+        ctx.save();
+        ctx.globalAlpha = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
+        ctx.translate(e.x, L.groundY - e.r * (1 - tip * 0.6));
+        ctx.rotate((-Math.PI / 2) * tip);
+        drawHuman(ctx, { id: e.defId, name: e.name, color: e.color, x: 0, y: 0, r: e.r, facing: -1 });
+        ctx.restore();
       } else if (e.type === 'poof') {
         // 倒れた者は、煙になって消える
         ctx.fillStyle = `rgba(220,210,235,${0.6 * (1 - p)})`;

@@ -335,7 +335,8 @@ export class Battle {
         this.boss.stateTimer = b.submerge.down * 0.5;
       }
     } else {
-      this.boss = this.makeEnemy(d, { isBoss: true, yOff: 0, summonT: d.summon ? d.summon.every * 0.6 : 0 });
+      this.boss = this.makeEnemy(d, { isBoss: true, yOff: 0, summonT: d.summon ? d.summon.every * 0.6 : 0, stationary: !!d.stationary, takenMul: d.takenMul || 1, closeWeak: d.closeWeak || 1, baseAtk: d.atk * this.scale, phase: -1 });
+      if (d.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
     }
     if (this.enraged) this.enrageUnit(this.boss);
     this.units.push(this.boss);
@@ -454,6 +455,26 @@ export class Battle {
     }
   }
 
+  // 切り替え型のボス: 体力が減るごとに戦い方（射程・速さ・攻撃・硬さ・能力）が変わる
+  updatePhase(u) {
+    const phases = this.bossDef.phases;
+    const ratio = u.hp / u.maxHp;
+    const i = phases.findIndex((p) => ratio > p.above);
+    if (i === u.phase || i < 0) return;
+    const p = phases[i];
+    u.phase = i;
+    u.rangeKey = p.range;
+    u.range = CONFIG.range[p.range];
+    u.speed = CONFIG.speed[p.speed] * (this.enraged ? R.enrageSpeedMul : 1);
+    u.stationary = p.speed === 'none';
+    u.atk = u.baseAtk * p.atkMul * (this.enraged ? R.enrageAtkMul : 1);
+    u.takenMul = p.takenMul;
+    u.ab = p.ability;
+    u.dashing = !!p.ability.dash;
+    u.struck = false;
+    if (i > 0) { this.say(`${u.name}が${p.type}に変わった！`, 640, 200, true); this.sounds.push('boss'); }
+  }
+
   updateUnit(u, dt) {
     u.age += dt;
     if (u.ccImmune > 0) u.ccImmune -= dt;
@@ -462,6 +483,7 @@ export class Battle {
       this.say('皿が乾いた…', u.x, L.groundY - 90);
     }
     if (u.isBoss && this.trial && this.stage.boss.submerge) this.updateBossState(u, dt);
+    if (u.isBoss && !this.trial && this.bossDef.phases) this.updatePhase(u);
     if (u.stun > 0) {
       u.stun -= dt;
       u.moving = false;
@@ -601,6 +623,8 @@ export class Battle {
   damage(t, amount, attacker) {
     if (!t.alive || this.result) return 0;
     if (t.dry) amount *= t.ab.dryDamageMul;
+    if (t.takenMul) amount *= t.takenMul; // 硬いボス
+    if (t.closeWeak && attacker.rangeKey === 'near') amount *= t.closeWeak; // 近づかれると弱いボス
     if (t.isBoss && this.trial && attacker.side === 'ally') {
       if (t.state === 'submerged') amount *= this.stage.boss.submerge.damageMul ?? 1; // 潜っている間は、ほとんど効かない
       this.hitMul = 1;
@@ -615,7 +639,9 @@ export class Battle {
     if (t.hp <= 0) {
       t.hp = 0;
       t.alive = false;
-      this.effects.push({ type: 'poof', x: t.x, y: L.groundY - t.radius, r: t.radius, t: 0.4, max: 0.4 });
+      // 人間は、その場にぱたりと倒れてから消える。それ以外は煙になって消える。
+      if (t.human) this.effects.push({ type: 'fall', x: t.x, r: t.radius, defId: t.defId, name: t.name, color: t.color, t: 1.1, max: 1.1 });
+      else this.effects.push({ type: 'poof', x: t.x, y: L.groundY - t.radius, r: t.radius, t: 0.4, max: 0.4 });
       if (t === this.car) this.finish('lose');
       else if (t === this.nest) {
         this.emit('onNestDestroyed');
@@ -626,7 +652,7 @@ export class Battle {
           this.say('「まいった」', t.x, L.groundY - 150, true);
           this.emit('onBossDefeated');
           this.finish('win');
-        } else if (t.isBoss) this.say(`${t.name}は逃げ出した！`, t.x, L.groundY - 150, true);
+        } else if (t.isBoss) this.say(`${t.name}は倒れた！`, t.x, L.groundY - 150, true);
         else this.kills++;
       } else {
         this.allyDeaths++;
