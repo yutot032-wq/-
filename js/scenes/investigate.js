@@ -88,6 +88,7 @@ export class InvestigateScene {
     if (this.phase === 'travel') this.drawTravel(ctx);
     else if (this.phase === 'site') this.drawSite(ctx);
     else this.drawEncounter(ctx);
+    ui.button(ctx, { x: W - 136, y: 12, w: 120, h: 44 }, 'ホーム', () => this.game.go('home'), { size: 20, fill: '#5a4a80' });
   }
 
   drawTravel(ctx) {

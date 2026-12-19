@@ -1,11 +1,12 @@
-// 図鑑: 怪異ごとの解明度。未発見は黒いシルエット。
+// 図鑑: IDKと人間の記録。未発見は黒いシルエット。
 import { CONFIG } from '../../data/config.js';
 import { TRIALS } from '../../data/trials.js';
 import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
 import { ACTIVE_NAMES, zukanEntry, zukanItems, zukanPercent } from '../state.js';
-import { drawBar, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
+import { HUMANS } from '../../data/enemies.js';
+import { drawBar, drawHuman, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -16,6 +17,7 @@ export class ZukanScene {
     this.game = game;
     this.t = 0;
     this.open = null;
+    this.tab = 'idk'; // 'idk' | 'human'
   }
   update(dt) { this.t += dt; }
   draw(ctx) {
@@ -25,7 +27,10 @@ export class ZukanScene {
     ctx.fillRect(0, 0, W, H);
     drawHeader(ctx, game, '図鑑');
     const total = Math.round(IDKS.reduce((s, y) => s + zukanPercent(st, y.id), 0) / IDKS.length);
-    text(ctx, `全体の解明度 ${total}%`, 420, 31, { size: 20, color: '#ffd35c' });
+    text(ctx, `全体の解明度 ${total}%`, 300, 31, { size: 20, color: '#ffd35c' });
+    ui.button(ctx, { x: 520, y: 9, w: 150, h: 42 }, 'IDK', () => { this.tab = 'idk'; }, { size: 20, fill: this.tab === 'idk' ? '#b0503f' : '#3d3552', id: '図鑑IDK' });
+    ui.button(ctx, { x: 680, y: 9, w: 150, h: 42 }, '人間', () => { this.tab = 'human'; this.open = null; }, { size: 20, fill: this.tab === 'human' ? '#b0503f' : '#3d3552', id: '図鑑人間' });
+    if (this.tab === 'human') { this.drawHumans(ctx); return; }
 
     IDKS.forEach((y, i) => {
       const z = zukanEntry(st, y.id);
@@ -41,6 +46,23 @@ export class ZukanScene {
       if (z.seen) ui.hit(r, () => { this.open = y.id; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);
+  }
+
+  // 人間の記録（出会うと載る。未発見は黒い影）
+  drawHumans(ctx) {
+    const st = this.game.state;
+    HUMANS.forEach((h, i) => {
+      const seen = st.humans[h.id] != null;
+      const r = { x: 24 + (i % 7) * 177, y: 80 + Math.floor(i / 7) * 314, w: 169, h: 304 };
+      panel(ctx, r, { fill: seen ? '#2f3a4a' : '#20262e', stroke: h.boss ? '#b0503f' : 'rgba(255,255,255,0.25)' });
+      drawHuman(ctx, { id: h.id, name: h.name, color: h.color, x: r.x + r.w / 2, y: r.y + 80, r: 44, silhouette: !seen });
+      text(ctx, seen ? h.name : '？？？', r.x + r.w / 2, r.y + 150, { size: 18, align: 'center', color: seen ? '#f4efe6' : '#6a7480', maxW: r.w - 8 });
+      if (!seen) return;
+      if (h.boss) text(ctx, 'ボス', r.x + r.w - 10, r.y + 16, { size: 14, align: 'right', color: '#ff9a8a' });
+      drawRoleLabel(ctx, h.role, r.x + 44, r.y + 178, 15);
+      wrapText(ctx, h.desc, r.x + 12, r.y + 208, r.w - 24, 19, { size: 13, color: '#d8e0e8' });
+      text(ctx, `追い払った数 ${st.humans[h.id]}`, r.x + r.w / 2, r.y + 284, { size: 14, align: 'center', color: '#bfeaff' });
+    });
   }
 
   drawDetail(ctx, id) {
@@ -62,6 +84,7 @@ export class ZukanScene {
       text(ctx, i === 2 ? '真の姿' : `第${i + 1}形態`, x, p.y + 206, { size: 12, align: 'center', color: '#8fa0b0', bold: false });
     });
     text(ctx, y.name, p.x + 560, p.y + 50, { size: 34 });
+    text(ctx, y.lineage, p.x + 900, p.y + 54, { size: 18, color: '#c9c0da', bold: false });
     drawRoleLabel(ctx, y.role, p.x + 560, p.y + 92, 18);
     text(ctx, `解明度 ${zukanPercent(st, id)}%`, p.x + 700, p.y + 92, { size: 20, color: '#bfeaff' });
     wrapText(ctx, o ? y.description : '（仲間にすると、くわしいことがわかる）', p.x + 560, p.y + 132, 520, 26, { size: 17, color: '#d8e0e8' });

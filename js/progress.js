@@ -125,7 +125,7 @@ export function applyTrialResult(state, battle, rumor) {
   const z = zukanEntry(state, id);
   const win = battle.result === 'win';
   z.seen = true;
-  let orbs = Math.round(rumor.orbs * (win ? 1 : CONFIG.rewards.loseRatio));
+  let orbs = battle.retreated ? 0 : Math.round(rumor.orbs * (win ? 1 : CONFIG.rewards.loseRatio));
   let joined = false;
   let duplicate = false;
   let evidence = null;
@@ -164,7 +164,7 @@ export function applyInvasionResult(state, battle, stage) {
   const wasAll = allCleared(state);
   const sizeBefore = Object.keys(state.invasion.cleared).length;
   let orbs = stage.reward.orbs * (stage.night ? CONFIG.rewards.nightMul : 1);
-  orbs = Math.round(win ? orbs * (first ? CONFIG.rewards.firstClearMul : 1) : orbs * CONFIG.rewards.loseRatio);
+  orbs = battle.retreated ? 0 : Math.round(win ? orbs * (first ? CONFIG.rewards.firstClearMul : 1) : orbs * CONFIG.rewards.loseRatio);
   let evidence = null;
   if (win) {
     if (!stage.ambush) book[key] = true;

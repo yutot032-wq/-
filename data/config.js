@@ -47,7 +47,7 @@ export const CONFIG = {
   growth: {
     maxLevel: 50,
     perLevel: 0.06, // レベル1つごとの体力・攻撃の伸び（敵のレベルも同じ式）
-    costA: 20, costB: 10, costC: 0.8, // レベルを上げる霊玉 = A + B*Lv + C*Lv*Lv
+    costA: 20, costB: 10, costC: 0.6, // レベルを上げる霊玉 = A + B*Lv + C*Lv*Lv
     form2Level: 10,
     form3Level: 30,
     form2Mul: 1.2, // 第2形態の体力・攻撃の倍率
@@ -123,16 +123,18 @@ export function levelMul(lv) {
 }
 
 // 強さの予算（仕様書7-3）。tools/balance.mjs が、コストあたりの点数が揃っているかを確かめるのに使う。
-// 点数 = 体力点 + 攻撃点（射程・速さで増える）+ 再出撃の速さ + 固有能力の点
+// コスト1あたりの点数 = （体力点 + 攻撃点 + 再出撃の速さ）÷ コスト + 固有能力の点
+// 攻撃点は射程・速さで増える。固有能力は点数に換算して足す＝能力が強いIDKほど、素の数値は低くてよい。
+// 重みは、検証機能の採用時勝率と大きくずれないように合わせてある。
 export const BUDGET = {
-  hp: 0.1, // 体力1あたり
-  dps: 2.2, // 1秒あたりの攻撃1あたり
-  rangeMul: { none: 1, near: 1, mid: 1.3, far: 1.6 }, // 射程が長いほど攻撃点が増える
+  hp: 0.12, // 体力1あたり
+  dps: 1.8, // 1秒あたりの攻撃1あたり
+  rangeMul: { none: 1, near: 1, mid: 1.6, far: 3.8 }, // 射程が長いほど攻撃点が増える
   speedMul: { none: 0.8, verySlow: 0.85, slow: 0.92, slowish: 0.96, normal: 1, fastish: 1.05, fast: 1.1, veryFast: 1.15 },
-  redeploy: 60, // 再出撃が早いほど加点（この値 ÷ 再出撃秒）
-  // 固有能力の点（コストに対する割合）
+  redeploy: 20, // 再出撃が早いほど加点（この値 ÷ 再出撃秒）
+  // 固有能力の点（コスト1あたり）
   ability: {
-    energyRegenMul: 0.55, wrap: 0.3, knockback: 0.12, lifesteal: 0.12, splashRadius: 0.25,
-    flying: 0.1, dash: 0.05, dryAfter: -0.1, stunOnHit: 0.25, auraHeal: 0.2, multiTarget: 0.3, spawnCount: 0.4,
+    energyRegenMul: 0.5, energyCapAdd: 0.1, wrap: 0.4, knockback: 0.2, lifesteal: 0.2, splashRadius: 0.35, regen: 0.2,
+    flying: 0.1, dash: 0.05, dryAfter: -0.1, stunOnHit: 0.25, dashStun: 0.15, auraHeal: 0.25, multiTarget: 0.4, spawnCount: 0.5, fullHpHaste: 0.1,
   },
 };

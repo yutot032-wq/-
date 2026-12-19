@@ -1,8 +1,8 @@
-// 育成: 霊玉でレベルを上げる、好物をあげる、形態変化。
+// 育成: 霊玉でレベルを上げる、好物をあげる、形態の解放、朧車の強化。
 import { CONFIG, levelCost } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
-import { addEvidence, addItem, formCheck, formDef, ownedIds, unitDef, idkName } from '../state.js';
+import { addEvidence, addItem, carInfo, formCheck, formDef, nextCar, ownedIds, unitDef, idkName } from '../state.js';
 import { drawBadge, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
@@ -71,15 +71,33 @@ export class TrainingScene {
     ids.forEach((id, i) => {
       const d = IDK_BY_ID[id];
       const o = st.idk[id];
-      const r = { x: 24 + (i % 2) * 200, y: 76 + Math.floor(i / 2) * 126, w: 190, h: 116 };
+      const r = { x: 24 + (i % 2) * 200, y: 72 + Math.floor(i / 2) * 104, w: 190, h: 98 };
       panel(ctx, r, { fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawIdk(ctx, { id, form: o.form, name: idkName(st, id), color: d.color, x: r.x + 50, y: r.y + 52, r: 34 });
-      text(ctx, d.name, r.x + 96, r.y + 36, { size: 16, maxW: r.w - 100 });
-      text(ctx, `Lv${o.level}`, r.x + 96, r.y + 66, { size: 20, color: '#9fe0ff' });
-      if (o.count > 1) text(ctx, `×${o.count}`, r.x + 96, r.y + 94, { size: 15, color: '#c9c0da', bold: false });
+      drawIdk(ctx, { id, form: o.form, name: idkName(st, id), color: d.color, x: r.x + 46, y: r.y + 48, r: 30 });
+      text(ctx, d.name, r.x + 88, r.y + 28, { size: 16, maxW: r.w - 92 });
+      text(ctx, `Lv${o.level}`, r.x + 88, r.y + 56, { size: 20, color: '#9fe0ff' });
+      if (o.count > 1) text(ctx, `×${o.count}`, r.x + 88, r.y + 80, { size: 14, color: '#c9c0da', bold: false });
       if (formCheck(st, id).ok) drawBadge(ctx, r.x + r.w - 8, r.y + 8);
       ui.hit(r, () => { this.focus = id; }, `育成:${id}`);
     });
+
+    // 朧車の強化（霊力の上限・回復、朧車の体力が伸びる）
+    const cp = { x: 24, y: 596, w: 390, h: 108 };
+    panel(ctx, cp, { fill: '#2a2438' });
+    const car = carInfo(st);
+    const nc = nextCar(st);
+    text(ctx, `朧車 Lv${st.carLevel + 1}`, cp.x + 14, cp.y + 24, { size: 18, color: '#ffd35c' });
+    text(ctx, `体力${car.hp}　霊力の上限${car.cap}　毎秒+${car.regen}`, cp.x + 14, cp.y + 50, { size: 14, bold: false, maxW: 362 });
+    if (nc) {
+      text(ctx, `次: 体力${nc.hp}・上限${nc.cap}・毎秒+${nc.regen}`, cp.x + 14, cp.y + 80, { size: 13, bold: false, color: '#c9c0da', maxW: 192 });
+      ui.button(ctx, { x: cp.x + 216, y: cp.y + 62, w: 164, h: 40 }, `強化（霊玉${nc.cost}）`, () => {
+        st.orbs -= nc.cost;
+        st.carLevel++;
+        game.toast(`朧車を強化した（霊力の上限 ${nc.cap}）`);
+        game.sfx('ok');
+        game.save();
+      }, { size: 16, fill: '#2b5b78', enabled: st.orbs >= nc.cost, id: '朧車を強化' });
+    } else text(ctx, 'これ以上は強化できない', cp.x + 14, cp.y + 80, { size: 14, bold: false, color: '#c9c0da' });
 
     const id = this.focus;
     if (!id || !st.idk[id]) return;
@@ -115,35 +133,30 @@ export class TrainingScene {
     drawItem(ctx, def.food, p.x + 440, p.y + 392, 16);
     text(ctx, `${food.name}: ${have}個　あげると霊玉なしでレベル+1（街の店で作れる）`, p.x + 464, p.y + 392, { size: 14, bold: false, color: '#c9c0da', maxW: 330 });
 
-    // 形態変化
+    // 形態の解放
     const q = { x: p.x + 30, y: p.y + 420, w: p.w - 60, h: 186 };
     panel(ctx, q, { fill: '#2a2438' });
     const chk = formCheck(st, id);
-    text(ctx, '形態変化', q.x + 20, q.y + 30, { size: 22, color: '#ffd35c' });
+    text(ctx, '形態の解放', q.x + 20, q.y + 28, { size: 22, color: '#ffd35c' });
     if (o.form === 1) {
-      text(ctx, `第2形態「${def.forms[1].name}」: レベル${G.form2Level}でなれる（体力・攻撃 ×${G.form2Mul}）`, q.x + 20, q.y + 70, { size: 18, bold: false, maxW: q.w - 40 });
-    } else if (o.form === 2 && def.forms[2]) {
-      const f3 = def.forms[2];
-      text(ctx, `真の姿「${f3.name}」: ${f3.abilityText}`, q.x + 20, q.y + 66, { size: 17, bold: false, maxW: q.w - 40 });
-      let x = q.x + 20;
-      const need = (label, haveN, n, itemId) => {
-        drawItem(ctx, itemId, x + 16, q.y + 108, 15);
-        text(ctx, `${label} ${haveN}/${n}`, x + 38, q.y + 108, { size: 16, color: haveN >= n ? '#6fd08c' : '#ff9a8a' });
-        x += 190;
-      };
-      text(ctx, `Lv ${o.level}/${G.form3Level}`, x, q.y + 108, { size: 16, color: o.level >= G.form3Level ? '#6fd08c' : '#ff9a8a' });
-      x += 110;
-      for (const [ev, n] of Object.entries(f3.require.evidence)) need(EVIDENCE_BY_ID[ev].name, st.evidence[ev] || 0, n, ev);
-      need(food.name, have, f3.require.food, def.food);
+      text(ctx, `第2形態「${def.forms[1].name}」: レベル${G.form2Level}で解放（体力・攻撃 ×${G.form2Mul}。能力は変わらない）`, q.x + 20, q.y + 64, { size: 17, bold: false, maxW: q.w - 40 });
+      text(ctx, def.forms[1].look, q.x + 20, q.y + 94, { size: 15, bold: false, color: '#c9c0da', maxW: q.w - 40 });
     } else if (o.form === 2) {
-      text(ctx, '真の姿は、まだ見つかっていない（公開後に追加予定）。', q.x + 20, q.y + 70, { size: 18, bold: false, color: '#c9c0da' });
+      const f3 = def.forms[2];
+      text(ctx, `真の姿「${f3.name}」: ${f3.abilityText}`, q.x + 20, q.y + 60, { size: 16, bold: false, maxW: q.w - 40 });
+      const need = (label, haveN, n, itemId, x, y) => {
+        drawItem(ctx, itemId, x + 14, y, 13);
+        text(ctx, `${label} ${haveN}/${n}`, x + 32, y, { size: 14, color: haveN >= n ? '#6fd08c' : '#ff9a8a', maxW: 140 });
+      };
+      Object.entries(f3.require.evidence).forEach(([ev, n], i) => need(EVIDENCE_BY_ID[ev].name, st.evidence[ev] || 0, n, ev, q.x + 20 + i * 180, q.y + 96));
+      text(ctx, `Lv ${o.level}/${G.form3Level}`, q.x + 20, q.y + 128, { size: 15, color: o.level >= G.form3Level ? '#6fd08c' : '#ff9a8a' });
+      need(food.name, have, f3.require.food, def.food, q.x + 110, q.y + 128);
+      text(ctx, '証拠は、調査・腕試し・侵攻（とくに研究所）で取り返せる', q.x + 20, q.y + 162, { size: 13, bold: false, color: '#c9c0da', maxW: q.w - 340 });
     } else {
-      text(ctx, 'これが真の姿。', q.x + 20, q.y + 70, { size: 18, bold: false });
+      text(ctx, `これが真の姿。${def.forms[2].look}。`, q.x + 20, q.y + 66, { size: 18, bold: false, maxW: q.w - 40 });
     }
     if (chk.next) {
-      ui.button(ctx, { x: q.x + q.w - 300, y: q.y + 122, w: 280, h: 54 }, chk.ok ? '形態変化する！' : chk.reason, () => this.changeForm(id), { size: chk.ok ? 22 : 15, fill: '#b0503f', enabled: chk.ok, id: '形態変化' });
+      ui.button(ctx, { x: q.x + q.w - 300, y: q.y + 122, w: 280, h: 54 }, chk.ok ? '解放する！' : chk.reason, () => this.changeForm(id), { size: chk.ok ? 22 : 14, fill: '#b0503f', enabled: chk.ok, id: '形態変化' });
     }
-    // 持っている証拠
-    text(ctx, '持っている証拠: ' + (Object.entries(st.evidence).filter(([, n]) => n > 0).map(([ev, n]) => `${EVIDENCE_BY_ID[ev].name}×${n}`).join('　') || 'なし'), q.x + 20, q.y + 150, { size: 14, bold: false, color: '#c9c0da', maxW: q.w - 340 });
   }
 }

@@ -46,7 +46,7 @@ const SHOT = (w, from = 0) => ({ id: 'kage_shot', weight: w, from });
 
 export const TRIALS = {
   zashiki: {
-    level: 2, danger: 1, reward: { orbs: 100, rankExp: 30 },
+    level: 2, danger: 1, reward: { orbs: 90 },
     rumor: '古い旅館で、夜中に子どもの走る足音がするらしい。',
     site: { name: '古い旅館', spots: ['床の間', '押し入れ', '縁側', '台所', '階段の下'] },
     nestName: '座敷', nestHp: 500,
@@ -67,7 +67,7 @@ export const TRIALS = {
     ],
   },
   jinmenken: {
-    level: 7, danger: 1, reward: { orbs: 110, rankExp: 30 },
+    level: 7, danger: 1, reward: { orbs: 240 },
     rumor: '夜中にゴミ箱をあさる、おじさん顔の犬がいるらしい。',
     site: { name: '路地裏', spots: ['ゴミ箱', '電柱の根元', '自動販売機の下', 'ブロック塀', '植え込み'] },
     nestName: 'ねぐら', nestHp: 375,
@@ -87,7 +87,7 @@ export const TRIALS = {
     ],
   },
   kappa: {
-    level: 7, danger: 2, reward: { orbs: 130, rankExp: 35 },
+    level: 7, danger: 2, reward: { orbs: 240 },
     rumor: '川べりで、子どもくらいの緑色のものが相撲を挑んでくるらしい。',
     site: { name: '川べり', spots: ['橋の下', '岸の岩', '葦のしげみ', '古い桟橋', '浅瀬'] },
     nestName: 'ねぐら', nestHp: 625,
@@ -107,7 +107,7 @@ export const TRIALS = {
     ],
   },
   ittan: {
-    level: 4, danger: 2, reward: { orbs: 160, rankExp: 40 },
+    level: 4, danger: 2, reward: { orbs: 140 },
     rumor: '夕方、丘の上を白くて長い布がひとりでに飛んでいるらしい。',
     site: { name: '物干し台のある丘', spots: ['物干しざお', '古い井戸', '竹やぶ', '石段', 'お地蔵さん'] },
     nestName: 'ねぐら', nestHp: 550,
@@ -128,7 +128,7 @@ export const TRIALS = {
     ],
   },
   hanako: {
-    level: 9, danger: 3, reward: { orbs: 200, rankExp: 50 },
+    level: 9, danger: 3, reward: { orbs: 320 },
     rumor: '旧校舎の三番目の個室をノックすると、返事があるらしい。',
     site: { name: '旧校舎', spots: ['三番目の個室', '手洗い場', '掃除用具入れ', '廊下の鏡', '階段の踊り場'] },
     nestName: 'トイレの扉', nestHp: 750,
@@ -149,7 +149,7 @@ export const TRIALS = {
     ],
   },
   kuchisake: {
-    level: 11, danger: 3, reward: { orbs: 250, rankExp: 55 },
+    level: 11, danger: 3, reward: { orbs: 400 },
     rumor: '夕暮れの通学路で、マスクの女の人に「わたし、きれい？」と聞かれるらしい。',
     site: { name: '夕暮れの通学路', spots: ['電話ボックス', '曲がり角', '街灯の下', 'バス停', '公園の入口'] },
     nestName: 'ねぐら', nestHp: 750,
@@ -176,7 +176,7 @@ export const TRIALS = {
     ],
   },
   tsuchinoko: {
-    level: 16, danger: 3, reward: { orbs: 300, rankExp: 60 },
+    level: 16, danger: 3, reward: { orbs: 660 },
     rumor: '山あいの畑で、ビール瓶のような形のヘビが跳ねていたらしい。',
     site: { name: '山あいの畑', spots: ['石垣のすきま', '草むら', '切り株', '用水路', '納屋の裏'] },
     nestName: 'ねぐら', nestHp: 875,
@@ -196,7 +196,7 @@ export const TRIALS = {
     ],
   },
   chupacabra: {
-    level: 18, danger: 4, reward: { orbs: 370, rankExp: 70 },
+    level: 18, danger: 4, reward: { orbs: 780 },
     rumor: '町はずれの牧場で、夜のうちに牛乳だけが減っているらしい。',
     site: { name: '町はずれの牧場', spots: ['柵のこわれた所', '干し草の山', '水飲み場', '納屋の屋根', '牛舎の裏'] },
     nestName: 'ねぐら', nestHp: 1000,
@@ -216,7 +216,7 @@ export const TRIALS = {
     ],
   },
   bigfoot: {
-    level: 24, danger: 4, reward: { orbs: 480, rankExp: 85 },
+    level: 24, danger: 4, reward: { orbs: 1200 },
     rumor: '登山道に、長靴よりずっと大きい足あとが続いているらしい。',
     site: { name: '山奥の登山道', spots: ['大きな足あと', '折れた木', '岩かげ', '沢', '山小屋'] },
     nestName: 'ねぐら', nestHp: 1250,
@@ -236,13 +236,13 @@ export const TRIALS = {
     ],
   },
   nessie: {
-    level: 31, danger: 5, reward: { orbs: 700, rankExp: 110 },
+    level: 31, danger: 5, reward: { orbs: 1800 },
     rumor: '霧の湖で、長い首のようなものが水面から出ていたらしい。',
     site: { name: '霧の湖', spots: ['桟橋', 'ボート小屋', '岸の泥', '展望台', '湖畔の売店'] },
     nestName: '湖', nestHp: 1500,
     bossTrigger: { type: 'time', seconds: 20 },
     boss: { hp: 15000, atk: 160, interval: 2.2, range: 'mid', speed: 'none', size: 'huge', stationary: true,
-      submerge: { down: 16, up: 8, damageMul: 0.25 } },
+      submerge: { down: 10, up: 9, damageMul: 0.25 } },
     spawn: { firstDelay: 5, interval: 5, minInterval: 3.2, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(1), MID(3, 10), BIG(2, 50)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'sonic', effect: { kind: 'surface', duration: 20 },

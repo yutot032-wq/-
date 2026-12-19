@@ -18,6 +18,7 @@ const R = CONFIG.rules;
 
 const SPEED_BTN = { x: 1096, y: 8, w: 84, h: 42 };
 const PAUSE_BTN = { x: 1188, y: 8, w: 84, h: 42 };
+const HOME_BTN = { x: 1004, y: 8, w: 84, h: 42 };
 const PANEL_Y = 528;
 const SLOT = { x: 216, y: 534, w: 204, h: 86, gap: 8 };
 const slotRect = (col, row) => ({ x: SLOT.x + col * (SLOT.w + SLOT.gap), y: SLOT.y + row * (SLOT.h + SLOT.gap), w: SLOT.w, h: SLOT.h });
@@ -65,6 +66,18 @@ export class BattleScene {
     for (let i = 0; i < this.speed; i++) b.update(dt);
     for (const s of b.sounds.splice(0)) this.game.sfx(s);
     if (b.result) this.resultDelay += dt;
+  }
+
+  // 撤退してホームへ（1タップで戻れる。失うのは使った道具だけ。報酬は出ない）
+  retreat() {
+    const b = this.battle;
+    b.retreated = true;
+    b.finish('lose');
+    const st = this.game.state;
+    if (this.mode === 'trial') applyTrialResult(st, b, this.rumor); else applyInvasionResult(st, b, this.stage);
+    this.game.save();
+    this.game.toast('撤退した。使った道具だけがなくなった');
+    this.game.go('home');
   }
 
   finish() {
@@ -378,7 +391,8 @@ export class BattleScene {
     const left = Math.max(0, R.enrageAfter - sec);
     text(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 18, 44, { size: 16, bold: false });
     text(ctx, b.enraged ? '敵が強化中' : `敵の強化まで ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 70, 44, { size: 14, bold: false, color: left < 60 ? '#ff9a8a' : '#c9c0da' });
-    text(ctx, b.statusText(), 700, 30, { size: 19, align: 'center', color: b.bossSpawned || b.enraged ? '#ffb0a0' : '#f3e3b0', maxW: 680 });
+    text(ctx, b.statusText(), 660, 30, { size: 18, align: 'center', color: b.bossSpawned || b.enraged ? '#ffb0a0' : '#f3e3b0', maxW: 640 });
+    ui.button(ctx, HOME_BTN, 'ホーム', () => this.retreat(), { size: 18, fill: '#5a4a80' });
     ui.button(ctx, SPEED_BTN, this.speed === 1 ? '速さ×1' : '速さ×2', () => { this.speed = this.speed === 1 ? 2 : 1; }, { size: 18, fill: this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' });
     ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
     if (b.bossActive()) {
@@ -511,7 +525,7 @@ export class BattleScene {
       ui.block(ctx);
       text(ctx, '一時停止中', W / 2, 250, { size: 56, align: 'center' });
       ui.button(ctx, { x: W / 2 - 290, y: 400, w: 270, h: 76 }, 'つづける', () => { this.paused = false; }, { size: 24, fill: '#5a4a80' });
-      ui.button(ctx, { x: W / 2 + 20, y: 400, w: 270, h: 76 }, 'あきらめて帰る', () => { this.paused = false; b.finish('lose'); }, { size: 24 });
+      ui.button(ctx, { x: W / 2 + 20, y: 400, w: 270, h: 76 }, '撤退してホームへ', () => this.retreat(), { size: 24 });
     }
   }
 }

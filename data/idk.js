@@ -97,7 +97,7 @@ export const IDKS = [
   },
   {
     id: 'kuchisake', name: '口裂け女', lineage: '都市伝説', role: 'fast',
-    cost: 200, hp: 220, atk: 70, interval: 0.9, range: 'near', speed: 'fast', redeploy: 8,
+    cost: 200, hp: 220, atk: 70, interval: 0.9, range: 'near', speed: 'fast', redeploy: 12,
     size: 'normal', color: '#d9534f', tags: ['blade'],
     abilityText: '出撃直後に前線まで一気に走る',
     ability: { dash: true },
@@ -176,7 +176,7 @@ export const IDKS = [
     cost: 240, hp: 260, atk: 35, interval: 1.1, range: 'near', speed: 'normal', redeploy: 9,
     size: 'normal', color: '#7d8f5a', tags: [],
     abilityText: '与えたダメージの一部を回復',
-    ability: { lifesteal: 0.3 },
+    ability: { lifesteal: 0.25 },
     description: '牧場に出る吸血の生き物。最近はトマトジュースで手を打っている。',
     lines: ['トマトジュース、冷えてる？', '牧場のにおい、落ち着く。'],
     active: 'night', food: 'tomato_juice', shop: 'craft', rumorChapter: 3,
@@ -187,7 +187,7 @@ export const IDKS = [
       { name: 'チュパカブラ', look: '背にトゲ、赤い目の小柄な生き物' },
       { name: '赤目のチュパカブラ', look: '背のトゲが伸びる' },
       { name: '星のチュパカブラ', look: '宇宙から来た姿', abilityText: '回復量が増え、体力満タン時は攻撃が速い',
-        ability: { lifesteal: 0.5, fullHpHaste: 0.7 }, statMul: 1.1, require: need('photo', 'hair', 'footprint') },
+        ability: { lifesteal: 0.4, fullHpHaste: 0.7 }, statMul: 1.1, require: need('photo', 'hair', 'footprint') },
     ],
   },
   {

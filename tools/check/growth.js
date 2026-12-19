@@ -1,0 +1,35 @@
+// 段階F: レベル、第2・第3形態（全10体）、朧車の強化、図鑑（IDKと人間）
+import { unitDef, zukanPercent, formCheck, carInfo } from '../../js/state.js';
+import { Battle } from '../../js/battle.js';
+import { IDKS, IDK_BY_ID } from '../../data/idk.js';
+import { STAGES } from '../../data/stages.js';
+import { autoPlay } from '../sim.mjs';
+export default async function({g,ui,frames,tap,at,log,q,stop}){
+  tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog');
+  const st=g.state; st.orbs=1000000;
+  tap('育成'); frames(2); at('training');
+  tap('育成:kappa'); const before=unitDef(st,'kappa');
+  for(let i=0;i<9;i++) tap('レベルを上げる');
+  log('kappa lv '+st.idk.kappa.level+' hp '+before.hp+'→'+unitDef(st,'kappa').hp+' check '+JSON.stringify(formCheck(st,'kappa')));
+  tap('形態変化'); frames(4); at('form2'); log('form '+st.idk.kappa.form+' '+unitDef(st,'kappa').name+' ability same '+(JSON.stringify(unitDef(st,'kappa').ability)===JSON.stringify(before.ability)));
+  for(let i=0;i<20;i++) tap('レベルを上げる');
+  log('lv '+st.idk.kappa.level+' check '+JSON.stringify(formCheck(st,'kappa'))); frames(2); at('need3');
+  // 全10体を真の姿に
+  st.evidence={photo:99,footprint:99,hair:99,recording:99,tail:99};
+  for(const y of IDKS){ st.idk[y.id]=st.idk[y.id]||{count:1,level:1,form:1}; st.idk[y.id].level=Math.max(30,st.idk[y.id].level); st.idk[y.id].form=2; st.items[y.food]=10; }
+  for(const y of IDKS){ frames(1); tap('育成:'+y.id); tap('形態変化'); const u=unitDef(st,y.id); log(`${y.name} → ${u.name}（第${st.idk[y.id].form}形態）${u.abilityText} ${JSON.stringify(u.ability)} 好物残り${st.items[y.food]}`); }
+  frames(4); at('form3'); log('evidence left '+JSON.stringify(st.evidence));
+  for(let i=0;i<20;i++) tap('レベルを上げる'); frames(1); log('max level '+st.idk.nessie.level+' labels has レベルを上げる: '+ui.labels().includes('レベルを上げる'));
+  // 朧車の強化
+  for(let i=0;i<5;i++){ if(ui.labels().includes('朧車を強化')) tap('朧車を強化'); } log('car '+JSON.stringify(carInfo(st))+' lv '+st.carLevel); frames(2); at('car');
+  // 真の姿の能力が戦闘でエラーなく動くか（深夜の侵攻で全員を使う）
+  const b=new Battle({mode:'invasion',stage:STAGES[24],party:['kappa','zashiki','ittan','hanako','jinmenken'].map(id=>unitDef(st,id)),car:carInfo(st),headless:true});
+  let n=0; while(!b.result && b.time<300){ b.update(1/15); if(n++%3===0) autoPlay(b); } log('form3 battle A '+b.result+' t='+Math.round(b.time)+' cap '+b.energyCap+' regenMul '+b.regenMul);
+  const b2=new Battle({mode:'invasion',stage:STAGES[24],party:['tsuchinoko','kuchisake','nessie','bigfoot','chupacabra'].map(id=>unitDef(st,id)),car:carInfo(st),headless:true});
+  n=0; while(!b2.result && b2.time<300){ b2.update(1/15); if(n++%3===0) autoPlay(b2); } log('form3 battle B '+b2.result+' t='+Math.round(b2.time));
+  // 図鑑
+  tap('ホーム'); tap('図鑑'); frames(2); at('zukan'); log('zukan kappa '+zukanPercent(st,'kappa')+'% nessie '+zukanPercent(st,'nessie')+'%');
+  tap('図鑑:kappa'); frames(2); at('zukanDetail'); tap('とじる');
+  st.humans={villager:12,dog:3,hunter:0,boss_hunter:1}; tap('図鑑人間'); frames(2); at('zukanHuman'); tap('図鑑IDK');
+  tap('ホーム'); tap('街'); frames(3); at('townForm');
+}

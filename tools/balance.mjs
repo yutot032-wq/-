@@ -164,16 +164,16 @@ out();
 out('## 2. 強さの予算（コストあたりの点数。帯の中で揃っているほどよい）');
 function budgetOf(y) {
   const dps = y.atk / y.interval;
-  let pts = y.hp * BUDGET.hp + dps * BUDGET.dps * BUDGET.rangeMul[y.range] * BUDGET.speedMul[y.speed] + BUDGET.redeploy / y.redeploy;
+  const pts = y.hp * BUDGET.hp + dps * BUDGET.dps * BUDGET.rangeMul[y.range] * BUDGET.speedMul[y.speed] + BUDGET.redeploy / y.redeploy;
   let abil = 0;
   for (const k of Object.keys(y.ability)) abil += BUDGET.ability[k] || 0;
-  pts *= 1 + abil;
-  return pts / y.cost;
+  return pts / y.cost + abil;
 }
 for (const band of COST_BANDS) {
   const vals = band.ids.map((id) => budgetOf(buildUnit(id, { count: 1, level: 1, form: 1 })));
   const mean = vals.reduce((a, c) => a + c, 0) / vals.length;
-  out(`- ${band.name}: ` + band.ids.map((id, i) => `${IDK_BY_ID[id].name} ${(vals[i] / mean).toFixed(2)}`).join(' / ') + '（1.00が帯の平均）');
+  const off = vals.some((v) => Math.abs(v / mean - 1) > 0.25);
+  out(`- ${band.name}: ` + band.ids.map((id, i) => `${IDK_BY_ID[id].name} ${(vals[i] / mean).toFixed(2)}`).join(' / ') + `（1.00が帯の平均。±0.25以内が目安）${off ? '  ← 目安の外' : ''}`);
 }
 out();
 

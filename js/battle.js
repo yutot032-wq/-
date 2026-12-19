@@ -23,7 +23,7 @@ export class Battle {
     this.bossId = bossId;
     this.bossDef = this.trial ? IDK_BY_ID[bossId] : stage.boss ? ENEMY_BY_ID[stage.boss] : null;
     const fit = this.trial ? FIT.trial[bossId] : FIT.stage[stage.baseId || stage.id];
-    this.scale = levelMul(stage.level) * (power ?? fit ?? 1);
+    this.scale = levelMul(stage.level) * (power ?? fit ?? 1) * (stage.powerMul || 1);
     this.party = party;
     this.partyById = Object.fromEntries(party.map((p) => [p.id, p]));
     this.items = items.map((i) => ({ ...i, cd: 0 }));
