@@ -100,13 +100,17 @@ export const CONFIG = {
   town: {
     baseSize: 6, // 最初の土地の広さ（マス）
     perStage: 0.4, // 侵攻でステージを1つ落とすごとに広がるマス数（端数切り捨て）
-    maxSize: 16,
-    offlineMaxHours: 8, // 閉じている間に進む生産の上限
-    moodSpeed: 1.5, // 機嫌が良いときの生産の速さ
-    specialtySpeed: 1.25, // 得意な店の持ち主になったときの生産の速さ
+    maxSize: 48, // 土地の広さの上限（取り戻した土地＋買った土地）
+    landCostBase: 200, // 土地を買う霊玉（1回で縦横1マスずつ広がる）
+    landCostGrowth: 1.3, // 買うたびに値段がこの倍率で上がる
+    offlineMaxDays: 14, // 閉じていた間の生産を計算する上限（日）
+    moodSpeed: 0.15, // 機嫌1つごとの、仕事（生産）の速さの上乗せ
+    specialtySpeed: 1.25, // 得意な店で働いたときの生産の速さ
+    friendDistance: 4, // この距離（マス）以内にほかの住民の家があると「話し相手がいる」
     refundRatio: 0.5, // 撤去で戻る霊玉
-    furnitureMinutes: 30, // 持ち主が自分で家具を1つ増やすまでの時間（分）
-    walkSpeed: 0.6, // 住民が歩く速さ（マス/秒）
+    furnitureDays: 1, // 住んで何日ごとに、好みの家具が1つ増えるか
+    walkSpeed: 0.9, // 住民が歩く速さ（マス/秒）
+    chatDistance: 1.3, // この距離（マス）以内にいると立ち話をする
     tileW: 96, tileH: 48,
   },
   // 時間帯の境目（時）

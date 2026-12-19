@@ -76,7 +76,7 @@ export class ResultScene {
       let line = `${y.name}は「まいった」と言ったが、まだ信用してくれない…`;
       let sub = 'ルールを3つとも守って勝つと、認められてかならず仲間になる。';
       if (s.joined && s.duplicate) { line = `${y.name}が、もう1体仲間になった！`; sub = '同じIDKが重なると、能力が少し上がる。'; }
-      else if (s.joined) { line = `${y.name}が認めてくれた。仲間になった！`; sub = '街に家や店を建てて、住まわせてあげよう。'; }
+      else if (s.joined) { line = `${y.name}が認めてくれた。仲間になった！`; sub = '街に家を建てて住まわせ、店で働いてもらおう。'; }
       else if (!s.win) { line = '朧車がぼろぼろだ。今日のところは里へ帰ろう。'; sub = '失ったのは、使った道具だけ。仲間を育てたり道具を用意したりして、また挑もう。'; }
       text(ctx, line, q.x + 24, q.y + 36, { size: 24, color: s.joined ? '#fff6d8' : '#f4efe6', maxW: q.w - 48 });
       text(ctx, sub, q.x + 24, q.y + 72, { size: 18, bold: false, color: '#d8d0e8', maxW: q.w - 48 });

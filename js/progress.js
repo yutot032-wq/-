@@ -206,12 +206,15 @@ function itemHint(state, id, loadoutToo = true) {
 }
 export function nextHint(state) {
   const homeless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.owner === id));
+  const jobless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.worker === id));
+  const closed = state.town.cells.find((c) => BUILDINGS.find((b) => b.id === c.type)?.kind === 'shop' && !c.worker);
   const target = rumorTarget(state);
   if (target) {
     const h = itemHint(state, target);
     if (h) return h;
   }
-  if (homeless.length && Object.keys(state.idk).length > STARTERS.length) return `${IDK_BY_ID[homeless[0]].name}に、まだ家がない。街で家や店を建てて与えると、ものを作ってくれる。`;
+  if (homeless.length) return `${IDK_BY_ID[homeless[0]].name}に、まだ家がない。街で家を建てて住まわせよう。`;
+  if (closed && jobless.length) return `街に店員のいない店がある。${IDK_BY_ID[jobless[0]].name}に働いてもらうと、道具や好物を作ってくれる。`;
   const stage = nextStage(state);
   if (stage) {
     const avg = state.party.reduce((s, id) => s + state.idk[id].level, 0) / state.party.length;

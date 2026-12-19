@@ -22,7 +22,8 @@
 // active … 起きている時間帯。day=昼型 / night=夜型 / evening_night=夕方〜夜 / dawn_dusk=夜明けと夕方
 // wish   … 住みたがる場所。type: near（tile が dist マス以内に count 個。diag=斜めも数える）
 //          / building（その種類の建物に住む） / crossroad（道の交差点のとなり） / bigPond（size マス以上つながった池のとなり）
-// shop   … 得意な店（持ち主になると生産が速い）。likes … 自分で置く家具（data/furniture.js）
+// shop   … 得意な店（そこで働くと生産が速い）。likes … 自分の家に置く家具（data/furniture.js）
+// hangout … 自由時間に行くお気に入りの場所（tile は街に置くものの id）
 // rumorChapter … 侵攻のこの章に入ると噂が出る（0 = 最初からの仲間。1章を越えると腕試しの噂に出る）
 // forms  … [第1, 第2, 第3] 形態。look は見た目の説明（画像を作るときの手がかり）。
 //          第3形態は ability（上書き）、abilityText、statMul（数値の伸び。能力が強いほど小さく）、require を持つ。
@@ -46,7 +47,7 @@ export const IDKS = [
     ability: {},
     description: '顔だけおじさんの犬。話しかけると「ほっといてくれ」と言うが、ついてくる。',
     lines: ['ほっといてくれ。…で、今日はどこを取り返すんだ。', '骨つき肉？ べ、別に好きじゃないぞ。'],
-    active: 'night', food: 'bone_meat', shop: 'butcher', rumorChapter: 0,
+    active: 'night', food: 'bone_meat', shop: 'butcher', rumorChapter: 0, hangout: { tile: 'road', text: '道ばた' },
     wish: { type: 'near', tile: 'road', dist: 1, count: 1, text: '道路沿い' },
     likes: ['dog_bed', 'newspaper', 'tv', 'bone_shelf', 'lamp'],
     attracts: ['kuchisake', 'chupacabra'],
@@ -65,7 +66,7 @@ export const IDKS = [
     ability: { dryAfter: 20, dryDamageMul: 1.5 },
     description: '川に住む。相撲ときゅうりが好き。皿が乾くと急に弱気になる。',
     lines: ['きゅうり、ある？ ないなら相撲しよう。', '川は、もとはわしらのもんじゃった。'],
-    active: 'day', food: 'cucumber', shop: 'greengrocer', rumorChapter: 0,
+    active: 'day', food: 'cucumber', shop: 'greengrocer', rumorChapter: 0, hangout: { tile: 'pond', text: '池' },
     wish: { type: 'near', tile: 'pond', dist: 1, diag: true, count: 1, text: '池のそば' },
     likes: ['water_jar', 'sumo_ring', 'cucumber_box', 'plant', 'lamp'],
     attracts: ['nessie', 'tsuchinoko'],
@@ -84,7 +85,7 @@ export const IDKS = [
     ability: { energyRegenMul: 1.5, projectile: true },
     description: '古い家に住みつく子ども。いると家が栄える。人間の家からは、もう出ていった。',
     lines: ['あそぼ。お手玉、できる？', '朧車、座布団ないの？'],
-    active: 'day', food: 'azuki_rice', shop: 'candy_shop', rumorChapter: 1,
+    active: 'day', food: 'azuki_rice', shop: 'candy_shop', rumorChapter: 1, hangout: { tile: 'park', text: '公園' },
     wish: { type: 'building', building: 'old_house', text: '古い家' },
     likes: ['zabuton', 'otedama', 'kokeshi', 'chabudai', 'lamp'],
     attracts: ['hanako', 'ittan'],
@@ -103,7 +104,7 @@ export const IDKS = [
     ability: { dash: true },
     description: 'マスクの女の人。足がとても速い。質問の答えには、こだわりがある。',
     lines: ['わたし、きれい？ …あ、いまのは練習。', 'ポマードの話はしないで。'],
-    active: 'night', food: 'bekko_ame', shop: 'ame_shop', rumorChapter: 2,
+    active: 'night', food: 'bekko_ame', shop: 'ame_shop', rumorChapter: 2, hangout: { tile: 'road', text: '道ばた' },
     wish: { type: 'crossroad', text: '街角（道の交差点）' },
     likes: ['mirror', 'coat_rack', 'dresser', 'candy_jar', 'lamp'],
     attracts: ['jinmenken', 'hanako'],
@@ -122,7 +123,7 @@ export const IDKS = [
     ability: { flying: true, wrap: { duration: 3, cooldown: 8, targets: 1 } },
     description: '空を飛ぶ白い布。洗濯物にまぎれていることがある。たたむと怒る。',
     lines: ['風がいいね。飛ぶ？ 飛ばない？', 'たたまないで。しわになる。'],
-    active: 'evening_night', food: 'tanmono', shop: 'kimono', rumorChapter: 1,
+    active: 'evening_night', food: 'tanmono', shop: 'kimono', rumorChapter: 1, hangout: { tile: 'laundry', text: '物干し場' },
     wish: { type: 'near', tile: 'laundry', dist: 1, diag: true, count: 1, text: '物干し場のある家' },
     likes: ['clothes_pole', 'iron', 'fan', 'tansu', 'lamp'],
     attracts: ['zashiki', 'tsuchinoko'],
@@ -141,7 +142,7 @@ export const IDKS = [
     ability: { remoteHand: true },
     description: '学校の三番目の個室にいる。ノックの回数にうるさい。',
     lines: ['はーい。…って、呼んでないの？', 'ノックは3回。これ常識ね。'],
-    active: 'day', food: 'ohajiki', shop: 'diner', rumorChapter: 2,
+    active: 'day', food: 'ohajiki', shop: 'diner', rumorChapter: 2, hangout: { tile: 'school', text: '学校' },
     wish: { type: 'near', tile: 'school', dist: 2, diag: true, count: 1, text: '学校のそば' },
     likes: ['school_desk', 'blackboard', 'randoseru', 'bucket', 'lamp'],
     attracts: ['kuchisake', 'zashiki'],
@@ -160,7 +161,7 @@ export const IDKS = [
     ability: { splashRadius: 85, hop: true },
     description: '胴の太いヘビのようなもの。酒に弱い。見つけた人間には賞金が出たらしいが、本人は知らない。',
     lines: ['ぴょーん。…いまの見た？', '地酒の匂いがする。気のせい？'],
-    active: 'day', food: 'sake', shop: 'liquor', rumorChapter: 3,
+    active: 'day', food: 'sake', shop: 'liquor', rumorChapter: 3, hangout: { tile: 'grass', text: '草むら' },
     wish: { type: 'near', tile: 'grass', dist: 1, diag: true, count: 1, text: '草むら' },
     likes: ['sake_barrel', 'straw_bed', 'stone', 'plant', 'lamp'],
     attracts: ['bigfoot', 'kappa'],
@@ -179,7 +180,7 @@ export const IDKS = [
     ability: { lifesteal: 0.25 },
     description: '牧場に出る吸血の生き物。最近はトマトジュースで手を打っている。',
     lines: ['トマトジュース、冷えてる？', '牧場のにおい、落ち着く。'],
-    active: 'night', food: 'tomato_juice', shop: 'craft', rumorChapter: 3,
+    active: 'night', food: 'tomato_juice', shop: 'craft', rumorChapter: 3, hangout: { tile: 'pasture', text: '牧場' },
     wish: { type: 'near', tile: 'pasture', dist: 2, diag: true, count: 1, text: '牧場のそば' },
     likes: ['juice_fridge', 'hammock', 'star_map', 'plant', 'lamp'],
     attracts: ['bigfoot', 'jinmenken'],
@@ -198,7 +199,7 @@ export const IDKS = [
     ability: { knockback: 55 },
     description: '山に住む大きな毛むくじゃら。足あとだけ有名で、顔は知られていない。',
     lines: ['……（りんごを見ている）', '……（山を返してほしいらしい）'],
-    active: 'day', food: 'apple', shop: 'barber', rumorChapter: 4,
+    active: 'day', food: 'apple', shop: 'barber', rumorChapter: 4, hangout: { tile: 'forest', text: '森' },
     wish: { type: 'near', tile: 'forest', dist: 1, diag: true, count: 1, text: '森の端' },
     likes: ['log_chair', 'apple_basket', 'big_bed', 'stone', 'lamp'],
     attracts: ['chupacabra', 'nessie'],
@@ -217,7 +218,7 @@ export const IDKS = [
     ability: {},
     description: '湖の首長。写真に写るのが苦手で、いつもぶれる。',
     lines: ['写真？ 三つ数えてからにして。', '湖の底は、まだだれにも渡していないわ。'],
-    active: 'dawn_dusk', food: 'salmon', shop: 'fish_shop', rumorChapter: 5,
+    active: 'dawn_dusk', food: 'salmon', shop: 'fish_shop', rumorChapter: 5, hangout: { tile: 'pond', text: '池' },
     wish: { type: 'bigPond', size: 4, text: '大きな池（4マス以上つながった池）' },
     likes: ['fish_tank', 'photo_frame', 'big_bed', 'water_jar', 'lamp'],
     attracts: ['kappa', 'tsuchinoko'],

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { IDKS } from '../data/idk.js';
 import { HUMANS } from '../data/enemies.js';
 import { BUILDINGS } from '../data/buildings.js';
-import { FURNITURE } from '../data/furniture.js';
+import { FURNITURE, SHOP_FIXTURES } from '../data/furniture.js';
 import { ITEMS, EVIDENCE } from '../data/items.js';
 import { CHAPTERS } from '../data/stages.js';
 import { STORY } from '../data/story.js';
@@ -29,11 +29,12 @@ table('IDK（assets/idk/）', `全${IDKS.length}体 × 3形態。`, IDKS.flatMap
 table('人間（assets/human/）', '侵攻の敵。ボスは大きく表示される。', HUMANS.map((h) => [`human/${h.id}.png`, `${h.name}${h.boss ? '（ボス）' : ''}: ${h.desc}`, '512×512 透過']));
 table('建物（assets/building/）', '斜め見下ろしのマス（横96×縦48のひし形）に、下の角を合わせて置かれる。地面に敷くもの（道・池・草むら）はひし形そのもの。',
   BUILDINGS.map((b) => [`building/${b.id}.png`, `${b.name}`, b.kind === 'ground' ? '192×96 透過（ひし形）' : '192×240 透過（下端がマスの手前の角）']));
-table('家具（assets/furniture/）', '家・店の中（横からの断面図）に置かれる。', [
+table('家具と店の設備（assets/furniture/）', '家・店の中（横からの断面図）に置かれる。寝床は家だけにあり、店には店の種類ごとの設備が置かれる。', [
   ['furniture/bed.png', '寝床（どの家にもある）', '480×120 透過'],
   ['furniture/pillow.png', 'まくら', '120×52 透過'],
   ['furniture/blanket.png', 'ふとん（寝ているときに掛かる）', '320×88 透過'],
-  ...FURNITURE.map((f) => [`furniture/${f.id}.png`, `${f.name}（${f.place === 'floor' ? '床' : '壁'}）`, `${f.w * 2}×${f.h * 2} 透過`]),
+  ...FURNITURE.map((f) => [`furniture/${f.id}.png`, `家の家具: ${f.name}（${f.place === 'floor' ? '床' : '壁'}）`, `${f.w * 2}×${f.h * 2} 透過`]),
+  ...Object.entries(SHOP_FIXTURES).map(([id, f]) => [`furniture/${id}.png`, `店の設備: ${f.name}`, `${f.w * 2}×${f.h * 2} 透過`]),
 ]);
 table('道具・好物・証拠（assets/item/）', '戦闘のボタン、店、育成、結果などに出る小さな絵。', [
   ...ITEMS.map((i) => [`item/${i.id}.png`, `${i.name}: ${i.desc}`, '128×128 透過']),

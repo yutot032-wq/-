@@ -41,5 +41,21 @@ export const FURNITURE = [
   f('photo_frame', 'ぶれた写真', 'wall', 70, 56, '#d0d0d8', 40),
 ];
 export const FURNITURE_BY_ID = Object.fromEntries(FURNITURE.map((x) => [x.id, x]));
-export const FLOOR_SLOTS = 5; // 部屋の床に置ける数
+export const FLOOR_SLOTS = 8; // 部屋の床に置ける数（好みの家具5つ＋贈り物）
 export const WALL_SLOTS = 4; // 壁に掛けられる数
+
+// 店の中の設備（店の種類ごとに決まっている。data/buildings.js の interior）。贈り物にはできない。
+// place: back=奥の壁ぎわ / mid=中央 / side=右手
+export const SHOP_FIXTURES = {
+  counter: { name: 'カウンター', place: 'mid', w: 260, h: 80, color: '#8a6a48' },
+  kitchen: { name: '厨房', place: 'back', w: 220, h: 150, color: '#9aa0a8' },
+  seats: { name: '客席', place: 'side', w: 200, h: 60, color: '#a87858' },
+  shelf: { name: '商品棚', place: 'side', w: 200, h: 160, color: '#a8875f' },
+  showcase: { name: 'ショーケース', place: 'back', w: 220, h: 100, color: '#b8d8e8' },
+  crates: { name: '野菜の箱', place: 'back', w: 220, h: 90, color: '#7fc878' },
+  barrels: { name: '酒だる', place: 'back', w: 220, h: 130, color: '#a8894f' },
+  loom: { name: 'はた織り機', place: 'back', w: 220, h: 150, color: '#b8a8e0' },
+  worktable: { name: '作業台', place: 'back', w: 220, h: 100, color: '#7a8a9a' },
+  barber_chair: { name: '床屋のいす', place: 'back', w: 140, h: 150, color: '#d8d2b0' },
+  fish_case: { name: '魚の氷箱', place: 'back', w: 220, h: 90, color: '#9fd0e8' },
+};

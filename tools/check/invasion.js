@@ -5,7 +5,7 @@ import { IDKS } from '../../data/idk.js';
 import { townSize } from '../../js/townLogic.js';
 import { currentChapter, allCleared } from '../../js/progress.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
-  tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog');
+  tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog'); g.state.battleTip=true;
   const st=g.state; log('town '+townSize(st)+' chapter '+currentChapter(st));
   tap('人間を攻める'); frames(3); at('chStory'); log('scene '+g.scene.constructor.name+' '+g.scene.id);
   tap('次へ'); frames(3); at('map');

@@ -101,7 +101,7 @@ export class ZukanScene {
     // 住民として
     text(ctx, '住民として', p.x + 40, p.y + 446, { size: 20, color: '#ffd35c' });
     if (o) {
-      text(ctx, `活動する時間: ${ACTIVE_NAMES[y.active]}　住みたがる場所: ${y.wish.text}　好物: ${ITEM_BY_ID[y.food].name}`, p.x + 40, p.y + 482, { size: 18, bold: false, maxW: 680 });
+      text(ctx, `活動: ${ACTIVE_NAMES[y.active]}　住みたい場所: ${y.wish.text}　お気に入り: ${y.hangout.text}　好物: ${ITEM_BY_ID[y.food].name}`, p.x + 40, p.y + 482, { size: 18, bold: false, maxW: 680 });
       text(ctx, `味方のときの固有能力: ${y.abilityText}`, p.x + 40, p.y + 516, { size: 17, bold: false, color: '#d8e0e8', maxW: 680 });
     } else {
       text(ctx, '（仲間にすると、住みたがる場所や好物がわかる）', p.x + 40, p.y + 482, { size: 18, bold: false, color: '#8fa0b0' });

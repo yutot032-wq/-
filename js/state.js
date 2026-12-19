@@ -1,7 +1,7 @@
 // セーブデータと、そこから読み取る値（レベル込みの能力、時間帯など）。
 import { CONFIG, levelMul } from '../data/config.js';
 import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
-import { INITIAL_TOWN } from '../data/buildings.js';
+import { INITIAL_TOWN, BUILDING_BY_ID } from '../data/buildings.js';
 import { FIT } from '../data/fit.js';
 
 const SAVE_KEY = 'mikakunin-daitoshi-save-v2';
@@ -22,9 +22,10 @@ export function newState() {
     carLevel: 0, // 朧車の強化
     rumors: null,
     rumorsNew: true,
-    town: { nextUid: 1, cells: [] },
+    town: { nextUid: 1, bought: 0, cells: [] }, // bought = 霊玉で買った土地の回数
     settings: { volume: 0.5 },
     tutorial: 0,
+    battleTip: false, // 最初の戦闘の説明を見たか
   };
   for (const id of STARTERS) {
     state.idk[id] = { count: 1, level: 1, form: 1 };
@@ -34,9 +35,14 @@ export function newState() {
   }
   const now = Date.now();
   for (const c of INITIAL_TOWN) {
-    state.town.cells.push({ uid: state.town.nextUid++, type: c.type, x: c.x, y: c.y, owner: c.owner || null, product: c.product || null, stock: 0, progress: 0, last: now, furnT: 0, gifts: [] });
+    state.town.cells.push(newCell(state, c.type, c.x, c.y, { owner: c.owner || null, worker: c.worker || null, product: c.product || null, movedIn: c.owner ? now : null }));
   }
   return state;
+}
+
+// 街に置くもの1つ。owner=家の持ち主 / worker=店の店員 / movedIn=住みはじめた時刻（家具は住んだ日数で増える）
+export function newCell(state, type, x, y, extra = {}) {
+  return { uid: state.town.nextUid++, type, x, y, owner: null, worker: null, product: null, stock: 0, progress: 0, last: Date.now(), movedIn: null, gifts: [], ...extra };
 }
 
 export function zukanEntry(state, id) {
@@ -75,10 +81,18 @@ function normalize(data) {
   state.invasion = { cleared: {}, night: {}, ...data.invasion };
   state.party = (state.party || []).filter((id) => state.idk[id] && IDK_BY_ID[id]);
   if (!state.party.length) state.party = Object.keys(state.idk).slice(0, 1);
+  state.town.bought ??= 0;
+  const now = Date.now();
   for (const c of state.town.cells) {
-    c.furnT ??= 0;
     c.gifts ??= [];
+    c.worker ??= null;
+    const kind = BUILDING_BY_ID[c.type]?.kind;
+    // 以前のセーブ: 店の「持ち主」は店員に読み替える。家は霊玉を作らなくなった。
+    if (kind === 'shop' && c.owner && !c.worker) { c.worker = c.owner; c.owner = null; }
+    if (kind === 'house') { c.stock = 0; if (c.owner) c.movedIn ??= now; }
+    delete c.furnT;
   }
+  state.town.cells = state.town.cells.filter((c) => BUILDING_BY_ID[c.type]);
   return state;
 }
 

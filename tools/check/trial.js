@@ -9,7 +9,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   tap('仲間を探す'); at('rumor'); log('rumors '+g.state.rumors.map(r=>r.idkId+':'+r.cred+':'+r.truth).join(' '));
   tap('噂0'); at('detail'); tap('出発'); frames(5); tap('スキップ'); tap('場所0'); tap('場所2'); tap('場所4'); at('site'); tap('先へ進む');
   for(let i=0;i<4;i++){ frames(30); if(ui.labels().includes('スキップ')) tap('スキップ'); } frames(30); at('encounter');
-  tap('戦う'); frames(3); at('battle0');
+  tap('戦う'); frames(3); at('battleTip'); log('最初の戦闘の説明 '+(g.scene.tip===0)); for(let i=0;i<4;i++) tap('dialog'); log('説明のあと '+(g.scene.tip===null && g.state.battleTip)); at('battle0');
   const play=(id)=>{ const sc=g.scene,b=sc.battle,s={}; let n=0; const mid=+(q.get('mid')||25);
     while(!b.result && b.time<480){ sc.update(1/30); if(n++%6===0) SCENARIOS[id].play(b,s); if(n%900===0) frames(1); if(stop==='battle-'+id && b.time>mid) at('battle-'+id); }
     frames(40); return b; };

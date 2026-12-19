@@ -4,11 +4,12 @@ import { TRIALS } from '../../data/trials.js';
 import { stageById } from '../../data/stages.js';
 import { IDK_BY_ID, ROLES } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
+import { BATTLE_TIPS } from '../../data/story.js';
 import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
 import { carInfo, unitDef, zukanEntry } from '../state.js';
-import { drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text } from '../draw.js';
+import { drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -54,6 +55,7 @@ export class BattleScene {
     });
     this.speed = 1;
     this.paused = false;
+    this.tip = st.battleTip ? null : 0; // 最初の戦闘だけ、出撃ボタンと霊力の説明を出す（その間は止まる）
     this.t = 0;
     this.resultDelay = 0;
     this.stars = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: 60 + Math.random() * 220, s: Math.random() * 1.6 + 0.4 }));
@@ -61,7 +63,7 @@ export class BattleScene {
 
   update(dt) {
     this.t += dt;
-    if (this.paused) return;
+    if (this.paused || this.tip != null) return;
     const b = this.battle;
     for (let i = 0; i < this.speed; i++) b.update(dt);
     for (const s of b.sounds.splice(0)) this.game.sfx(s);
@@ -497,8 +499,39 @@ export class BattleScene {
     }
   }
 
+  // 最初の戦闘の説明: 説明している場所を光らせ、下に文章を出す。タップで次へ。
+  drawTip(ctx) {
+    const tip = BATTLE_TIPS[this.tip];
+    const area = { deploy: { x: 210, y: 528, w: 1066, h: 98 }, energy: { x: 6, y: 532, w: 204, h: 104 }, field: { x: 20, y: 200, w: W - 40, h: 300 } }[tip.area];
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,6,18,0.72)';
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.rect(area.x, area.y, area.w, area.h);
+    ctx.fill('evenodd');
+    ctx.strokeStyle = `rgba(255,211,92,${0.7 + 0.3 * Math.sin(this.t * 5)})`;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(area.x, area.y, area.w, area.h);
+    ctx.restore();
+    const r = { x: 160, y: tip.area === 'field' ? 40 : 250, w: 960, h: 170 };
+    panel(ctx, r, { fill: 'rgba(20,14,34,0.96)' });
+    text(ctx, `戦いの説明 ${this.tip + 1}/${BATTLE_TIPS.length}`, r.x + 26, r.y + 30, { size: 18, color: '#ffd35c' });
+    wrapText(ctx, tip.text, r.x + 26, r.y + 68, r.w - 52, 32, { size: 22 });
+    text(ctx, '▼ タップで次へ', r.x + r.w - 24, r.y + r.h - 22, { size: 16, align: 'right', color: '#9fe0ff', bold: false });
+    ui.hit({ x: 0, y: 0, w: W, h: H }, () => {
+      this.tip++;
+      this.game.sfx('tap');
+      if (this.tip >= BATTLE_TIPS.length) {
+        this.tip = null;
+        this.game.state.battleTip = true;
+        this.game.save();
+      }
+    }, 'dialog');
+  }
+
   drawOverlay(ctx) {
     const b = this.battle;
+    if (this.tip != null && !b.choice) { this.drawTip(ctx); return; }
     // 開戦時の問いかけ
     if (b.choice) {
       ui.block(ctx, 0.6);

@@ -5,7 +5,7 @@ import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { STAGES } from '../../data/stages.js';
 import { autoPlay } from '../sim.mjs';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
-  tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog');
+  tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog'); g.state.battleTip=true;
   const st=g.state; st.orbs=1000000;
   tap('育成'); frames(2); at('training');
   tap('育成:kappa'); const before=unitDef(st,'kappa');

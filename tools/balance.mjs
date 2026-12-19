@@ -4,15 +4,16 @@
 // 使い方:
 //   node tools/balance.mjs            … 検証して結果を表示（1ステージあたり200戦）
 //   node tools/balance.mjs --n=400    … 1ステージあたりの戦闘数を変える
-//   node tools/balance.mjs --fit      … 目安に収まるよう、強さの補正を合わせ込んで data/fit.js に書き出す
+//   node tools/balance.mjs --fit      … 目標に収まるよう、強さの補正を合わせ込んで data/fit.js に書き出す
 //   node tools/balance.mjs --out=ファイル … 結果を文章ファイルにも書き出す
 //
-// 目安: 同じコスト帯のIDK同士で採用時勝率の差が10ポイント以内 / 適正レベルでのステージ勝率が40〜70% / ハメ検出の割合がほぼ0
+// 勝率の目標（下の GOALS）: 1-1 は最初の2体だけで95%以上 / 第1章は80〜90% / 第2章以降はなだらかに難しくなる
+// ほかの目安: 同じコスト帯のIDK同士で採用時勝率（目標との差）の開きが10ポイント以内 / ハメ検出の割合がほぼ0
 import fs from 'node:fs';
 import { Battle } from '../js/battle.js';
 import { buildUnit } from '../js/state.js';
 import { CONFIG, BUDGET } from '../data/config.js';
-import { IDKS, IDK_BY_ID, COST_BANDS } from '../data/idk.js';
+import { IDKS, IDK_BY_ID, COST_BANDS, STARTERS } from '../data/idk.js';
 import { TRIALS } from '../data/trials.js';
 import { STAGES, CHAPTERS, nightStage, NIGHT_LEVEL_ADD } from '../data/stages.js';
 import { ENEMY_BY_ID, HUMANS } from '../data/enemies.js';
@@ -21,20 +22,35 @@ import { autoPlay } from './sim.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 200);
-const TARGET = 0.55; // 合わせ込みで狙う勝率
 const lines = [];
 const out = (s = '') => { lines.push(s); console.log(s); };
 const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
+
+// ---- 勝率の目標（章ごと）: [下限, 上限, 合わせ込みで狙う値] ----
+export const GOALS = {
+  first: [0.95, 1.0, 0.975], // 1-1（最初の2体だけ）
+  1: [0.8, 0.9, 0.85],
+  2: [0.7, 0.85, 0.78],
+  3: [0.62, 0.78, 0.7],
+  4: [0.55, 0.71, 0.63],
+  5: [0.48, 0.64, 0.56],
+};
 
 function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 // ---- 対戦相手の一覧（侵攻25＋腕試し10） ----
 const TARGETS = [
-  ...STAGES.map((s) => ({ kind: 'invasion', id: s.id, name: `${s.id} ${s.name}`, stage: s, level: s.level, chapter: s.chapter })),
-  ...Object.entries(TRIALS).map(([id, t]) => ({ kind: 'trial', id, name: `腕試し ${IDK_BY_ID[id].name}`, stage: t, level: t.level, chapter: Math.max(1, IDK_BY_ID[id].rumorChapter || 2) })),
+  ...STAGES.map((s) => ({
+    kind: 'invasion', id: s.id, name: `${s.id} ${s.name}`, stage: s, level: s.level, chapter: s.chapter,
+    goal: s.id === '1-1' ? GOALS.first : GOALS[s.chapter], party: s.id === '1-1' ? STARTERS : null,
+  })),
+  ...Object.entries(TRIALS).map(([id, t]) => {
+    const chapter = Math.max(1, IDK_BY_ID[id].rumorChapter || 2);
+    return { kind: 'trial', id, name: `腕試し ${IDK_BY_ID[id].name}`, stage: t, level: t.level, chapter, goal: GOALS[chapter], party: null };
+  }),
 ];
 // その章までに仲間にできるIDK
-const poolAt = (chapter, exclude) => IDKS.filter((y) => y.rumorChapter <= chapter && y.id !== exclude).map((y) => y.id);
+const poolAt = (chapter) => IDKS.filter((y) => y.rumorChapter <= chapter).map((y) => y.id);
 const formAt = (level) => (level >= CONFIG.growth.form3Level + 4 ? 3 : level >= CONFIG.growth.form2Level ? 2 : 1);
 const carAt = (level) => CONFIG.car.levels[Math.min(CONFIG.car.levels.length - 1, Math.floor(level / 8))];
 function unitsOf(ids, level) {
@@ -66,10 +82,10 @@ export function simulate(target, ids, seed, { power, idle = false, levelAdd = 0 
 }
 function winrate(target, n, opts = {}, record = null) {
   const rng = seeded(target.name.length * 7919 + 13);
-  const pool = poolAt(target.chapter, target.kind === 'trial' ? null : null);
+  const pool = poolAt(target.chapter);
   let wins = 0;
   for (let i = 0; i < n; i++) {
-    const ids = randomParty(rng, pool);
+    const ids = target.party && !opts.levelAdd ? [...target.party] : randomParty(rng, pool);
     const b = simulate(target, ids, i * 31 + 7, opts);
     const win = b.result === 'win';
     if (win) wins++;
@@ -80,30 +96,35 @@ function winrate(target, n, opts = {}, record = null) {
 
 // ---- 合わせ込み: 勝率が狙いに近づくよう、敵の強さの補正を二分探索する ----
 function fitTarget(target, n) {
-  let lo = 0.1;
+  let lo = 0.05;
   let hi = 6;
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     const mid = Math.sqrt(lo * hi);
-    if (winrate(target, n, { power: mid }) > TARGET) lo = mid; else hi = mid;
+    if (winrate(target, n, { power: mid }) > target.goal[2]) lo = mid; else hi = mid;
   }
   return Math.round(Math.sqrt(lo * hi) * 100) / 100;
 }
 function setFit(target, v) {
   (target.kind === 'trial' ? FIT.trial : FIT.stage)[target.id] = v;
 }
-function pickRates(n) {
+// IDKごとの採用時勝率。目標の勝率がステージごとに違うので、「目標との差」で比べる。
+function pickRates(n, extra = null) {
   const rec = {};
   for (const t of TARGETS) {
-    winrate(t, n, {}, (ids, win) => {
+    if (t.party) continue; // 編成が決まっているステージは、比べる材料にならない
+    winrate(t, n, {}, (ids, win, b) => {
       for (const id of ids) {
-        rec[id] ??= { n: 0, w: 0 };
+        rec[id] ??= { n: 0, w: 0, e: 0 };
         rec[id].n++;
+        rec[id].e += t.goal[2];
         if (win) rec[id].w++;
       }
+      if (extra) extra(t, ids, win, b);
     });
   }
   return rec;
 }
+const diffOf = (r) => (r.w - r.e) / r.n; // 目標との差
 if (args.fit) {
   const n = Math.max(60, Math.round(N / 2));
   for (let round = 0; round < 3; round++) {
@@ -112,11 +133,11 @@ if (args.fit) {
     console.log('  IDKの強さ…');
     const rec = pickRates(n);
     for (const band of COST_BANDS) {
-      const rates = band.ids.map((id) => rec[id].w / rec[id].n);
-      const mean = rates.reduce((a, c) => a + c, 0) / rates.length;
+      const d = band.ids.map((id) => diffOf(rec[id]));
+      const mean = d.reduce((a, c) => a + c, 0) / d.length;
       band.ids.forEach((id, i) => {
         const cur = FIT.idk[id] ?? 1;
-        FIT.idk[id] = Math.round(Math.max(0.6, Math.min(1.6, cur * (1 - (rates[i] - mean) * 0.9))) * 100) / 100;
+        FIT.idk[id] = Math.round(Math.max(0.6, Math.min(1.6, cur * (1 - (d[i] - mean) * 0.9))) * 100) / 100;
       });
     }
   }
@@ -177,56 +198,60 @@ for (const band of COST_BANDS) {
 }
 out();
 
-// ---- 2. ステージ勝率・採用時勝率・ハメ検出 ----
-const pick = {};
+// ---- 3〜5, 7. 勝率・採用時勝率・突出した編成・ハメ検出 ----
 const comps = {};
+const stageStat = {};
 let total = 0;
 let hame = 0;
-const stageRows = [];
+const count = (t, ids, win, b) => {
+  total++;
+  if (win && b.stats.enemyAttacks === 0) hame++;
+  stageStat[t.name] ??= { n: 0, w: 0 };
+  stageStat[t.name].n++;
+  if (win) stageStat[t.name].w++;
+  const key = ids.join('+');
+  comps[key] ??= { n: 0, w: 0, e: 0 };
+  comps[key].n++;
+  comps[key].e += t.goal[2];
+  if (win) comps[key].w++;
+};
+const pick = pickRates(N, count);
+for (const t of TARGETS.filter((x) => x.party)) winrate(t, N, {}, (ids, win, b) => count(t, ids, win, b));
+
+out('## 3. 適正レベルでの勝率（目標: 1-1 は最初の2体だけで95%以上 / 第1章 80〜90% / 以降はなだらかに難しく）');
+let bad = 0;
 for (const t of TARGETS) {
-  const wr = winrate(t, N, {}, (ids, win, b) => {
-    total++;
-    if (win && b.stats.enemyAttacks === 0) hame++;
-    for (const id of ids) {
-      pick[id] ??= { n: 0, w: 0 };
-      pick[id].n++;
-      if (win) pick[id].w++;
-    }
-    const key = ids.join('+');
-    comps[key] ??= { n: 0, w: 0 };
-    comps[key].n++;
-    if (win) comps[key].w++;
-  });
-  stageRows.push({ t, wr });
+  const wr = stageStat[t.name].w / stageStat[t.name].n;
+  const off = wr < t.goal[0] - 1e-9 || wr > t.goal[1] + 1e-9;
+  if (off) bad++;
+  out(`- ${t.name.padEnd(16, '　')} Lv${String(t.level).padStart(2)} ${pct(wr)}（目標 ${Math.round(t.goal[0] * 100)}〜${Math.round(t.goal[1] * 100)}%${t.party ? '・人面犬と河童だけ' : ''}）${off ? '  ← 目標の外' : ''}`);
 }
-out('## 3. 適正レベルでの勝率（目安 40〜70%）');
-const bad = stageRows.filter((r) => r.wr < 0.4 || r.wr > 0.7);
-for (const r of stageRows) out(`- ${r.t.name.padEnd(16, '　')} Lv${String(r.t.level).padStart(2)} ${pct(r.wr)}${r.wr < 0.4 || r.wr > 0.7 ? '  ← 目安の外' : ''}`);
-out(`→ 目安の外: ${bad.length}件 / ${stageRows.length}件`);
+out(`→ 目標の外: ${bad}件 / ${TARGETS.length}件`);
 out();
 
-out('## 4. IDKごとの採用時勝率（同じコスト帯で差が10ポイント以内が目安）');
+out('## 4. IDKごとの採用時勝率（目標との差。同じコスト帯で開きが10ポイント以内が目安）');
+const pt = (x) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}`;
 for (const band of COST_BANDS) {
-  const rates = band.ids.map((id) => pick[id].w / pick[id].n);
-  const gap = Math.max(...rates) - Math.min(...rates);
-  out(`- ${band.name}: ` + band.ids.map((id, i) => `${IDK_BY_ID[id].name}${pct(rates[i])}`).join(' / ') + `  差 ${Math.round(gap * 100)}ポイント${gap > 0.1 ? '  ← 目安の外' : ''}`);
+  const d = band.ids.map((id) => diffOf(pick[id]));
+  const gap = Math.max(...d) - Math.min(...d);
+  out(`- ${band.name}: ` + band.ids.map((id, i) => `${IDK_BY_ID[id].name} ${pt(d[i])}`).join(' / ') + `  開き ${Math.round(gap * 100)}ポイント${gap > 0.1 ? '  ← 目安の外' : ''}`);
 }
 out();
 
-out('## 5. 突出して強い編成（8戦以上で、全体より30ポイント以上高いもの）');
-const overall = Object.values(pick).reduce((s, p) => s + p.w, 0) / Object.values(pick).reduce((s, p) => s + p.n, 0);
-const strong = Object.entries(comps).filter(([, c]) => c.n >= 8 && c.w / c.n >= overall + 0.3).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n).slice(0, 8);
-out(strong.length ? strong.map(([k, c]) => `- ${k.split('+').map((id) => IDK_BY_ID[id].name).join('・')}: ${pct(c.w / c.n)}（${c.n}戦）`).join('\n') : `- なし（全体の勝率 ${pct(overall)}）`);
+out('## 5. 突出して強い編成（8戦以上で、目標より25ポイント以上高いもの）');
+const strong = Object.entries(comps).filter(([, c]) => c.n >= 8 && (c.w - c.e) / c.n >= 0.25).sort((a, b) => (b[1].w - b[1].e) / b[1].n - (a[1].w - a[1].e) / a[1].n).slice(0, 8);
+out(strong.length ? strong.map(([k, c]) => `- ${k.split('+').map((id) => IDK_BY_ID[id].name).join('・')}: 目標比 ${pt((c.w - c.e) / c.n)}ポイント（${c.n}戦）`).join('\n') : '- なし');
 out();
 
-out('## 6. 1体だけで勝てる編成（そのステージで5割以上勝つもの）');
+out('## 6. 1体だけで勝てる編成（そのステージの目標以上に勝つもの。1-1は対象外）');
 const solo = [];
 for (const t of TARGETS) {
+  if (t.party) continue;
   for (const id of poolAt(t.chapter)) {
     let w = 0;
-    const n = 6;
+    const n = 8;
     for (let i = 0; i < n; i++) if (simulate(t, [id], i * 17 + 3).result === 'win') w++;
-    if (w / n >= 0.5) solo.push(`${t.name}: ${IDK_BY_ID[id].name}だけで ${w}/${n}`);
+    if (w / n >= t.goal[2]) solo.push(`${t.name}: ${IDK_BY_ID[id].name}だけで ${w}/${n}`);
   }
 }
 out(solo.length ? solo.map((s) => `- ${s}`).join('\n') : '- なし');
