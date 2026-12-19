@@ -2,6 +2,7 @@
 import { CONFIG, levelMul } from '../data/config.js';
 import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
 import { INITIAL_TOWN, BUILDING_BY_ID } from '../data/buildings.js';
+import { canPlace, townSize } from './townLogic.js';
 import { FIT } from '../data/fit.js';
 
 const SAVE_KEY = 'mikakunin-daitoshi-save-v2';
@@ -35,10 +36,36 @@ export function newState() {
     z.befriended = 1;
   }
   const now = Date.now();
+  state.town.grid = 2;
   for (const c of INITIAL_TOWN) {
     state.town.cells.push(newCell(state, c.type, c.x, c.y, { residents: (c.residents || []).map((id) => ({ id, movedIn: now, gifts: [] })), worker: c.worker || null, product: c.product || null }));
   }
   return state;
+}
+
+// 以前のセーブ（斜め見下ろし・どれも1マス）を、いまの四角いマス目（建物は2×2〜4×4）に移す。
+// 位置を2倍にして並びを保ち、大きくなって重なったものは近くの空いている所へずらす。置き場が無ければ、霊玉に戻す。
+function migrateGrid(state) {
+  const cells = state.town.cells;
+  state.town.cells = [];
+  state.town.grid = 2;
+  const n = townSize(state);
+  const big = (c) => -(BUILDING_BY_ID[c.type].size || 1);
+  for (const c of [...cells].sort((a, b) => big(a) - big(b))) {
+    const def = BUILDING_BY_ID[c.type];
+    const x0 = c.x * 2;
+    const y0 = c.y * 2;
+    let spot = null;
+    for (let r = 0; r <= n && !spot; r++) {
+      for (let dx = -r; dx <= r && !spot; dx++) {
+        for (let dy = -r; dy <= r && !spot; dy++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) === r && canPlace(state, def, x0 + dx, y0 + dy)) spot = { x: x0 + dx, y: y0 + dy };
+        }
+      }
+    }
+    if (spot) state.town.cells.push(Object.assign(c, spot));
+    else state.orbs += def.cost;
+  }
 }
 
 // 街に置くもの1つ。worker=店の店員 / residents=家の住人（1軒に3体まで。1体に1部屋）
@@ -104,6 +131,7 @@ function normalize(data) {
     delete c.furnT;
   }
   state.town.cells = state.town.cells.filter((c) => BUILDING_BY_ID[c.type]);
+  if (state.town.grid !== 2) migrateGrid(state);
   return state;
 }
 

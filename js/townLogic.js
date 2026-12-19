@@ -1,4 +1,4 @@
-// 街の計算（土地、家と店、1日の時間割、機嫌、生産、家具）。描画は scenes/town.js と scenes/interior.js。
+// 街の計算（土地、マスと設置物の位置、家と店、1日の時間割、機嫌、生産、家具）。描画は scenes/town.js と scenes/interior.js。
 // IDKが増えても重くならないよう、生活は「いまの時刻 → 行動」を時間割から引くだけにしてある（積み上げる数値は持たない）。
 import { CONFIG } from '../data/config.js';
 import { BUILDING_BY_ID } from '../data/buildings.js';
@@ -16,7 +16,7 @@ const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // 広さ = 最初の広さ + 侵攻で取り戻した分 + 霊玉で買った分
 export function townSize(state) {
   const cleared = Object.keys(state.invasion.cleared).length;
-  return Math.min(T.maxSize, T.baseSize + Math.floor(cleared * T.perStage) + (state.town.bought || 0));
+  return Math.min(T.maxSize, T.baseSize + Math.floor(cleared * T.perStage) + (state.town.bought || 0) * T.landStep);
 }
 // 次に土地を買う値段（買うほど上がる）
 export function landCost(state) {
@@ -36,9 +36,48 @@ export function buyLand(state) {
 // ================= 家と店 =================
 export const isHouse = (cell) => BUILDING_BY_ID[cell.type].kind === 'house';
 export const isShop = (cell) => BUILDING_BY_ID[cell.type].kind === 'shop';
+// ---- マスと設置物（まっすぐな四角のマス目。x, y は設置物の左上のマス。奥が上・手前が下） ----
+export const sizeOf = (cell) => BUILDING_BY_ID[cell.type].size || 1; // 占めるマスの数（縦横）
 export function cellAt(state, x, y) {
-  return state.town.cells.find((c) => c.x === x && c.y === y) || null;
+  for (const c of state.town.cells) {
+    const s = sizeOf(c);
+    if (x >= c.x && y >= c.y && x < c.x + s && y < c.y + s) return c;
+  }
+  return null;
 }
+// マス → そこにあるもの、の表（何度も探さないよう、1回作って使い回す）
+const tileKey = (x, y) => x * 1000 + y;
+export function tileMap(state) {
+  const m = new Map();
+  for (const c of state.town.cells) {
+    const s = sizeOf(c);
+    for (let dx = 0; dx < s; dx++) for (let dy = 0; dy < s; dy++) m.set(tileKey(c.x + dx, c.y + dy), c);
+  }
+  return m;
+}
+export const typeAt = (map, x, y) => map.get(tileKey(x, y))?.type;
+// その種類のものを (x, y) を左上にして置けるか（土地の中で、ほかのものと重ならない）。ignore は動かしている最中のもの。
+export function canPlace(state, def, x, y, ignore = null) {
+  const n = townSize(state);
+  const s = def.size || 1;
+  if (x < 0 || y < 0 || x + s > n || y + s > n) return false;
+  for (const c of state.town.cells) {
+    if (c === ignore) continue;
+    const cs = sizeOf(c);
+    if (x < c.x + cs && c.x < x + s && y < c.y + cs && c.y < y + s) return false;
+  }
+  return true;
+}
+// 2つの設置物のあいだのすきま（マス）。となり合っていれば0。diag=true なら斜めも1歩と数える。
+export function gapOf(a, b, diag = false) {
+  const sa = a.type ? sizeOf(a) : 1;
+  const sb = b.type ? sizeOf(b) : 1;
+  const dx = Math.max(0, a.x - (b.x + sb), b.x - (a.x + sa));
+  const dy = Math.max(0, a.y - (b.y + sb), b.y - (a.y + sa));
+  return diag ? Math.max(dx, dy) : dx + dy;
+}
+// 入口（手前の辺のまんなか）。住民はここへ歩いてくる。
+export const doorOf = (c) => (c.type ? { x: c.x + sizeOf(c) / 2, y: c.y + sizeOf(c) } : { x: c.x + 0.5, y: c.y + 0.5 });
 // 住んでいる家 / 働いている店
 export function homeOf(state, id) {
   return state.town.cells.find((c) => c.residents.some((r) => r.id === id)) || null;
@@ -154,61 +193,57 @@ export function unlockText(state, def) {
 }
 
 // ================= 住みたがる場所 =================
+// 「そば」の広さ: 条件の dist（1=すぐそば、2=少し離れていてもよい）を、マスのすきまに直す
+const nearGap = (dist) => dist * 2 - 1;
 function countNear(state, cell, tile, dist, diag) {
   let n = 0;
-  for (const c of state.town.cells) {
-    if (c.type !== tile || c === cell) continue;
-    const dx = Math.abs(c.x - cell.x);
-    const dy = Math.abs(c.y - cell.y);
-    if (diag ? Math.max(dx, dy) <= dist : dx + dy <= dist) n++;
-  }
+  for (const c of state.town.cells) if (c.type === tile && c !== cell && gapOf(c, cell, diag) <= nearGap(dist)) n++;
   return n;
 }
-function isType(state, x, y, type) {
-  const c = cellAt(state, x, y);
-  return !!c && c.type === type;
-}
-function pondCluster(state, x, y) {
+function pondCluster(map, x, y) {
   const seen = new Set();
   const stack = [[x, y]];
   while (stack.length) {
     const [cx, cy] = stack.pop();
-    const key = `${cx},${cy}`;
-    if (seen.has(key) || !isType(state, cx, cy, 'pond')) continue;
+    const key = tileKey(cx, cy);
+    if (seen.has(key) || typeAt(map, cx, cy) !== 'pond') continue;
     seen.add(key);
     for (const [dx, dy] of N4) stack.push([cx + dx, cy + dy]);
   }
   return seen.size;
 }
+// 家のまわりを1周するマス（corners=true で斜めの角もふくむ）
+function ringOf(cell, corners) {
+  const s = sizeOf(cell);
+  const out = [];
+  for (let i = corners ? -1 : 0; i < (corners ? s + 1 : s); i++) {
+    out.push([cell.x + i, cell.y - 1], [cell.x + i, cell.y + s]);
+    if (i >= 0 && i < s) out.push([cell.x - 1, cell.y + i], [cell.x + s, cell.y + i]);
+  }
+  return out;
+}
 // その家が、そのIDKの「住みたがる場所」の条件を満たしているか
-export function wishOk(state, cell, id) {
+export function wishOk(state, cell, id, map = tileMap(state)) {
   if (!cell) return false;
   const w = IDK_BY_ID[id].wish;
   if (w.type === 'building') return cell.type === w.building;
   if (w.type === 'near') return countNear(state, cell, w.tile, w.dist, !!w.diag) >= w.count;
-  if (w.type === 'crossroad') {
-    return N4.some(([dx, dy]) => {
-      const x = cell.x + dx;
-      const y = cell.y + dy;
-      return isType(state, x, y, 'road') && N4.filter(([ex, ey]) => isType(state, x + ex, y + ey, 'road')).length >= 3;
-    });
-  }
-  if (w.type === 'bigPond') {
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        if (isType(state, cell.x + dx, cell.y + dy, 'pond') && pondCluster(state, cell.x + dx, cell.y + dy) >= w.size) return true;
-      }
-    }
-  }
+  // 街角: 家のとなりに、3方向以上に道がつながる道（交差点）がある
+  if (w.type === 'crossroad') return ringOf(cell, false).some(([x, y]) => typeAt(map, x, y) === 'road' && N4.filter(([ex, ey]) => typeAt(map, x + ex, y + ey) === 'road').length >= 3);
+  // 大きな池: 家のとなり（斜めもふくむ）に、決まった数以上つながった池がある
+  if (w.type === 'bigPond') return ringOf(cell, true).some(([x, y]) => typeAt(map, x, y) === 'pond' && pondCluster(map, x, y) >= w.size);
   return false;
 }
 
 // ================= 行き先（食事・お気に入りの場所） =================
+const mid = (c) => (c.type ? { x: c.x + sizeOf(c) / 2, y: c.y + sizeOf(c) / 2 } : c);
 function nearest(cells, from) {
+  const f = mid(from);
   let best = null;
   let bd = Infinity;
   for (const c of cells) {
-    const d = Math.abs(c.x - from.x) + Math.abs(c.y - from.y);
+    const m = mid(c);
+    const d = Math.abs(m.x - f.x) + Math.abs(m.y - f.y);
     if (d < bd) { bd = d; best = c; }
   }
   return best;
@@ -222,13 +257,15 @@ export function townFacts(state) {
     for (const r of c.residents) homeBy[r.id] = c;
     if (c.worker) jobBy[c.worker] = c;
   }
+  const byType = cells.reduce((m, c) => { (m[c.type] ||= []).push(c); return m; }, {});
+  if (byType.swing) byType.park = [...(byType.park || []), ...byType.swing]; // すべり台もブランコも「遊び場」
   return {
-    homeBy, jobBy,
+    homeBy, jobBy, byType,
+    map: tileMap(state), // マス → そこにあるもの
     foodShops: cells.filter((c) => BUILDING_BY_ID[c.type].food && c.worker), // 店員のいる、食べ物の店
     fun: cells.filter((c) => (c.type === 'bathhouse' || c.type === 'cinema') && c.worker), // 営業している銭湯・映画館
     homes: cells.filter((c) => c.residents.length), // 住人のいる家
     residents: Object.keys(homeBy).length, // 街に住んでいる数
-    byType: cells.reduce((m, c) => { (m[c.type] ||= []).push(c); return m; }, {}),
   };
 }
 // そのIDKの拠点（家。無ければ店。どちらも無ければ街の入口）
@@ -255,15 +292,15 @@ export function hangoutOf(state, id, facts = townFacts(state), date = new Date()
 export function mood(state, id, facts = townFacts(state)) {
   const def = IDK_BY_ID[id];
   const home = facts.homeBy[id] || null;
-  const near = !!home && facts.homes.some((c) => c !== home && Math.abs(c.x - home.x) + Math.abs(c.y - home.y) <= T.friendDistance);
+  const near = !!home && facts.homes.some((c) => c !== home && gapOf(c, home) <= T.friendDistance);
   const hang = def.hangout.tiles.some((t) => (facts.byType[t] || []).some((c) => c !== home));
   const liked = !!home && roomOf(home, id).gifts.some((g) => def.likes.includes(g));
   const items = [
-    { label: `住みたい場所（${def.wish.text}）`, ok: wishOk(state, home, id) },
+    { label: `住みたい場所（${def.wish.text}）`, ok: wishOk(state, home, id, facts.map) },
     { label: '食事（食べ物の店が開いている）', ok: facts.foodShops.length > 0 },
     { label: `お気に入りの場所（${def.hangout.text}）`, ok: hang },
     { label: '会話（近くに仲間の家がある）', ok: near },
-    { label: '遊び（公園がある）', ok: (facts.byType.park || []).length > 0 },
+    { label: '遊び（すべり台かブランコがある）', ok: (facts.byType.park || []).length > 0 },
     { label: `相性の良い仲間（${IDK_BY_ID[def.friend].name}が街にいる）`, ok: !!facts.homeBy[def.friend] },
     { label: `同居（${IDK_BY_ID[def.friend].name}と同じ家）`, ok: !!roomOf(home, def.friend) },
     { label: '好みの家具を贈られた', ok: liked },

@@ -90,7 +90,7 @@ export const IDKS = [
     ability: { energyRegenMul: 1.5, projectile: true },
     description: '古い家に住みつく子ども。いると家が栄える。人間の家からは、もう出ていった。',
     lines: ['あそぼ。お手玉、できる？', '朧車、座布団ないの？'],
-    active: 'day', food: 'azuki_rice', shop: 'candy_shop', rumorChapter: 1, hangout: { tiles: ['park', 'old_house'], text: '公園、古い家' }, dislike: 'liquor', friend: 'hanako',
+    active: 'day', food: 'azuki_rice', shop: 'candy_shop', rumorChapter: 1, hangout: { tiles: ['park', 'old_house'], text: '遊び場、古い家' }, dislike: 'liquor', friend: 'hanako',
     life: { wake: 7, work: [[10, 15]], sleep: 20, holidays: [6, 0] },
     wish: { type: 'building', building: 'old_house', text: '古い家' },
     likes: ['zabuton', 'otedama_box', 'kokeshi', 'chabudai', 'kamidana'],
@@ -132,7 +132,7 @@ export const IDKS = [
     lines: ['風がいいね。飛ぶ？ 飛ばない？', 'たたまないで。しわになる。'],
     active: 'evening_night', food: 'tanmono', shop: 'kimono', rumorChapter: 1, hangout: { tiles: ['laundry', 'house'], text: '物干し場、屋根の上' }, dislike: 'diner', friend: 'chupacabra',
     life: { wake: 14, work: [[16, 23]], sleep: 5, holidays: [1, 2] },
-    wish: { type: 'near', tile: 'laundry', dist: 1, diag: true, count: 1, text: '物干し場のある家' },
+    wish: { type: 'building', building: 'laundry', text: '物干し場のある家' },
     likes: ['clothes_pole', 'tansu', 'iron_board', 'tanmono_shelf', 'furin'],
     attracts: ['zashiki', 'tsuchinoko'],
     forms: [
