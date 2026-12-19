@@ -15,13 +15,15 @@ function shade(hex, k) {
 const VARIANT_SIZE = 256; // 作り置きする大きさ（元の絵は512。街ではこれで足りる）
 const variants = new Map();
 const isWindow = (r, g, b) => r > 222 && g > 180 && g < 238 && b > 30 && b < 122 && r - g > 12;
-export function buildingImage(name, mode) {
-  const img = getImage(`assets/building/${name}.png`);
+export const buildingImage = (name, mode) => tintedImage(`assets/building/${name}.png`, mode, VARIANT_SIZE);
+// 内装の絵などにも使う。maxSize は作り置きする横幅の上限。
+export function tintedImage(path, mode, maxSize) {
+  const img = getImage(path);
   if (!img) return null;
-  const key = `${name}:${mode}`;
+  const key = `${path}:${mode}`;
   let c = variants.get(key);
   if (c) return c;
-  const size = Math.min(VARIANT_SIZE, img.width);
+  const size = Math.min(maxSize, img.width);
   c = document.createElement('canvas');
   c.width = size;
   c.height = Math.round((size * img.height) / img.width);

@@ -9,6 +9,7 @@
 // img … 絵のファイル名（assets/building/{名前}.png）。同じ名前で上書きすれば、いつでも差し替わる。無ければ仮の絵。絵は下端そろえ。
 //   [[名前, 大きさ, 横の位置, 縦の位置], ...]（どれも占める範囲に対する割合）と書くと、小さい絵を並べる（森）。
 // 道・土・池・線路（kind: ground）は画像を使わず、コードで描く（となりのマスとつながって見える）。草地は何も置いていない地面。
+// room … 家の部屋の絵（assets/interior/{名前}.png）。店・施設の中の絵は assets/interior/{id}.png。
 // scale … 絵の大きさ（占める範囲に対する倍率。省くと1.1）。木や街灯は、マスより背が高い。
 // light: true … 夜に明かりがつく置き物。unique: true … 街に1軒だけ置ける。
 // 店との相性（得意・普通・苦手）で生産の速さが変わる（data/config.js の affinity、data/idk.js の shop と dislike）。
@@ -24,11 +25,11 @@ export const BUILDINGS = [
   { id: 'bench', size: 1, scale: 0.95, name: 'ベンチ', kind: 'deco', cost: 10, img: 'obj_bench', color: '#8a5a3a' },
   { id: 'park', size: 1, scale: 1.35, name: 'すべり台', kind: 'deco', cost: 40, img: 'obj_slide', color: '#9ad08a' }, // id は以前の「公園」のまま（遊び場として数える）
   { id: 'swing', size: 1, scale: 1.25, name: 'ブランコ', kind: 'deco', cost: 40, img: 'obj_swing', color: '#c0443a' }, // これも遊び場
-  { id: 'laundry', size: 2, name: '物干し場のある家', kind: 'house', cost: 130, img: 'house_laundry', color: '#7a9a7a' }, // id は以前の「物干し場」のまま
+  { id: 'laundry', size: 2, room: 'room_house_b', name: '物干し場のある家', kind: 'house', cost: 130, img: 'house_laundry', color: '#7a9a7a' }, // id は以前の「物干し場」のまま
   { id: 'pasture', size: 2, name: '牧場の小屋', kind: 'deco', cost: 60, img: 'barn', color: '#a0483a' },
   { id: 'school', size: 3, name: '学校', kind: 'deco', cost: 200, img: 'school', color: '#d8c8a8' },
-  { id: 'house', size: 2, name: '家', kind: 'house', cost: 100, img: 'house_normal', color: '#d89a6a' },
-  { id: 'old_house', size: 2, name: '古い家', kind: 'house', cost: 150, img: 'house_old', color: '#8a6a50' },
+  { id: 'house', size: 2, room: 'room_house', name: '家', kind: 'house', cost: 100, img: 'house_normal', color: '#d89a6a' },
+  { id: 'old_house', size: 2, room: 'room_old_house', name: '古い家', kind: 'house', cost: 150, img: 'house_old', color: '#8a6a50' },
   { id: 'butcher', size: 2, name: '肉屋', kind: 'shop', cost: 150, img: 'shop_niku', color: '#c97b5a', cap: 12, food: true, products: ['bone_meat'], interior: ['showcase', 'counter', 'shelf'] },
   { id: 'greengrocer', size: 2, name: '八百屋', kind: 'shop', cost: 150, img: 'shop_yaoya', color: '#7fc878', cap: 12, food: true, products: ['cucumber', 'apple'], interior: ['crates', 'counter', 'shelf'] },
   { id: 'candy_shop', size: 2, name: '駄菓子屋', kind: 'shop', cost: 150, img: 'shop_dagashi', color: '#f0a6c8', cap: 12, food: true, products: ['candy', 'ohajiki'], interior: ['showcase', 'counter', 'seats'] },
