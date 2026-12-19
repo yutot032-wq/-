@@ -1,0 +1,33 @@
+// 道具・好物・証拠。数値はすべて仮値。
+// tool: true … 戦闘で使える道具（編成で車に積める）
+// food: true … だれかの好物
+// time … 店で1個作るのにかかる秒数
+export const ITEMS = [
+  { id: 'bone_meat', name: '骨つき肉', tool: true, food: true, time: 180, color: '#c97b5a', desc: '人面犬が立ち止まる。人面犬の好物でもある。' },
+  { id: 'cucumber', name: 'きゅうり', tool: true, food: true, time: 180, color: '#6fbf73', desc: '河童の気を引ける。河童の好物でもある。' },
+  { id: 'candy', name: 'お菓子', tool: true, time: 150, color: '#f0a6c8', desc: '座敷わらしが喜ぶ。' },
+  { id: 'pomade', name: 'ポマード', tool: true, time: 300, color: '#d8d2b0', desc: '口裂け女が怯む。' },
+  { id: 'flashlight', name: '懐中電灯', tool: true, time: 300, color: '#f3e36a', desc: '花子さんが怯む。' },
+  { id: 'sake', name: '地酒', tool: true, food: true, time: 360, color: '#9fc7e8', desc: 'ツチノコが酔って眠る。ツチノコの好物でもある。' },
+  { id: 'decoy', name: 'おとり人形', tool: true, time: 360, color: '#c9a0e0', desc: 'チュパカブラが食いつく。' },
+  { id: 'sonic', name: '音波装置', tool: true, time: 480, color: '#7fd0d0', desc: 'ネッシーが水面に浮上する。' },
+  { id: 'camera', name: 'カメラ', tool: true, time: 420, color: '#8a8a9a', desc: 'ボスを撮ると証拠の「写真」が手に入る。' },
+  { id: 'azuki_rice', name: '小豆飯', food: true, time: 300, color: '#b0606a', desc: '座敷わらしの好物。' },
+  { id: 'bekko_ame', name: 'べっこう飴', food: true, time: 300, color: '#e8b040', desc: '口裂け女の好物。' },
+  { id: 'tanmono', name: '上等な反物', food: true, time: 420, color: '#e8e0f0', desc: '一反木綿の好物（食べるわけではない）。' },
+  { id: 'ohajiki', name: 'おはじき', food: true, time: 300, color: '#70b0e0', desc: '花子さんの好物（食べるわけではない）。' },
+  { id: 'tomato_juice', name: 'トマトジュース', food: true, time: 300, color: '#e05a4a', desc: 'チュパカブラの好物。' },
+  { id: 'apple', name: 'りんご', food: true, time: 300, color: '#e0404a', desc: 'ビッグフットの好物。' },
+  { id: 'salmon', name: '鮭', food: true, time: 420, color: '#f09080', desc: 'ネッシーの好物。' },
+];
+export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
+
+// 証拠（5種）。調査で手に入り、第3形態「真の姿」に使う。
+export const EVIDENCE = [
+  { id: 'photo', name: '写真', color: '#d0d0d8' },
+  { id: 'footprint', name: '足跡', color: '#b09070' },
+  { id: 'hair', name: '抜け毛・うろこ', color: '#90b080' },
+  { id: 'recording', name: '録音', color: '#8090c0' },
+  { id: 'tail', name: '尾ひれ', color: '#e0a0c0' },
+];
+export const EVIDENCE_BY_ID = Object.fromEntries(EVIDENCE.map((e) => [e.id, e]));

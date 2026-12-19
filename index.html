@@ -5,27 +5,62 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>怪異ゲーム（仮）</title>
+<title>未確認大都市</title>
 <style>
   html, body {
     margin: 0; height: 100%; background: #0b0810; overflow: hidden;
     touch-action: none; overscroll-behavior: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
   }
   body { display: flex; align-items: center; justify-content: center; }
   canvas { display: block; touch-action: none; }
   #rotate {
     position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
     flex-direction: column; gap: 16px; background: #0b0810; color: #f4efe6;
-    font: bold 22px "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
-    text-align: center; z-index: 10;
+    font-weight: bold; font-size: 22px; text-align: center; z-index: 10;
   }
   #rotate .icon { font-size: 64px; }
+  #transfer {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(10, 6, 18, 0.85); z-index: 5;
+  }
+  #transfer .box {
+    width: min(92vw, 640px); max-height: 92vh; box-sizing: border-box; padding: 16px;
+    background: #2a2438; color: #f4efe6; border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  #transfer h2 { margin: 0; font-size: 20px; }
+  #transfer textarea {
+    width: 100%; height: 30vh; box-sizing: border-box; resize: none; font-size: 14px;
+    background: #17121f; color: #f4efe6; border: 1px solid #6a6480; border-radius: 8px; padding: 8px;
+    -webkit-user-select: text; user-select: text; word-break: break-all;
+  }
+  #transfer .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  #transfer button {
+    flex: 1; min-width: 110px; padding: 12px 8px; font-size: 16px; font-weight: bold; font-family: inherit;
+    color: #f4efe6; background: #5a4a80; border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 10px;
+  }
+  #transfer #transfer-close { background: #3d3552; }
+  #transfer-msg { font-size: 14px; color: #c9c0da; min-height: 1.4em; }
 </style>
 </head>
 <body>
 <canvas id="game" width="1280" height="720"></canvas>
 <div id="rotate"><div class="icon">↻</div><div>横向きにしてください</div></div>
+<div id="transfer">
+  <div class="box">
+    <h2>引き継ぎコード</h2>
+    <div id="transfer-msg"></div>
+    <textarea id="transfer-code" spellcheck="false" placeholder="ここにコードが出ます。読み込むときは、ここに貼り付けます。"></textarea>
+    <div class="row">
+      <button id="transfer-export">書き出す</button>
+      <button id="transfer-copy">コピー</button>
+      <button id="transfer-import">読み込む</button>
+      <button id="transfer-close">とじる</button>
+    </div>
+  </div>
+</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

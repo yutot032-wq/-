@@ -1,0 +1,57 @@
+// タイトル画面。
+import { CONFIG } from '../../data/config.js';
+import { YOKAI } from '../../data/yokai.js';
+import { hasSave, loadState, newState } from '../state.js';
+import { drawSky, drawYokai, text } from '../draw.js';
+import { ui, drawConfirm } from '../ui.js';
+
+const W = CONFIG.screen.w;
+const H = CONFIG.screen.h;
+
+export class TitleScene {
+  constructor(game) {
+    this.game = game;
+    this.t = 0;
+    this.confirm = false;
+  }
+  update(dt) { this.t += dt; }
+  start() {
+    this.game.state = newState();
+    this.game.save();
+    this.game.go('home');
+  }
+  draw(ctx) {
+    const game = this.game;
+    drawSky(ctx, 'night', 0, 0, W, H);
+    // 街の影
+    ctx.fillStyle = '#0d0a18';
+    for (let i = 0; i < 16; i++) {
+      const h = 90 + ((i * 53) % 110);
+      ctx.fillRect(i * 82, H - 150 - h, 70, h + 150);
+      ctx.fillStyle = `rgba(255,211,92,${0.25 + 0.2 * Math.sin(this.t * 0.7 + i)})`;
+      ctx.fillRect(i * 82 + 14, H - 130 - h + 20, 12, 14);
+      ctx.fillRect(i * 82 + 40, H - 130 - h + 60, 12, 14);
+      ctx.fillStyle = '#0d0a18';
+    }
+    // 怪異の影がのぞく
+    YOKAI.forEach((y, i) => {
+      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x: 90 + i * 122, y: H - 60 + Math.sin(this.t * 1.5 + i) * 6, r: 34, silhouette: true });
+    });
+    text(ctx, CONFIG.title, W / 2, 170, { size: 96, align: 'center', color: '#f4efe6', outline: true });
+    text(ctx, '怪異だけが住む街を、つくろう。', W / 2, 250, { size: 26, align: 'center', color: '#c9c0da', bold: false });
+
+    const saved = hasSave();
+    ui.button(ctx, { x: W / 2 - 170, y: 320, w: 340, h: 70 }, 'つづきから', () => {
+      const s = loadState();
+      if (s) { game.state = s; game.go('home'); } else game.toast('セーブデータを読めませんでした');
+    }, { size: 28, fill: '#5a4a80', enabled: saved });
+    ui.button(ctx, { x: W / 2 - 170, y: 405, w: 340, h: 70 }, 'はじめる', () => {
+      if (saved) this.confirm = true; else this.start();
+    }, { size: 28 });
+    ui.button(ctx, { x: W / 2 - 170, y: 490, w: 340, h: 70 }, '引き継ぎ', () => game.openTransfer(), { size: 28 });
+
+    if (this.confirm) {
+      drawConfirm(ctx, 'いまのセーブデータを消して、\n最初からはじめますか？', () => this.start(), () => { this.confirm = false; }, '最初からはじめる');
+    }
+  }
+}

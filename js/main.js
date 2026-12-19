@@ -1,7 +1,10 @@
-// 入口。画面の拡大縮小、タップ入力、画面の切り替えを受け持つ。
+// 入口。画面の拡大縮小、入力、画面の切り替え、自動保存を受け持つ。
 import { CONFIG } from '../data/config.js';
-import { BattleScene } from './battleScene.js';
-import { StageSelectScene } from './stageSelect.js';
+import { exportCode, importCode, saveState } from './state.js';
+import { playSfx, sfxUnlock } from './sfx.js';
+import { panel, text } from './draw.js';
+import { ui } from './ui.js';
+import { SCENES } from './scenes/index.js';
 
 const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
@@ -29,32 +32,157 @@ window.addEventListener('orientationchange', resize);
 resize();
 
 const game = {
+  state: null,
   scene: null,
-  showStageSelect() { this.scene = new StageSelectScene(this); },
-  startBattle(stage) { this.scene = new BattleScene(this, stage); },
+  toasts: [],
+  hasScene(name) { return !!SCENES[name]; },
+  go(name, args) {
+    this.scene = new SCENES[name](this, args || {});
+  },
+  toast(msg) {
+    this.toasts.push({ msg, t: 2.4 });
+    if (this.toasts.length > 3) this.toasts.shift();
+  },
+  save() { saveState(this.state); },
+  sfx(name) { playSfx(name, this.state ? this.state.settings.volume : 0.5); },
+  openTransfer() { openTransfer(); },
 };
-game.showStageSelect();
+window.__game = game;
+window.__ui = ui;
+game.go('title');
 
+// ---- 入力 ----
+// ふつうの画面は押した瞬間に反応する。街のように動かせる画面（scene.draggable）は、
+// 指を離したときに「動かしていなければタップ」とみなす。
+const pointers = new Map();
+let moved = false;
+let pinchDist = 0;
+
+function toLogical(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+}
+function doTap(p) {
+  if (!ui.tap(p.x, p.y)) game.scene.onTap?.(p.x, p.y);
+  else game.sfx('tap');
+}
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  sfxUnlock();
   if (blocked) return;
-  const rect = canvas.getBoundingClientRect();
-  const x = ((e.clientX - rect.left) / rect.width) * W;
-  const y = ((e.clientY - rect.top) / rect.height) * H;
-  game.scene.onTap(x, y);
+  const p = toLogical(e);
+  pointers.set(e.pointerId, { ...p, sx: p.x, sy: p.y });
+  if (pointers.size === 1) moved = false;
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    moved = true;
+  }
+  if (!game.scene.draggable) doTap(p);
 });
-// スマホでの拡大・スクロール・長押しメニューを止める
+canvas.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev || blocked || !game.scene.draggable) return;
+  const p = toLogical(e);
+  if (pointers.size === 1) {
+    if (Math.hypot(p.x - prev.sx, p.y - prev.sy) > 10) moved = true;
+    if (moved) game.scene.onDrag?.(p.x - prev.x, p.y - prev.y);
+  }
+  prev.x = p.x;
+  prev.y = p.y;
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchDist > 0 && d > 0) game.scene.onZoom?.(d / pinchDist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    pinchDist = d;
+  }
+});
+function pointerEnd(e) {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  pointers.delete(e.pointerId);
+  if (e.type === 'pointerup' && !blocked && game.scene.draggable && !moved && pointers.size === 0) doTap(toLogical(e));
+}
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', pointerEnd);
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (blocked) return;
+  const p = toLogical(e);
+  game.scene.onZoom?.(e.deltaY < 0 ? 1.1 : 1 / 1.1, p.x, p.y);
+}, { passive: false });
+// スマホでの拡大・スクロール・長押しメニューを止める（引き継ぎコードの窓の中は除く）
 for (const type of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick']) {
-  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener(type, (e) => { if (!e.target.closest || !e.target.closest('#transfer')) e.preventDefault(); }, { passive: false });
 }
 
+// ---- 引き継ぎコードの窓（文字の入力が要るので、ここだけHTMLで出す） ----
+const tr = {
+  box: document.getElementById('transfer'),
+  area: document.getElementById('transfer-code'),
+  msg: document.getElementById('transfer-msg'),
+};
+function openTransfer() {
+  tr.box.style.display = 'flex';
+  tr.area.value = '';
+  tr.msg.textContent = game.state ? '「書き出す」でいまのデータのコードが出ます。' : '別の端末で書き出したコードを貼り付けて「読み込む」を押してください。';
+  document.getElementById('transfer-export').style.display = game.state ? '' : 'none';
+  document.getElementById('transfer-copy').style.display = game.state ? '' : 'none';
+}
+document.getElementById('transfer-export').addEventListener('click', () => {
+  tr.area.value = exportCode(game.state);
+  tr.msg.textContent = 'コードを書き出しました。コピーして、別の端末で読み込んでください。';
+});
+document.getElementById('transfer-copy').addEventListener('click', async () => {
+  tr.area.select();
+  try {
+    await navigator.clipboard.writeText(tr.area.value);
+    tr.msg.textContent = 'コピーしました。';
+  } catch {
+    tr.msg.textContent = 'コピーできませんでした。コードを長押しして、手でコピーしてください。';
+  }
+});
+document.getElementById('transfer-import').addEventListener('click', () => {
+  const loaded = importCode(tr.area.value);
+  if (!loaded) {
+    tr.msg.textContent = 'コードを読めませんでした。全部コピーできているか確かめてください。';
+    return;
+  }
+  game.state = loaded;
+  game.save();
+  tr.box.style.display = 'none';
+  game.go('home');
+  game.toast('データを引き継ぎました');
+});
+document.getElementById('transfer-close').addEventListener('click', () => { tr.box.style.display = 'none'; });
+
+// ---- 自動保存 ----
+setInterval(() => game.save(), 10000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.save(); });
+window.addEventListener('pagehide', () => game.save());
+
+// ---- 毎フレーム ----
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!blocked) game.scene.update(dt);
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  game.scene.draw(ctx);
+  step(dt);
   requestAnimationFrame(frame);
 }
+function step(dt) {
+  if (!blocked) game.scene.update(dt);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  ui.begin();
+  game.scene.draw(ctx);
+  // 画面下に出る短いお知らせ
+  game.toasts = game.toasts.filter((t) => (t.t -= dt) > 0);
+  game.toasts.forEach((t, i) => {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t.t * 2);
+    panel(ctx, { x: W / 2 - 330, y: 610 - i * 56, w: 660, h: 46 }, { fill: 'rgba(15,10,25,0.92)', stroke: '#ffd35c', radius: 23 });
+    text(ctx, t.msg, W / 2, 634 - i * 56, { size: 20, align: 'center', maxW: 620 });
+    ctx.restore();
+  });
+}
+game.step = step; // 動作確認用
 requestAnimationFrame(frame);

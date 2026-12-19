@@ -1,0 +1,240 @@
+// 調査: 地図で現場へ移動 → 現場を3か所調べる → 遭遇演出 → 戦闘へ。
+import { CONFIG } from '../../data/config.js';
+import { BOSSES, MISS_TEXTS } from '../../data/bosses.js';
+import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { EVIDENCE_BY_ID } from '../../data/items.js';
+import { RULE_KIND_NAMES } from '../rules.js';
+import { applyNothingResult, rollEvidence } from '../progress.js';
+import { addEvidence, zukanEntry } from '../state.js';
+import { drawCar, drawItem, drawYokai, panel, text, wrapText } from '../draw.js';
+import { ui } from '../ui.js';
+
+const W = CONFIG.screen.w;
+const H = CONFIG.screen.h;
+const INV = CONFIG.investigate;
+const TRAVEL_TIME = 2.6;
+const STEP_TIME = 1.5;
+const STEPS = ['…なにかの気配がする。', 'がさっ。物音がした。', '影が、横切った。'];
+
+export class InvestigateScene {
+  // args: { rumor }
+  constructor(game, { rumor }) {
+    this.game = game;
+    this.rumor = rumor;
+    this.site = BOSSES[rumor.yokaiId].site;
+    this.actualId = rumor.truth === 'nothing' ? null : rumor.actualId;
+    this.phase = 'travel';
+    this.t = 0;
+    this.picksLeft = INV.picks;
+    this.lastFound = null;
+    this.step = 0;
+    this.stepT = 0;
+    // ガセ（何も出ない）は、物音か影のところで終わる
+    this.failAt = rumor.truth === 'nothing' ? 1 + Math.floor(Math.random() * 2) : -1;
+
+    // 5か所のうち3か所が当たり（ルールの痕跡）
+    const contents = this.actualId ? [0, 1, 2, null, null] : [null, null, null, null, null];
+    for (let i = contents.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [contents[i], contents[j]] = [contents[j], contents[i]];
+    }
+    this.spots = this.site.spots.map((name, i) => ({ name, rule: contents[i], done: false, result: null }));
+  }
+
+  update(dt) {
+    this.t += dt;
+    if (this.phase === 'travel' && this.t >= TRAVEL_TIME) this.toSite();
+    if (this.phase === 'encounter') {
+      this.stepT += dt;
+      if (this.stepT >= STEP_TIME && this.step < 3 && this.step !== this.failAt) this.nextStep();
+    }
+  }
+  toSite() {
+    this.phase = 'site';
+    this.t = 0;
+  }
+  nextStep() {
+    this.step++;
+    this.stepT = 0;
+    if (this.step === 3) this.game.sfx('boss');
+  }
+
+  examine(spot) {
+    if (spot.done || this.picksLeft <= 0) return;
+    const st = this.game.state;
+    spot.done = true;
+    this.picksLeft--;
+    const res = { lines: [], evidence: null, orbs: 0, hit: spot.rule != null };
+    if (res.hit) {
+      const rule = BOSSES[this.actualId].rules[spot.rule];
+      zukanEntry(st, this.actualId).rules[spot.rule] = true;
+      res.lines.push(rule.trace);
+      res.rule = `【${RULE_KIND_NAMES[rule.kind]}】${rule.text}`;
+      if (Math.random() < INV.evidenceChanceHit) res.evidence = rollEvidence(Math.random, !!this.rumor.time);
+      this.game.sfx('ok');
+    } else {
+      res.lines.push(MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)]);
+      if (Math.random() < INV.evidenceChanceMiss) res.evidence = rollEvidence();
+      else if (Math.random() < 0.5) res.orbs = INV.missOrbs[0] + Math.floor(Math.random() * (INV.missOrbs[1] - INV.missOrbs[0] + 1));
+      this.game.sfx('tap');
+    }
+    if (res.evidence) addEvidence(st, res.evidence, 1);
+    st.orbs += res.orbs;
+    spot.result = res;
+    this.lastFound = spot;
+  }
+
+  draw(ctx) {
+    if (this.phase === 'travel') this.drawTravel(ctx);
+    else if (this.phase === 'site') this.drawSite(ctx);
+    else this.drawEncounter(ctx);
+  }
+
+  drawTravel(ctx) {
+    ctx.fillStyle = '#26352e';
+    ctx.fillRect(0, 0, W, H);
+    // 地図
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    const pts = [[170, 520], [420, 470], [560, 300], [820, 340], [1080, 210]];
+    ctx.strokeStyle = '#c9b88a';
+    ctx.lineWidth = 14;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+    text(ctx, '未確認大都市', pts[0][0], pts[0][1] + 50, { size: 20, align: 'center' });
+    panel(ctx, { x: pts[0][0] - 30, y: pts[0][1] - 26, w: 60, h: 46 }, { fill: '#5a4a80' });
+    // 現場の印
+    const [ex, ey] = pts[pts.length - 1];
+    ctx.fillStyle = '#c0443a';
+    ctx.beginPath();
+    ctx.arc(ex, ey - 30, 20 + Math.sin(this.t * 5) * 3, 0, Math.PI * 2);
+    ctx.fill();
+    text(ctx, '？', ex, ey - 29, { size: 24, align: 'center' });
+    text(ctx, this.site.name, ex, ey + 30, { size: 24, align: 'center', outline: true });
+    // 車
+    const p = Math.min(1, this.t / TRAVEL_TIME) * (pts.length - 1);
+    const i = Math.min(pts.length - 2, Math.floor(p));
+    const f = p - i;
+    const cx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f;
+    const cy = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
+    drawCar(ctx, cx, cy + 14 + Math.sin(this.t * 20) * 1.5, this.t, 0.5);
+    text(ctx, `${this.site.name}へ向かっています…`, W / 2, 80, { size: 30, align: 'center', outline: true });
+    text(ctx, 'タップで先へ', W / 2, H - 40, { size: 18, align: 'center', color: '#c9c0da', bold: false });
+    ui.hit({ x: 0, y: 0, w: W, h: H }, () => this.toSite(), 'スキップ');
+  }
+
+  drawSite(ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1b1530');
+    g.addColorStop(1, '#3a2f45');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    text(ctx, `現場: ${this.site.name}`, 40, 44, { size: 30 });
+    text(ctx, this.picksLeft > 0 ? `あやしい場所が5か所。あと${this.picksLeft}か所だけ調べられる。` : '調べ終わった。', 40, 90, { size: 20, color: '#c9c0da', bold: false });
+
+    this.spots.forEach((s, i) => {
+      const r = { x: 34 + i * 244, y: 130, w: 232, h: 300 };
+      const can = !s.done && this.picksLeft > 0;
+      panel(ctx, r, { fill: s.done ? (s.result.hit ? '#3d5048' : '#2a2438') : '#463c60', stroke: this.lastFound === s ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
+      text(ctx, s.name, r.x + r.w / 2, r.y + 36, { size: 22, align: 'center', maxW: r.w - 16 });
+      if (!s.done) {
+        text(ctx, '？', r.x + r.w / 2, r.y + 140, { size: 90, align: 'center', color: can ? '#9fe0ff' : '#5a5470' });
+        if (can) text(ctx, 'タップで調べる', r.x + r.w / 2, r.y + 260, { size: 17, align: 'center', color: '#9fe0ff', bold: false });
+        if (can) ui.hit(r, () => this.examine(s), `場所${i}`);
+      } else {
+        text(ctx, s.result.hit ? `痕跡あり！（${RULE_KIND_NAMES[BOSSES[this.actualId].rules[s.rule].kind]}）` : 'はずれ', r.x + r.w / 2, r.y + 80, { size: 20, align: 'center', color: s.result.hit ? '#ffd35c' : '#8a84a0' });
+        let y = r.y + 120;
+        if (s.result.evidence) {
+          drawItem(ctx, s.result.evidence, r.x + r.w / 2, y + 20, 22);
+          text(ctx, `証拠「${EVIDENCE_BY_ID[s.result.evidence].name}」`, r.x + r.w / 2, y + 62, { size: 16, align: 'center', maxW: r.w - 16 });
+          y += 90;
+        }
+        if (s.result.orbs) text(ctx, `霊玉 +${s.result.orbs}`, r.x + r.w / 2, y + 10, { size: 18, align: 'center', color: '#bfeaff' });
+        if (this.lastFound !== s) ui.hit(r, () => { this.lastFound = s; }, '');
+      }
+    });
+
+    // 調べた結果の文
+    const box = { x: 34, y: 450, w: W - 68, h: 150 };
+    panel(ctx, box, { fill: 'rgba(15,10,25,0.8)' });
+    if (this.lastFound) {
+      const res = this.lastFound.result;
+      let y = wrapText(ctx, `${this.lastFound.name}: ${res.lines[0]}`, box.x + 24, box.y + 34, box.w - 48, 30, { size: 20 });
+      if (res.rule) text(ctx, res.rule, box.x + 24, y + 12, { size: 22, color: '#ffd35c', maxW: box.w - 48 });
+    } else {
+      text(ctx, '当たりの場所では、怪異のルールがひとつわかる。証拠が見つかることもある。', box.x + 24, box.y + 40, { size: 20, bold: false, color: '#c9c0da' });
+    }
+    ui.button(ctx, { x: W - 354, y: 620, w: 320, h: 76 }, this.picksLeft > 0 ? '調べずに先へ進む' : '先へ進む', () => {
+      this.phase = 'encounter';
+      this.step = 0;
+      this.stepT = 0;
+      this.game.save();
+    }, { size: 24, fill: this.picksLeft > 0 ? '#3d3552' : '#b0503f', id: '先へ進む' });
+  }
+
+  drawEncounter(ctx) {
+    const game = this.game;
+    ctx.fillStyle = '#0b0810';
+    ctx.fillRect(0, 0, W, H);
+    const p = this.stepT / STEP_TIME;
+    const failed = this.step === this.failAt && this.stepT >= STEP_TIME;
+    // 霧
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(120,100,160,${0.05 + 0.02 * this.step})`;
+      ctx.beginPath();
+      ctx.ellipse(W / 2 + Math.sin(this.t * 0.5 + i * 2) * 260, 380 + i * 30, 420, 60, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (this.step === 1 && !failed) {
+      // 物音: 草が揺れる
+      ctx.strokeStyle = '#3a5a40';
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 9; i++) {
+        const x = W / 2 - 120 + i * 30;
+        ctx.beginPath();
+        ctx.moveTo(x, 470);
+        ctx.quadraticCurveTo(x + Math.sin(this.t * 22 + i) * 14, 430, x + Math.sin(this.t * 22 + i) * 22, 395);
+        ctx.stroke();
+      }
+    }
+    const y = this.actualId ? YOKAI_BY_ID[this.actualId] : YOKAI_BY_ID[this.rumor.yokaiId];
+    if (this.step === 2 && !failed) {
+      const x = -100 + Math.min(1, p) * (W + 200);
+      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x, y: 380, r: 80, facing: 1, silhouette: true });
+    }
+    if (this.step === 3) {
+      const s = Math.min(1, p * 2.5);
+      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
+    }
+
+    let msg = STEPS[this.step];
+    if (failed) msg = this.step === 1 ? '…ただの風だったようだ。' : '…近所の猫だったようだ。';
+    if (this.step === 3) msg = this.rumor.truth === 'other' ? `うわさと違う！ ${y.name}だ！` : `${y.name}があらわれた！`;
+    text(ctx, msg, W / 2, 130, { size: 40, align: 'center', outline: true, color: this.step === 3 ? '#ffb0a0' : '#f4efe6' });
+    ['気配', '物音', '影', '出現'].forEach((label, i) => {
+      text(ctx, label, W / 2 - 180 + i * 120, 600, { size: 20, align: 'center', color: i <= this.step ? '#ffd35c' : '#4a4460' });
+    });
+
+    if (failed) {
+      text(ctx, 'うわさはガセだった。', W / 2, 200, { size: 24, align: 'center', color: '#c9c0da', bold: false });
+      ui.button(ctx, { x: W / 2 - 160, y: 640, w: 320, h: 64 }, '帰る', () => {
+        const summary = applyNothingResult(game.state, this.rumor);
+        game.save();
+        game.go('result', summary);
+      }, { size: 26, fill: '#5a4a80' });
+    } else if (this.step === 3) {
+      if (this.stepT > 0.6) {
+        ui.button(ctx, { x: W / 2 - 160, y: 640, w: 320, h: 64 }, '戦う', () => {
+          zukanEntry(game.state, this.actualId).seen = true;
+          game.go('battle', { rumor: this.rumor, bossId: this.actualId });
+        }, { size: 28, fill: '#b0503f' });
+      }
+    } else {
+      ui.hit({ x: 0, y: 0, w: W, h: H }, () => { if (this.step !== this.failAt) this.nextStep(); else this.stepT = STEP_TIME; }, 'スキップ');
+    }
+  }
+}
