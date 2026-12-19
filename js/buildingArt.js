@@ -15,6 +15,7 @@ function shade(hex, k) {
 const VARIANT_SIZE = 256; // 作り置きする大きさ（元の絵は512。街ではこれで足りる）
 const variants = new Map();
 const isWindow = (r, g, b) => r > 222 && g > 180 && g < 238 && b > 30 && b < 122 && r - g > 12;
+const isWindowEdge = (r, g, b) => r > 170 && g > 140 && b < 150 && r - b > 60 && r >= g; // 窓のふちの、混ざった黄色
 export const buildingImage = (name, mode) => tintedImage(`assets/building/${name}.png`, mode, VARIANT_SIZE);
 // 内装の絵などにも使う。maxSize は作り置きする横幅の上限。
 export function tintedImage(path, mode, maxSize) {
@@ -34,10 +35,25 @@ export function tintedImage(path, mode, maxSize) {
     try {
       const im = g.getImageData(0, 0, c.width, c.height);
       const d = im.data;
+      const w = c.width;
+      const h = c.height;
       const night = mode !== 'day';
-      for (let i = 0; i < d.length; i += 4) {
+      // 窓の点をさがす。窓のふち（となりの色と混ざった、うすい黄色）も、窓の点のすぐそばにあるものだけ窓として扱う
+      const win = new Uint8Array(w * h);
+      for (let k = 0; k < w * h; k++) if (d[k * 4 + 3] && isWindow(d[k * 4], d[k * 4 + 1], d[k * 4 + 2])) win[k] = 1;
+      const edge = [];
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const k = y * w + x;
+          if (win[k] || !d[k * 4 + 3] || !isWindowEdge(d[k * 4], d[k * 4 + 1], d[k * 4 + 2])) continue;
+          if (win[k - 1] === 1 || win[k + 1] === 1 || win[k - w] === 1 || win[k + w] === 1) edge.push(k);
+        }
+      }
+      for (const k of edge) win[k] = 2;
+      for (let k = 0; k < w * h; k++) {
+        const i = k * 4;
         if (!d[i + 3]) continue;
-        if (isWindow(d[i], d[i + 1], d[i + 2])) {
+        if (win[k]) {
           if (mode === 'day') { d[i] = 190; d[i + 1] = 222; d[i + 2] = 236; } // 昼の窓: うすい水色
           else if (mode === 'dark') { d[i] = 38; d[i + 1] = 42; d[i + 2] = 66; } // 留守・就寝中: 暗い窓
         } else if (night) {
