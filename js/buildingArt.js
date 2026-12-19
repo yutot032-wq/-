@@ -19,6 +19,7 @@ export function diamond(ctx, cx, top, hw, hh) {
   ctx.closePath();
 }
 
+const GROUND_UNDER = { grass: '#5fae5a', park: '#9ad08a', pasture: '#c8b070', forest: '#3f7d4a' }; // 小さい絵の下に塗る地面の色
 // 街に置くものを1つ描く。(cx, top) はマスのひし形の上の角。lit=true で窓に明かり。
 export function drawBuilding(ctx, def, cx, top, z, { lit = false, alpha = 1 } = {}) {
   const hw = (T.tileW / 2) * z;
@@ -28,11 +29,20 @@ export function drawBuilding(ctx, def, cx, top, z, { lit = false, alpha = 1 } = 
     ctx.save();
     ctx.globalAlpha *= alpha;
   }
-  const img = getImage(`assets/building/${def.id}.png`);
-  if (img) {
-    const w = hw * 2;
-    const h = w * (img.height / img.width);
-    ctx.drawImage(img, cx - hw, top + hh * 2 - h, w, h);
+  // 絵がある設置物（data/buildings.js の img）。絵は左右中央・下端そろえの正方形。
+  const parts = typeof def.img === 'string' ? [[def.img, 1]] : def.img;
+  if (parts && parts.every((p) => getImage(`assets/building/${p[0]}.png`))) {
+    if (parts[0][1] < 1) {
+      // 小さい絵を並べるものは、先に地面を塗る
+      diamond(ctx, cx, top, hw, hh);
+      ctx.fillStyle = GROUND_UNDER[def.id] || '#6aa860';
+      ctx.fill();
+    }
+    for (const [name, s, ox = 0, oy = 0] of parts) {
+      const img = getImage(`assets/building/${name}.png`);
+      const w = hw * 2 * s;
+      ctx.drawImage(img, cx + ox * hw - w / 2, top + hh * (1 + s * 0.9 + oy) - w, w, w);
+    }
     if (faded) ctx.restore();
     return;
   }

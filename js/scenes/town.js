@@ -10,7 +10,7 @@ import {
   activityAt, activityOf, affinityOf, assignWorker, baseOf, buyLand, canBuild, canBuyLand, cellAt, collectAll, collectCell, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
-import { TINT, drawIdk, drawItem, drawOrb, drawSky, imagesLoaded, panel, text } from '../draw.js';
+import { TINT, drawIdk, drawItem, drawOrb, drawSky, getImage, imagesLoaded, panel, text } from '../draw.js';
 import { diamond, drawBuilding } from '../buildingArt.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 
@@ -363,10 +363,14 @@ export class TownScene {
           const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 3 * z : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 6 * z : 0;
           if (w.train && w.moving) {
             // 電車に乗っている
-            ctx.fillStyle = '#c0443a';
-            ctx.fillRect(p.x - 26 * z, p.y + hh - 24 * z, 52 * z, 22 * z);
-            ctx.fillStyle = '#f4efe6';
-            ctx.fillRect(p.x - 20 * z, p.y + hh - 20 * z, 40 * z, 8 * z);
+            const tr = getImage('assets/building/train.png');
+            if (tr) ctx.drawImage(tr, p.x - 40 * z, p.y + hh - 76 * z, 80 * z, 80 * z);
+            else {
+              ctx.fillStyle = '#c0443a';
+              ctx.fillRect(p.x - 26 * z, p.y + hh - 24 * z, 52 * z, 22 * z);
+              ctx.fillStyle = '#f4efe6';
+              ctx.fillRect(p.x - 20 * z, p.y + hh - 20 * z, 40 * z, 8 * z);
+            }
           }
           drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: p.x, y: p.y + hh - (w.train && w.moving ? 30 : 20) * z - hop, r: (w.train && w.moving ? 12 : 20) * z, facing: w.face });
           if (asleep) text(ctx, 'Zzz', p.x + 14 * z, p.y + hh - 44 * z, { size: Math.round(14 * z), color: '#cfe0ff', outline: true });
