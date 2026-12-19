@@ -7,7 +7,7 @@
 //   { type: 'call' }                           … 扉をたたいて呼ぶ（花子さん）
 //   どの条件でも、巣が壊れたらその時点でボスが出る。
 //
-// boss: 体力などのほか、stationary（動かない）、submerge { down, up }（潜る秒数・出ている秒数）、
+// boss: 体力などのほか、stationary（動かない）、submerge { down, up, damageMul }（潜る秒数・出ている秒数・潜っている間に受けるダメージの倍率）、
 //       ability（data/yokai.js と同じ書き方）を持てる。
 //
 // rules: [弱点, 禁じ手, 作法] の3つ。type が判定の種類（js/rules.js）。
@@ -40,7 +40,7 @@ const BIG = (w, from = 0) => ({ id: 'kage_big', weight: w, from });
 
 export const BOSSES = {
   zashiki: {
-    danger: 1, reward: { orbs: 80, rankExp: 30 },
+    danger: 1, reward: { orbs: 100, rankExp: 30 },
     rumor: '古い旅館で、夜中に子どもの走る足音がするらしい。',
     site: { name: '古い旅館', spots: ['床の間', '押し入れ', '縁側', '台所', '階段の下'] },
     nestName: '座敷', nestHp: 2000,
@@ -61,12 +61,12 @@ export const BOSSES = {
     ],
   },
   jinmenken: {
-    danger: 1, reward: { orbs: 90, rankExp: 30 },
+    danger: 1, reward: { orbs: 110, rankExp: 30 },
     rumor: '夜中にゴミ箱をあさる、おじさん顔の犬がいるらしい。',
     site: { name: '路地裏', spots: ['ゴミ箱', '電柱の根元', '自動販売機の下', 'ブロック塀', '植え込み'] },
     nestName: '巣', nestHp: 1500,
     bossTrigger: { type: 'time', seconds: 25 },
-    boss: { hp: 1400, atk: 22, interval: 0.8, range: 'near', speed: 'fastish', size: 'normal' },
+    boss: { hp: 1100, atk: 16, interval: 0.8, range: 'near', speed: 'fastish', size: 'normal' },
     spawn: { firstDelay: 5, interval: 8, minInterval: 5, accel: 0.97, table: [SMALL(4), MID(1, 70)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'bone_meat', effect: { kind: 'stun', stunKind: 'distract', duration: 8 },
@@ -81,12 +81,12 @@ export const BOSSES = {
     ],
   },
   kappa: {
-    danger: 2, reward: { orbs: 110, rankExp: 35 },
+    danger: 2, reward: { orbs: 130, rankExp: 35 },
     rumor: '川べりで、子どもくらいの緑色のものが相撲を挑んでくるらしい。',
     site: { name: '川べり', spots: ['橋の下', '岸の岩', '葦のしげみ', '古い桟橋', '浅瀬'] },
     nestName: '巣', nestHp: 2500,
     bossTrigger: { type: 'time', seconds: 30 },
-    boss: { hp: 2600, atk: 20, interval: 1.2, range: 'near', speed: 'slowish', size: 'normal' },
+    boss: { hp: 3000, atk: 20, interval: 1.2, range: 'near', speed: 'slowish', size: 'normal' },
     spawn: { firstDelay: 5, interval: 8, minInterval: 5, accel: 0.97, table: [SMALL(3), MID(1, 40)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'cucumber', effect: { kind: 'stun', stunKind: 'distract', duration: 8 },
@@ -101,19 +101,19 @@ export const BOSSES = {
     ],
   },
   ittan: {
-    danger: 2, reward: { orbs: 130, rankExp: 40 },
+    danger: 2, reward: { orbs: 160, rankExp: 40 },
     rumor: '夕方、丘の上を白くて長い布がひとりでに飛んでいるらしい。',
     site: { name: '物干し台のある丘', spots: ['物干しざお', '古い井戸', '竹やぶ', '石段', 'お地蔵さん'] },
     nestName: '巣', nestHp: 2200,
     bossTrigger: { type: 'time', seconds: 40 },
-    boss: { hp: 2300, atk: 20, interval: 1.0, range: 'near', speed: 'fastish', size: 'normal',
+    boss: { hp: 2800, atk: 20, interval: 1.0, range: 'near', speed: 'fastish', size: 'normal',
       ability: { flying: true, wrap: { duration: 2.5, cooldown: 7 } } },
     spawn: { firstDelay: 5, interval: 8, minInterval: 4.5, accel: 0.97, table: [SMALL(3), MID(1, 50)] },
     rules: [
       { kind: 'weak', type: 'hitBy', tag: 'blade', damageMul: 1.5, flinch: 0.8, flinchCooldown: 4,
         text: '刃物を持つ仲間に怯む',
         trace: '竹がすっぱり切られた所だけ、布きれがよけて通ったあとがある。刃物が苦手らしい。' },
-      { kind: 'taboo', type: 'noLoneFront', seconds: 4,
+      { kind: 'taboo', type: 'noLoneFront', seconds: 6,
         text: '仲間を1体だけで前線に出さない',
         trace: 'ひとつだけ残った靴。ひとりでいる者から、順にさらっていくようだ。' },
       { kind: 'manner', type: 'timeLimit', seconds: 120,
@@ -122,7 +122,7 @@ export const BOSSES = {
     ],
   },
   hanako: {
-    danger: 3, reward: { orbs: 170, rankExp: 50 },
+    danger: 3, reward: { orbs: 200, rankExp: 50 },
     rumor: '旧校舎の三番目の個室をノックすると、返事があるらしい。',
     site: { name: '旧校舎', spots: ['三番目の個室', '手洗い場', '掃除用具入れ', '廊下の鏡', '階段の踊り場'] },
     nestName: 'トイレの扉', nestHp: 3000,
@@ -143,7 +143,7 @@ export const BOSSES = {
     ],
   },
   kuchisake: {
-    danger: 3, reward: { orbs: 210, rankExp: 55 },
+    danger: 3, reward: { orbs: 250, rankExp: 55 },
     rumor: '夕暮れの通学路で、マスクの女の人に「わたし、きれい？」と聞かれるらしい。',
     site: { name: '夕暮れの通学路', spots: ['電話ボックス', '曲がり角', '街灯の下', 'バス停', '公園の入口'] },
     nestName: '巣', nestHp: 3000,
@@ -155,7 +155,7 @@ export const BOSSES = {
         correct: 2,
       },
     },
-    boss: { hp: 3600, atk: 55, interval: 0.9, range: 'near', speed: 'normal', size: 'normal', ability: { dash: true } },
+    boss: { hp: 4200, atk: 55, interval: 0.9, range: 'near', speed: 'normal', size: 'normal', ability: { dash: true } },
     spawn: { firstDelay: 5, interval: 7, minInterval: 4, accel: 0.97, table: [SMALL(3), MID(2, 40), BIG(1, 150)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'pomade', effect: { kind: 'stun', stunKind: 'flinch', duration: 5, knockback: 160 },
@@ -170,12 +170,12 @@ export const BOSSES = {
     ],
   },
   tsuchinoko: {
-    danger: 3, reward: { orbs: 260, rankExp: 60 },
+    danger: 3, reward: { orbs: 300, rankExp: 60 },
     rumor: '山あいの畑で、ビール瓶のような形のヘビが跳ねていたらしい。',
     site: { name: '山あいの畑', spots: ['石垣のすきま', '草むら', '切り株', '用水路', '納屋の裏'] },
     nestName: '巣', nestHp: 3500,
     bossTrigger: { type: 'kills', count: 8 },
-    boss: { hp: 4200, atk: 48, interval: 1.8, range: 'near', speed: 'normal', size: 'normal', ability: { splashRadius: 85, hop: true } },
+    boss: { hp: 3200, atk: 36, interval: 1.8, range: 'near', speed: 'normal', size: 'normal', ability: { splashRadius: 70, hop: true } },
     spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [SMALL(3), MID(2, 30), BIG(1, 120)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'sake', effect: { kind: 'stun', stunKind: 'sleep', duration: 12 },
@@ -190,15 +190,15 @@ export const BOSSES = {
     ],
   },
   chupacabra: {
-    danger: 4, reward: { orbs: 320, rankExp: 70 },
+    danger: 4, reward: { orbs: 370, rankExp: 70 },
     rumor: '町はずれの牧場で、夜のうちに牛乳だけが減っているらしい。',
     site: { name: '町はずれの牧場', spots: ['柵のこわれた所', '干し草の山', '水飲み場', '納屋の屋根', '牛舎の裏'] },
     nestName: '巣', nestHp: 4000,
     bossTrigger: { type: 'time', seconds: 50 },
-    boss: { hp: 5200, atk: 42, interval: 1.0, range: 'near', speed: 'normal', size: 'normal', ability: { lifesteal: 0.3 } },
-    spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [SMALL(3), MID(3, 30), BIG(1, 110)] },
+    boss: { hp: 6000, atk: 36, interval: 1.1, range: 'near', speed: 'normal', size: 'normal', ability: { lifesteal: 0.2 } },
+    spawn: { firstDelay: 5, interval: 6, minInterval: 3.6, accel: 0.97, table: [SMALL(2), MID(3, 20), BIG(1, 70)] },
     rules: [
-      { kind: 'weak', type: 'useItem', item: 'decoy', effect: { kind: 'stun', stunKind: 'distract', duration: 8 },
+      { kind: 'weak', type: 'useItem', item: 'decoy', effect: { kind: 'stun', stunKind: 'distract', duration: 10 },
         text: 'おとり人形に食いつく',
         trace: 'かかしが1体だけ、かじられてぼろぼろになっている。' },
       { kind: 'taboo', type: 'maxAllyDeaths', max: 2, byBoss: true,
@@ -210,13 +210,13 @@ export const BOSSES = {
     ],
   },
   bigfoot: {
-    danger: 4, reward: { orbs: 420, rankExp: 85 },
+    danger: 4, reward: { orbs: 480, rankExp: 85 },
     rumor: '登山道に、長靴よりずっと大きい足あとが続いているらしい。',
     site: { name: '山奥の登山道', spots: ['大きな足あと', '折れた木', '岩かげ', '沢', '山小屋'] },
     nestName: 'ねぐら', nestHp: 5000,
     bossTrigger: { type: 'time', seconds: 45 },
-    boss: { hp: 7500, atk: 105, interval: 2.2, range: 'near', speed: 'slow', size: 'large', ability: { knockback: 60 } },
-    spawn: { firstDelay: 5, interval: 6, minInterval: 3.8, accel: 0.97, table: [SMALL(3), MID(3, 30), BIG(1, 100)] },
+    boss: { hp: 12000, atk: 125, interval: 2.2, range: 'near', speed: 'slow', size: 'large', ability: { knockback: 60 } },
+    spawn: { firstDelay: 5, interval: 5.5, minInterval: 3.4, accel: 0.97, table: [SMALL(2), MID(3, 15), BIG(1, 60)] },
     rules: [
       { kind: 'weak', type: 'hitBy', role: 'ranged', damageMul: 1.5, flinch: 0.6, flinchCooldown: 4,
         text: '遠距離攻撃に弱い',
@@ -230,14 +230,14 @@ export const BOSSES = {
     ],
   },
   nessie: {
-    danger: 5, reward: { orbs: 600, rankExp: 110 },
+    danger: 5, reward: { orbs: 700, rankExp: 110 },
     rumor: '霧の湖で、長い首のようなものが水面から出ていたらしい。',
     site: { name: '霧の湖', spots: ['桟橋', 'ボート小屋', '岸の泥', '展望台', '湖畔の売店'] },
     nestName: '湖', nestHp: 6000,
     bossTrigger: { type: 'time', seconds: 20 },
-    boss: { hp: 11000, atk: 120, interval: 2.4, range: 'mid', speed: 'none', size: 'huge', stationary: true,
-      submerge: { down: 16, up: 8 } },
-    spawn: { firstDelay: 5, interval: 6, minInterval: 3.6, accel: 0.97, table: [SMALL(2), MID(3, 20), BIG(1, 80)] },
+    boss: { hp: 15000, atk: 160, interval: 2.2, range: 'mid', speed: 'none', size: 'huge', stationary: true,
+      submerge: { down: 16, up: 8, damageMul: 0.25 } },
+    spawn: { firstDelay: 5, interval: 5, minInterval: 3.2, accel: 0.97, table: [SMALL(1), MID(3, 10), BIG(2, 50)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'sonic', effect: { kind: 'surface', duration: 20 },
         text: '音波装置で水面に浮上する',

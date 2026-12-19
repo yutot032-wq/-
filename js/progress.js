@@ -2,7 +2,8 @@
 import { CONFIG } from '../data/config.js';
 import { BOSSES, TIMED_RUMORS } from '../data/bosses.js';
 import { YOKAI_BY_ID, STORY_ORDER, STARTERS } from '../data/yokai.js';
-import { EVIDENCE } from '../data/items.js';
+import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
+import { BUILDINGS } from '../data/buildings.js';
 import { addEvidence, addItem, rankOf, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
 
 function weightedPick(entries, rng) {
@@ -133,4 +134,43 @@ export function applyNothingResult(state, rumor) {
   state.orbs += CONFIG.rumor.nothingOrbs;
   refreshRumors(state);
   return { kind: 'nothing', orbs: CONFIG.rumor.nothingOrbs, rumor };
+}
+
+// ホームに出す、次にやることの案内（詰まらないための一言）
+function itemHint(state, id, loadoutToo = true) {
+  const z = state.zukan[id];
+  const weak = BOSSES[id].rules[0];
+  if (!z || !z.rules[0] || weak.type !== 'useItem') return null;
+  const name = YOKAI_BY_ID[id].name;
+  if (!(state.items[weak.item] > 0)) {
+    const shop = BUILDINGS.find((b) => b.products && b.products.includes(weak.item));
+    return `${name}の弱点を突くには「${ITEM_BY_ID[weak.item].name}」が要る。街の「${shop.name}」で作れる。`;
+  }
+  if (loadoutToo && !state.loadout.includes(weak.item)) return `${name}の弱点は「${ITEM_BY_ID[weak.item].name}」。編成で車に積んでおこう。`;
+  return null;
+}
+export function nextHint(state) {
+  const homeless = Object.keys(state.yokai).filter((id) => !state.town.cells.some((c) => c.owner === id));
+  const story = storyTarget(state);
+  const z = story ? state.zukan[story] : null;
+  // 物語の相手に負けが続いているときは、仲間を増やすことをすすめる
+  const missed = Object.keys(BOSSES).filter((id) => !state.yokai[id] && (state.zukan[id]?.wins || 0) > 0);
+  if (story) {
+    const h = itemHint(state, story);
+    if (h) return h;
+  }
+  if (homeless.length && state.progress >= 1) return `${YOKAI_BY_ID[homeless[0]].name}に、まだ家がない。街で家や店を建てて与えると、ものを作ってくれる。`;
+  for (const id of missed) {
+    const h = itemHint(state, id, false);
+    if (h) return h;
+  }
+  if (missed.length && (!story || (z && z.seen && z.wins === 0))) {
+    return `${YOKAI_BY_ID[missed[0]].name}は、まだ仲間になっていない。うわさを調べてルールを3つ知り、守って勝てば仲間になる。`;
+  }
+  if (story) {
+    if (z && z.seen && z.wins === 0) return `${YOKAI_BY_ID[story].name}にまだ勝てていない。育成で仲間のレベルを上げよう。仲間の数を増やすのも近道。`;
+    return `次のうわさ: ${BOSSES[story].site.name}。「調査に出る」から調べに行こう。`;
+  }
+  if (homeless.length) return `${YOKAI_BY_ID[homeless[0]].name}に、まだ家がない。街で家や店を建てて与えよう。`;
+  return 'ひととおりの怪異に出会った。ルールを守って全員を仲間にし、図鑑を100%にしよう。';
 }

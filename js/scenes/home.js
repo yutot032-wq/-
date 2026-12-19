@@ -3,7 +3,7 @@ import { CONFIG } from '../../data/config.js';
 import { YOKAI_BY_ID } from '../../data/yokai.js';
 import { TIME_NAMES, formCheck, ownedIds, rankOf, timeOfDay, yokaiName } from '../state.js';
 import { pendingStock, tickTown } from '../townLogic.js';
-import { ensureRumors } from '../progress.js';
+import { ensureRumors, nextHint } from '../progress.js';
 import { TINT, drawBar, drawCar, drawSky, drawYokai, panel, text, wrapText } from '../draw.js';
 import { ui, drawDialog, drawOrbs } from '../ui.js';
 
@@ -17,6 +17,7 @@ const TUTORIAL = [
   'あなたは調査員。うわさを調べて怪異に会い、戦って、仲間にします。仲間になった怪異は、この街の住民になります。',
   '怪異にはそれぞれ3つのルール（弱点・禁じ手・作法）があります。3つとも守って勝つと、かならず仲間になります。',
   'ルールは、現場を調べるとわかります。知らないままでも戦えますが、仲間にできるかは運まかせです。何度でも挑めます。',
+  '戦闘では、霊力がたまったら下のボタンで仲間を出します。「進め／待て」で、仲間を前へ出すか手前で待たせるかを切り替えられます。車に積んだ道具は、ボスが出てから使えます。',
   '最初の仲間は、人面犬と河童。まずは「調査に出る」から、うわさを選んでみましょう。',
 ];
 
@@ -110,6 +111,12 @@ export class HomeScene {
       ui.button(ctx, r, label, () => game.go(scene, { returnTo: 'home' }), { size: 32, fill: '#5a4a80', badge, enabled: game.hasScene(scene) });
     });
     ui.button(ctx, { x: bx + 215, y: 455, w: 205, h: 60 }, '設定', () => game.go('settings'), { size: 24, enabled: game.hasScene('settings') });
+
+    // 次にやることの案内
+    const hint = { x: 20, y: 640, w: 790, h: 64 };
+    panel(ctx, hint, { fill: 'rgba(15,10,25,0.8)', radius: 10 });
+    text(ctx, 'ヒント', hint.x + 16, hint.y + 32, { size: 16, color: '#ffd35c' });
+    wrapText(ctx, nextHint(st), hint.x + 78, hint.y + 22, hint.w - 92, 24, { size: 17 });
 
     if (st.tutorial < TUTORIAL.length) {
       ui.block(ctx, 0.45);

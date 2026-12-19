@@ -1,9 +1,9 @@
 // 段階D: レベル、第2形態、3体の第3形態、図鑑の解明度
-import { unitDef, zukanPercent, formCheck } from './js/state.js';
-import { Battle } from './js/battle.js';
-import { BOSSES } from './data/bosses.js';
+import { unitDef, zukanPercent, formCheck } from '../../js/state.js';
+import { Battle } from '../../js/battle.js';
+import { BOSSES } from '../../data/bosses.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
-  tap('はじめる'); for(let i=0;i<5;i++) tap('dialog');
+  tap('はじめる'); for(let i=0;i<6;i++) tap('dialog');
   const st=g.state; st.orbs=100000;
   log('zukan kappa before '+zukanPercent(st,'kappa')+'% zashiki '+zukanPercent(st,'zashiki')+'%');
   tap('育成'); frames(2); at('training');

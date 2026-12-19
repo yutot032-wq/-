@@ -30,8 +30,8 @@ export const CONFIG = {
   holdLineRatio: 0.42, // 「待て」のとき仲間が止まる位置（車→巣の何割の所か）
   holdBand: 40, // 「待て」の線の幅。これより先へ出た仲間は「待て」でも止まらない
   stationaryBossOffset: 130, // 動かないボスが巣からどれだけ手前に立つか
-  escortArriveOffset: 75, // 「届ける」作法で、巣からこの距離まで来たら到着
-  escortCountZone: 150, // 到着の瞬間、巣からこの距離にいる仲間を「届いた数」に数える
+  escortArriveOffset: 110, // 「届ける」作法で、巣からこの距離まで来たら到着
+  escortCountZone: 140, // 到着の瞬間、巣からこの距離にいる仲間を「届いた数」に数える
 
   // ---- 編成 ----
   partyMax: 5, // 出撃する怪異の数
@@ -57,7 +57,7 @@ export const CONFIG = {
 
   // ---- 報酬 ----
   rewards: {
-    loseRatio: 0.2, // 負けたときにもらえる霊玉の割合
+    loseRatio: 0.35, // 負けたときにもらえる霊玉の割合
     befriendBonus: 1.5, // 仲間にできたときの霊玉の倍率
     loseRankExp: 5,
   },

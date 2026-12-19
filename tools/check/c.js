@@ -1,8 +1,8 @@
 // 段階C: 街（設置・割り当て・生産・拡張・中に入る）とセーブ・引き継ぎコード
-import { exportCode, importCode, loadState } from './js/state.js';
-import { wishOk, cellAt } from './js/townLogic.js';
+import { exportCode, importCode, loadState } from '../../js/state.js';
+import { wishOk, cellAt } from '../../js/townLogic.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
-  tap('はじめる'); for(let i=0;i<5;i++) tap('dialog');
+  tap('はじめる'); for(let i=0;i<6;i++) tap('dialog');
   const st=g.state; st.orbs=5000;
   tap('街'); frames(3); at('town');
   let sc=g.scene; const tapCell=(x,y)=>{ sc=g.scene; const p=sc.toScreen(x,y); frames(1); if(!ui.tap(p.x,p.y+12*sc.cam.zoom)) sc.onTap(p.x,p.y+12*sc.cam.zoom); frames(1); };

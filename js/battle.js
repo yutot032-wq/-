@@ -134,6 +134,7 @@ export class Battle {
   // 出撃できない理由を返す。出撃できるなら null。
   deployBlock(id) {
     const def = this.partyById[id];
+    if (!def) return 'none';
     if (this.result || this.choice) return 'over';
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
     if (def.ability.uniqueOnField && this.units.some((u) => u.alive && u.defId === id && u.side === 'ally')) return 'unique';
@@ -292,7 +293,8 @@ export class Battle {
     for (const id in this.cooldowns) if (this.cooldowns[id] > 0) this.cooldowns[id] -= dt;
 
     if (!this.bossSpawned && this.bossTriggered()) this.spawnBoss();
-    if (this.nest.alive) {
+    // ボスが喜んでいる間は、手下も出てこない
+    if (this.nest.alive && !(this.boss && this.boss.stunKind === 'happy')) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this.spawnMinion();
@@ -445,6 +447,7 @@ export class Battle {
     if (!t.alive || this.result) return 0;
     if (t.dry) amount *= t.ab.dryDamageMul;
     if (t.isBoss && attacker.side === 'ally') {
+      if (t.state === 'submerged') amount *= this.stage.boss.submerge.damageMul ?? 1; // 潜っている間は、ほとんど効かない
       this.hitMul = 1;
       this.emit('onBossHit', attacker);
       amount *= this.hitMul;

@@ -1,10 +1,10 @@
 // 段階B: タイトル→ホーム→噂→調査→遭遇→戦闘→結果→ホーム
-import { SCENARIOS } from './tools/sim.mjs';
+import { SCENARIOS } from '../sim.mjs';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
   at('title');
   tap('はじめる');
   at('tutorial');
-  for(let i=0;i<5;i++) tap('dialog');
+  for(let i=0;i<6;i++) tap('dialog');
   at('home');
   tap('先頭の怪異'); frames(5); at('speech');
   tap('編成'); at('formation'); tap('ホーム');

@@ -8,7 +8,7 @@ const SAVE_KEY = 'mikakunin-daitoshi-save-v1';
 export function newState() {
   const state = {
     version: 1,
-    orbs: 100, // 霊玉
+    orbs: 150, // 霊玉
     rankExp: 0,
     yokai: {}, // 仲間 id → { count, level, form }
     party: [...STARTERS],

@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><base href="../../"><style>body{margin:0;background:#000}#log{position:fixed;left:0;top:0;color:#f55;font:14px monospace;z-index:99;white-space:pre-wrap;background:rgba(0,0,0,.7)}</style></head><body>
+<canvas id="game" width="1280" height="720"></canvas><div id="rotate"></div>
+<div id="transfer" style="display:none"><textarea id="transfer-code"></textarea><div id="transfer-msg"></div><button id="transfer-export"></button><button id="transfer-copy"></button><button id="transfer-import"></button><button id="transfer-close"></button></div>
+<pre id="log"></pre>
+<script>
+const q=new URLSearchParams(location.search);
+if(!q.get('keep')) localStorage.clear();
+const log=(m)=>{document.getElementById('log').textContent+=m+'\n'};
+window.onerror=(m,s,l)=>log('ERR '+m+' '+s+':'+l); window.addEventListener('unhandledrejection',e=>log('REJ '+(e.reason&&e.reason.stack||e.reason)));
+</script>
+<script type="module">
+import './js/main.js';
+const g=window.__game, ui=window.__ui; const stop=q.get('stop')||'end';
+const frames=(n,dt=1/30)=>{for(let i=0;i<n;i++) g.step(dt)};
+const tap=(label)=>{ frames(1); if(!ui.tapLabel(label)) throw new Error('ボタンが無い: '+label+' / いまあるもの: '+ui.labels().join(',')); frames(1); };
+const at=(name)=>{ if(stop===name){ frames(2); document.title='STOP '+name; throw {stop:true}; } };
+window.__t={frames,tap,log};
+try{
+  const mod = q.get('script') ? await import(new URL('tools/check/'+q.get('script'), document.baseURI).href) : null;
+  if(mod){ await mod.default({g,ui,frames,tap,at,log,q,stop}); }
+  log('OK '+stop);
+}catch(e){ if(!e.stop) log('FAIL '+(e.stack||e)); else log('OK stop '+stop); }
+document.title='done';
+</script></body></html>

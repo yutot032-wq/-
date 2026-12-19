@@ -1,8 +1,8 @@
 // 段階B: 特殊なボスの戦闘画面と、ガセの流れ
-import { SCENARIOS } from './tools/sim.mjs';
-import { BOSSES } from './data/bosses.js';
+import { SCENARIOS } from '../sim.mjs';
+import { BOSSES } from '../../data/bosses.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
-  tap('はじめる'); for(let i=0;i<5;i++) tap('dialog');
+  tap('はじめる'); for(let i=0;i<6;i++) tap('dialog');
   const st=g.state;
   for(const id of Object.keys(BOSSES)){ st.yokai[id]={count:1,level:12,form:2}; }
   Object.assign(st.items,{candy:5,pomade:5,flashlight:5,sonic:5,camera:5,sake:5,decoy:5,bone_meat:5,cucumber:5});
