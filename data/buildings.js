@@ -70,10 +70,10 @@ export const INITIAL_TOWN = [
   { type: 'house', x: 2, y: 4, residents: ['jinmenken'] },
   { type: 'candy_shop', x: 5, y: 4, worker: 'kappa', product: 'candy' },
   { type: 'workshop', x: 8, y: 4, worker: 'jinmenken', product: 'flashlight' },
-  { type: 'pond', x: 6, y: 1 }, { type: 'pond', x: 7, y: 1 }, { type: 'pond', x: 6, y: 2 }, { type: 'pond', x: 7, y: 2 },
+  { type: 'pond', x: 0, y: 2 }, { type: 'pond', x: 1, y: 2 }, { type: 'pond', x: 0, y: 3 }, { type: 'pond', x: 1, y: 3 }, // 河童の家のとなり（河童は池のそばに住みたい）
   { type: 'park', x: 10, y: 8 },
   { type: 'bench', x: 9, y: 8 },
-  { type: 'tree', x: 0, y: 0 }, { type: 'tree', x: 1, y: 1 }, { type: 'tree', x: 11, y: 0 },
+  { type: 'tree', x: 4, y: 0 }, { type: 'tree', x: 5, y: 1 }, { type: 'tree', x: 11, y: 0 },
   { type: 'grass', x: 10, y: 10 }, { type: 'grass', x: 11, y: 10 },
   { type: 'lamp', x: 4, y: 5 },
 ];

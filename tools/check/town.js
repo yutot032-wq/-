@@ -15,7 +15,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   const acts=()=>['jinmenken','kappa','zashiki'].map(id=>id+':'+activityOf(st,id)).join(' ');
   log('火曜10時 '+acts()+' / 家 '+st.town.cells.filter(c=>c.residents.length).map(c=>c.type+'='+c.residents.map(r=>r.id).join('+')).join()+' / 店 '+st.town.cells.filter(c=>c.worker).map(c=>c.type+'='+c.worker).join());
   // 1. すべての設置物を移動・撤去できる
-  const kinds=[['grass',10,10],['tree',0,0],['road',11,6],['pond',6,1],['park',10,8]];
+  const kinds=[['grass',10,10],['tree',4,0],['road',11,6],['pond',0,2],['park',10,8]];
   for(const [type,x,y] of kinds){ tapCell(x,y); if(g.scene.selected?.type!==type) throw new Error('選べない: '+type); tap('移動'); tapCell(3,10); const moved=cellAt(st,3,10)?.type===type; tapCell(3,10); tap('撤去'); log(type+' 移動 '+moved+' 撤去 '+!cellAt(st,3,10)); }
   // 建物（2×2マス。どのマスをタップしても選べる。重なる所へは動かせない）
   { tapCell(9,5); log('工房を右下のマスで選ぶ '+(g.scene.selected?.type==='workshop')); tap('移動'); tapCell(5,5); log('重なる所へは動かせない '+(cellAt(st,8,4)?.type==='workshop')); tapCell(8,9); log('工房 移動 '+(cellAt(st,9,10)?.type==='workshop')); }

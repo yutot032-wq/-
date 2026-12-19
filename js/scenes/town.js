@@ -357,6 +357,17 @@ export class TownScene {
 
     drawSky(ctx, tod, 0, 0, W, H);
     this.drawLand(ctx, n);
+    // 建てる・動かすときは、マスの線を出す（大きい建物の置き場を数えやすいように）
+    if (this.mode !== 'view' && ts >= 14) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        ctx.moveTo(o.x + i * ts, o.y); ctx.lineTo(o.x + i * ts, o.y + n * ts);
+        ctx.moveTo(o.x, o.y + i * ts); ctx.lineTo(o.x + n * ts, o.y + i * ts);
+      }
+      ctx.stroke();
+    }
     // 夕方と夜は、地面を先に暗くする（建物は、窓の明かりを残した絵を上に描く）
     if (TINT[tod]) {
       ctx.fillStyle = TINT[tod];
@@ -467,7 +478,9 @@ export class TownScene {
       text(ctx, w.say, x, b.y + 14, { size: 14, align: 'center', color: '#1d1826' });
     }
     if (this.mode === 'build' || this.mode === 'move') {
-      text(ctx, this.mode === 'build' ? '置きたいマスをタップ（つづけて置けます）' : '移動先のマスをタップ', W / 2, 86, { size: 22, align: 'center', outline: true });
+      const d = BUILDING_BY_ID[this.mode === 'build' ? this.buildType : this.selected.type];
+      const big = d && d.size > 1 ? `（${d.name}は ${d.size}×${d.size}マス。タップした所がまんなかになります）` : '';
+      text(ctx, (this.mode === 'build' ? '置きたいマスをタップ（つづけて置けます）' : '移動先のマスをタップ') + big, W / 2, 86, { size: 20, align: 'center', outline: true, maxW: 1000 });
     }
 
     drawHeader(ctx, game, '街');
@@ -532,6 +545,7 @@ export class TownScene {
       const span = 60 / Math.max(1, def.scale || 1.1); // 背の高い絵も枠に収まる大きさ
       drawBuilding(ctx, def, r.x + r.w / 2 - span / 2, r.y + 68 - span, span / (def.size || 1));
       text(ctx, def.name, r.x + r.w / 2, r.y + 80, { size: 15, align: 'center', maxW: r.w - 6 });
+      if (def.size > 1) text(ctx, `${def.size}×${def.size}`, r.x + 8, r.y + 14, { size: 12, bold: false, color: '#c9c0da' }); // 占めるマスの数
       drawOrb(ctx, r.x + r.w / 2 - 22, r.y + 98, 7);
       text(ctx, `${def.cost}`, r.x + r.w / 2 - 10, r.y + 99, { size: 14, color: '#bfeaff' });
       ctx.restore();

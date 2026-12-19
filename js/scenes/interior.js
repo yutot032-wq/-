@@ -17,7 +17,7 @@ import { ui, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
-const STRIP = { x: 0, y: 676, w: W, h: 44 }; // 画面下の帯（顔と名前）
+const STRIP = { x: 0, y: 668, w: W, h: 52 }; // 画面下の帯（顔と名前）
 // 立ち位置と大きさ（絵の大きさに対する割合）
 const FEET = 0.93; // 足元の高さ
 const TALL = 0.3; // IDKの背の高さ
@@ -263,16 +263,16 @@ export class InteriorScene {
     const st = this.game.state;
     const cell = this.cell;
     panel(ctx, STRIP, { fill: 'rgba(15,10,25,0.9)', radius: 0, stroke: null });
-    const face = (id, x) => drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: STRIP.y + 22, r: 15 });
-    const cy = STRIP.y + 23;
+    const face = (id, x) => drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: STRIP.y + 26, r: 18 });
+    const cy = STRIP.y + 27;
     if (!this.house) {
-      if (!who) { text(ctx, '閉店中。街の画面で「店員」をえらぶと、IDKが働きはじめます。', 16, cy, { size: 18, color: '#ff9a8a' }); return; }
-      face(who, 30);
-      text(ctx, `店員: ${idkName(st, who)}`, 58, cy, { size: 20, maxW: 250 });
-      text(ctx, `いま: ${this.states[who].status}`, 320, cy, { size: 17, color: '#ffd35c', maxW: 330 });
+      if (!who) { text(ctx, '閉店中。街の画面で「店員」をえらぶと、IDKが働きはじめます。', 16, cy, { size: 20, color: '#ff9a8a' }); return; }
+      face(who, 32);
+      text(ctx, `店員: ${idkName(st, who)}`, 62, cy, { size: 22, maxW: 250 });
+      text(ctx, `いま: ${this.states[who].status}`, 320, cy, { size: 19, color: '#ffd35c', maxW: 340 });
       const p = production(cell);
       const info = p ? `${p.name} ${cell.stock}/${p.cap}（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}・速さ×${productionRate(st, cell, this.facts).toFixed(2)}）` : BUILDING_BY_ID[cell.type].effect;
-      text(ctx, info, 670, cy, { size: 16, color: '#bfeaff', maxW: 596 });
+      text(ctx, info, 670, cy, { size: 18, color: '#bfeaff', maxW: 596 });
       return;
     }
     const max = CONFIG.town.houseMax;
@@ -282,12 +282,12 @@ export class InteriorScene {
       const on = room && room.id === this.sel;
       panel(ctx, r, { fill: on ? '#463c60' : '#2a2438', stroke: on ? '#ffd35c' : 'rgba(255,255,255,0.2)', radius: 8 });
       if (!room) { text(ctx, '空き', r.x + r.w / 2, cy, { size: 16, align: 'center', color: '#8a84a0', bold: false }); continue; }
-      face(room.id, r.x + 24);
-      text(ctx, idkName(st, room.id), r.x + 46, cy - 8, { size: 16, maxW: r.w - 52 });
-      text(ctx, ACTIVITY_NAMES[this.states[room.id].act], r.x + 46, cy + 11, { size: 12, bold: false, color: '#ffd35c', maxW: r.w - 52 });
+      face(room.id, r.x + 26);
+      text(ctx, idkName(st, room.id), r.x + 52, cy - 10, { size: 18, maxW: r.w - 58 });
+      text(ctx, ACTIVITY_NAMES[this.states[room.id].act], r.x + 52, cy + 12, { size: 14, bold: false, color: '#ffd35c', maxW: r.w - 58 });
       if (!this.gifting && !this.detail) ui.hit({ x: r.x, y: r.y - 24, w: r.w, h: r.h + 24 }, () => { this.sel = room.id; this.game.sfx('tap'); }, `住人:${room.id}`);
     }
-    if (who) text(ctx, `${idkName(st, who)}: ${this.states[who].status}`, 670, cy, { size: 17, color: '#ffd35c', maxW: 596 });
+    if (who) text(ctx, `${idkName(st, who)}: ${this.states[who].status}`, 670, cy, { size: 19, color: '#ffd35c', maxW: 596 });
     else text(ctx, `空き家。街の画面で「住人」をえらぶと、IDKが住みはじめます（1軒に${max}体まで）。`, 670, cy, { size: 16, color: '#c9c0da', bold: false, maxW: 596 });
   }
 
@@ -300,7 +300,7 @@ export class InteriorScene {
     panel(ctx, p);
     drawIdk(ctx, { id: who, form: st.idk[who].form, name: idkName(st, who), color: d.color, x: p.x + 80, y: p.y + 86, r: 52 });
     text(ctx, `${this.house ? '住人' : '店員'}: ${idkName(st, who)}`, p.x + 160, p.y + 50, { size: 30, maxW: 520 });
-    text(ctx, `いま: ${ACTIVITY_NAMES[this.states[who].act]}（${this.states[who].status}）`, p.x + 160, p.y + 92, { size: 20, color: '#ffd35c', maxW: 700 });
+    text(ctx, `いま: ${ACTIVITY_NAMES[this.states[who].act]} ／ ${this.states[who].status}`, p.x + 160, p.y + 92, { size: 20, color: '#ffd35c', maxW: 700 });
     text(ctx, lifeText(who), p.x + 160, p.y + 126, { size: 17, bold: false, color: '#d8d0e8', maxW: 700 });
     text(ctx, `休日 ${holidayText(who)}曜　好物 ${ITEM_BY_ID[d.food].name}`, p.x + 40, p.y + 176, { size: 19, bold: false, color: '#d8d0e8' });
     if (this.house) text(ctx, `この部屋に住んで${daysLived(roomOf(this.cell, who))}日（${CONFIG.town.furnitureDays}日ごとに、好みの家具が1つ増える）`, p.x + 40, p.y + 208, { size: 19, bold: false, color: '#d8d0e8', maxW: 820 });
