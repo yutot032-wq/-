@@ -9,6 +9,8 @@ import { FormationScene } from './formation.js';
 import { SettingsScene } from './settings.js';
 import { TownScene } from './town.js';
 import { InteriorScene } from './interior.js';
+import { TrainingScene } from './training.js';
+import { ZukanScene } from './zukan.js';
 
 export const SCENES = {
   title: TitleScene,
@@ -21,4 +23,6 @@ export const SCENES = {
   settings: SettingsScene,
   town: TownScene,
   interior: InteriorScene,
+  training: TrainingScene,
+  zukan: ZukanScene,
 };

@@ -49,6 +49,7 @@ export const CONFIG = {
     form3Mul: 1.25, // 第3形態で更にかかる倍率
     dupBonus: 0.03, // 同じ怪異を重ねて仲間にしたときの伸び（1体ごと）
     dupMax: 10,
+    foodPerLevel: 2, // 好物をこの数あげると、霊玉なしでレベルが1上がる
   },
   // 調査員ランク
   rank: { expPerRank: 120, carHpPerRank: 40 },

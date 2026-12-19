@@ -186,3 +186,25 @@ export function rumorTimeOk(time, tod = timeOfDay()) {
   if (time === 'night') return tod === 'night';
   return tod === 'morning' || tod === 'day';
 }
+
+// ---- 図鑑の解明度 ----
+// 項目: 遭遇、ルール3つ、仲間にした、第2形態、（あれば）真の姿
+export function zukanItems(state, id) {
+  const def = YOKAI_BY_ID[id];
+  const z = zukanEntry(state, id);
+  const o = state.yokai[id];
+  const items = [
+    { label: '遭遇した', done: z.seen },
+    { label: '弱点がわかった', done: z.rules[0] },
+    { label: '禁じ手がわかった', done: z.rules[1] },
+    { label: '作法がわかった', done: z.rules[2] },
+    { label: '仲間にした', done: !!o },
+    { label: '第2形態を見た', done: !!o && o.form >= 2 },
+  ];
+  if (def.forms[2]) items.push({ label: '真の姿を見た', done: !!o && o.form >= 3 });
+  return items;
+}
+export function zukanPercent(state, id) {
+  const items = zukanItems(state, id);
+  return Math.round((items.filter((i) => i.done).length / items.length) * 100);
+}
