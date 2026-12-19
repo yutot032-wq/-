@@ -1,4 +1,4 @@
-// 噂掲示板。
+// 仲間のうわさの掲示板。
 import { CONFIG } from '../../data/config.js';
 import { TRIALS } from '../../data/trials.js';
 import { IDK_BY_ID } from '../../data/idk.js';

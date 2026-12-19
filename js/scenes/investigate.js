@@ -70,7 +70,7 @@ export class InvestigateScene {
       zukanEntry(st, this.actualId).rules[spot.rule] = true;
       res.lines.push(rule.trace);
       res.rule = `【${RULE_KIND_NAMES[rule.kind]}】${rule.text}`;
-      if (Math.random() < INV.evidenceChanceHit) res.evidence = rollEvidence(Math.random, !!this.rumor.time);
+      if (Math.random() < INV.evidenceChanceHit) res.evidence = rollEvidence();
       this.game.sfx('ok');
     } else {
       res.lines.push(MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)]);
@@ -167,7 +167,7 @@ export class InvestigateScene {
       let y = wrapText(ctx, `${this.lastFound.name}: ${res.lines[0]}`, box.x + 24, box.y + 34, box.w - 48, 30, { size: 20 });
       if (res.rule) text(ctx, res.rule, box.x + 24, y + 12, { size: 22, color: '#ffd35c', maxW: box.w - 48 });
     } else {
-      text(ctx, '当たりの場所では、怪異のルールがひとつわかる。証拠が見つかることもある。', box.x + 24, box.y + 40, { size: 20, bold: false, color: '#c9c0da' });
+      text(ctx, '当たりの場所では、相手のルールがひとつわかる。証拠が見つかることもある。', box.x + 24, box.y + 40, { size: 20, bold: false, color: '#c9c0da' });
     }
     ui.button(ctx, { x: W - 354, y: 620, w: 320, h: 76 }, this.picksLeft > 0 ? '調べずに先へ進む' : '先へ進む', () => {
       this.phase = 'encounter';

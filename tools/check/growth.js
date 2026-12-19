@@ -1,7 +1,7 @@
 // 段階F: レベル、第2・第3形態（全10体）、朧車の強化、図鑑（IDKと人間）
 import { unitDef, zukanPercent, formCheck, carInfo } from '../../js/state.js';
 import { Battle } from '../../js/battle.js';
-import { IDKS, IDK_BY_ID } from '../../data/idk.js';
+import { IDKS } from '../../data/idk.js';
 import { STAGES } from '../../data/stages.js';
 import { autoPlay } from '../sim.mjs';
 export default async function({g,ui,frames,tap,at,log,q,stop}){

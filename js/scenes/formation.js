@@ -1,4 +1,4 @@
-// 編成: 出撃する怪異（最大5体）と、朧車に積む道具（最大3種）。
+// 編成: 出撃するIDK（最大5体）と、朧車に積む道具（最大3種）。
 import { CONFIG } from '../../data/config.js';
 import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
@@ -46,7 +46,7 @@ export class FormationScene {
     drawHeader(ctx, game, '編成', this.returnTo === 'home' ? {} : { back: { label: 'もどる', act: () => game.go(this.returnTo) } });
 
     // 出撃メンバー
-    text(ctx, `出撃する仲間（${st.party.length}/${CONFIG.partyMax}）　先頭の怪異はホームに立ちます`, 30, 92, { size: 20, color: '#ffd35c' });
+    text(ctx, `出撃する仲間（${st.party.length}/${CONFIG.partyMax}）　先頭のIDKはホームに立ちます`, 30, 92, { size: 20, color: '#ffd35c' });
     for (let i = 0; i < CONFIG.partyMax; i++) {
       const r = { x: 30 + i * 150, y: 112, w: 140, h: 120 };
       const id = st.party[i];

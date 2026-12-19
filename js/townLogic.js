@@ -1,8 +1,8 @@
 // 街の計算（土地、家と店、1日の時間割、機嫌、生産、家具）。描画は scenes/town.js と scenes/interior.js。
 // IDKが増えても重くならないよう、生活は「いまの時刻 → 行動」を時間割から引くだけにしてある（積み上げる数値は持たない）。
 import { CONFIG } from '../data/config.js';
-import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
-import { IDKS, IDK_BY_ID } from '../data/idk.js';
+import { BUILDING_BY_ID } from '../data/buildings.js';
+import { IDK_BY_ID } from '../data/idk.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, MATERIAL_FACILITY } from '../data/furniture.js';
 import { LUNCH_HOURS, WEEKDAYS } from '../data/schedule.js';
@@ -324,4 +324,3 @@ export function giftBlock(state, cell, furnitureId) {
 export function canBuild(state, def) {
   return !unlockText(state, def) && (!def.unique || !state.town.cells.some((c) => c.type === def.id));
 }
-export const BUILDABLE = BUILDINGS;

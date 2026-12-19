@@ -19,7 +19,7 @@
 //   [吹き飛ばし] knockback … 攻撃した敵を後ろへ飛ばす距離(px) ／ knockbackSplash … その範囲
 //   [霊力増加]  energyRegenMul … 場にいる間、霊力の回復が何倍か（同時に1体分だけ有効）／ energyCapAdd … 上限の上乗せ
 //
-// active … 起きている時間帯。day=昼型 / night=夜型 / evening_night=夕方〜夜 / dawn_dusk=夜明けと夕方
+// active … 生活の型の名前（図鑑に出すだけ。実際の時間割は life に書く）。day=昼型 / night=夜型 / evening_night=夕方〜夜 / dawn_dusk=夜明けと夕方
 // wish   … 住みたがる場所。type: near（tile が dist マス以内に count 個。diag=斜めも数える）
 //          / building（その種類の建物に住む） / crossroad（道の交差点のとなり） / bigPond（size マス以上つながった池のとなり）
 // shop   … 得意な店（そこで働くと生産が速い）。likes … 好みの家具（住んだ日数に応じて、この順で家に増えていく。data/furniture.js）

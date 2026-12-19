@@ -19,7 +19,7 @@ export function getImage(path) {
   return e.ok ? e.img : null;
 }
 
-// 画像を黒く塗りつぶしたもの（未発見の怪異用）
+// 画像を黒く塗りつぶしたもの（未発見のIDK・人間用）
 const silCache = new Map();
 function silhouette(img, key) {
   let c = silCache.get(key);

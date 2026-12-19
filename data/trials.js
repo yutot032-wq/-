@@ -5,10 +5,10 @@
 //
 // bossTrigger（ボスの出現条件）:
 //   { type: 'time', seconds }                  … 開戦から一定時間（0 なら最初からいる）
-//   { type: 'nestHp', ratio, failsafeSeconds } … 巣の体力がこの割合以下（念のため時間でも出現）
+//   { type: 'nestHp', ratio, failsafeSeconds } … ねぐらの体力がこの割合以下（念のため時間でも出現）
 //   { type: 'kills', count }                   … 手下を一定数倒す
 //   { type: 'call' }                           … 扉をたたいて呼ぶ（花子さん）
-//   どの条件でも、巣が壊れたらその時点でボスが出る。
+//   どの条件でも、ねぐらが壊れたらその時点でボスが出る。
 //
 // boss: 体力などのほか、stationary（動かない）、submerge { down, up, damageMul }（潜る秒数・出ている秒数・潜っている間に受けるダメージの倍率）、
 //       ability（data/idk.js と同じ書き方）を持てる。
@@ -23,7 +23,7 @@
 //   timeLimit        … ボスが出てから seconds 秒を過ぎると失敗
 //   minTime          … 開戦から seconds 秒より前に倒すと失敗
 //   carHits          … ボスが車を max 回たたくと失敗
-//   noNestAttack     … 巣を攻撃すると失敗
+//   noNestAttack     … ねぐらを攻撃すると失敗
 //   maxAllyDeaths    … 仲間が max 体より多く倒されると失敗（byBoss: true ならボスに倒された数だけ数える）
 //   noAttackDuringState … ボスが state のあいだに攻撃すると失敗
 //   openingChoice    … 開戦時の問いかけ（special.openingChoice）に正しく答えると達成
@@ -32,7 +32,7 @@
 //   killDuringState  … ボスが state（sleep など）のあいだに倒すと達成
 //   finishWindow     … 体力が ratio を切ってから seconds 秒以内に倒すと達成
 //   knockCall        … ちょうど knocks 回たたいて呼ぶと達成
-//   noDoorBreak      … 呼び出す前に扉（巣）を壊すと失敗
+//   noDoorBreak      … 呼び出す前に扉（ねぐら）を壊すと失敗
 //   noLoneFront      … 前線に仲間が1体だけの状態が seconds 秒続くと失敗
 //
 // spawn（手下の出現）: firstDelay 秒後から interval 秒ごと。1体出るたび accel 倍して minInterval まで縮む。
@@ -273,7 +273,7 @@ export const TIMED_RUMORS = [
 export const MISS_TEXTS = [
   'ただの空き缶だった。',
   '猫が寝ているだけだった。起こしてごめん。',
-  'だれかの忘れ物の傘。怪異とは関係なさそうだ。',
+  'だれかの忘れ物の傘。IDKとは関係なさそうだ。',
   'なにか光った。…10円玉だった。',
   '風で看板が揺れているだけだった。',
   'あやしい影の正体は、自分の影だった。',

@@ -5,7 +5,7 @@ import { TRIALS } from '../data/trials.js';
 import { buildUnit } from '../js/state.js';
 import { CONFIG } from '../data/config.js';
 
-function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+export function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 export const formAt = (level) => (level >= CONFIG.growth.form3Level + 4 ? 3 : level >= CONFIG.growth.form2Level ? 2 : 1);
 export const carAt = (level) => CONFIG.car.levels[Math.min(CONFIG.car.levels.length - 1, Math.floor(level / 8))];
 const find = (b, id) => b.units.find((u) => u.alive && u.side === 'ally' && u.defId === id);

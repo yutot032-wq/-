@@ -19,7 +19,7 @@ import { TRIALS } from '../data/trials.js';
 import { STAGES, CHAPTERS, nightStage, NIGHT_LEVEL_ADD } from '../data/stages.js';
 import { ENEMY_BY_ID, HUMANS } from '../data/enemies.js';
 import { FIT } from '../data/fit.js';
-import { autoPlay } from './sim.mjs';
+import { autoPlay, carAt, formAt, seeded } from './sim.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 200);
@@ -28,7 +28,7 @@ const out = (s = '') => { lines.push(s); console.log(s); };
 const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
 
 // ---- 勝率の目標（章ごと）: [下限, 上限, 合わせ込みで狙う値] ----
-export const GOALS = {
+const GOALS = {
   first: [0.85, 0.9, 0.875], // 1-1（最初の2体だけ）
   1: [0.7, 0.8, 0.75],
   2: [0.6, 0.7, 0.65],
@@ -37,8 +37,6 @@ export const GOALS = {
   5: [0.5, 0.65, 0.575],
   trial: [0.65, 0.75, 0.7], // 腕試し（ルール無視で勝つだけ）
 };
-
-function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 // ---- 対戦相手の一覧（侵攻25＋腕試し10） ----
 const TARGETS = [
@@ -53,8 +51,6 @@ const TARGETS = [
 ];
 // その章までに仲間にできるIDK
 const poolAt = (chapter) => IDKS.filter((y) => y.rumorChapter <= chapter).map((y) => y.id);
-const formAt = (level) => (level >= CONFIG.growth.form3Level + 4 ? 3 : level >= CONFIG.growth.form2Level ? 2 : 1);
-const carAt = (level) => CONFIG.car.levels[Math.min(CONFIG.car.levels.length - 1, Math.floor(level / 8))];
 function unitsOf(ids, level) {
   return ids.map((id) => buildUnit(id, { count: 1, level: Math.min(CONFIG.growth.maxLevel, level), form: formAt(level) }));
 }
@@ -65,7 +61,7 @@ function randomParty(rng, pool) {
   return [...pool].sort(() => rng() - 0.5).slice(0, k).sort();
 }
 
-export function simulate(target, ids, seed, { power, idle = false, levelAdd = 0 } = {}) {
+function simulate(target, ids, seed, { power, idle = false, levelAdd = 0 } = {}) {
   const rng = seeded(seed);
   const stage = levelAdd ? nightStage(target.stage) : target.stage;
   const level = target.level + levelAdd;

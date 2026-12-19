@@ -2,7 +2,7 @@
 import { CONFIG } from '../data/config.js';
 import { TRIALS, TIMED_RUMORS } from '../data/trials.js';
 import { CHAPTERS, STAGES, STAGE_BY_ID } from '../data/stages.js';
-import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
+import { IDKS, IDK_BY_ID } from '../data/idk.js';
 import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS } from '../data/buildings.js';
@@ -65,7 +65,7 @@ function makeRumor(state, idkId, cred, rng, timed = null) {
   };
 }
 
-// 噂掲示板を作り直す
+// うわさの掲示板を作り直す
 export function refreshRumors(state, rng = Math.random) {
   const tod = timeOfDay();
   const list = [];
@@ -113,10 +113,10 @@ export function ensureRumors(state) {
   if (!state.rumors || !state.rumors.length || state.rumors.some((r) => !rumorTimeOk(r.time) || r.chapter !== ch)) refreshRumors(state);
 }
 
-// 証拠を1つ抽選する
-export function rollEvidence(rng = Math.random, timed = false) {
+// 証拠を1つ抽選する（尾ひれは重みが0なので出ない。尾ひれは腕試しの完全勝利と章ボス撃破でだけ出る）
+export function rollEvidence(rng = Math.random) {
   const w = CONFIG.investigate.evidenceWeights;
-  const entries = EVIDENCE.map((e) => ({ id: e.id, weight: w[e.id] + (timed && e.id === 'tail' ? CONFIG.investigate.timedTailBonus : 0) }));
+  const entries = EVIDENCE.map((e) => ({ id: e.id, weight: w[e.id] }));
   return weightedPick(entries, rng).id;
 }
 
@@ -179,7 +179,7 @@ export function applyInvasionResult(state, battle, stage) {
   let evidence = null;
   if (win) {
     if (!stage.ambush) book[key] = true;
-    if (Math.random() < stage.evidenceChance) evidence = rollEvidence(Math.random, !!stage.night);
+    if (Math.random() < stage.evidenceChance) evidence = rollEvidence();
     // 尾ひれは、章のボスを倒したときに低い確率で出る
     if (stage.boss && Math.random() < CONFIG.rewards.tailBoss) evidence = 'tail';
   }

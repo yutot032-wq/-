@@ -76,7 +76,6 @@ export const FLOOR_SLOTS = 8; // 部屋の床に置ける数（好みの家具�
 export const WALL_SLOTS = 4; // 壁に掛けられる数
 // 家具の材料 → 贈るのに要る施設（data/buildings.js の id）
 export const MATERIAL_FACILITY = { wood: 'sawmill', cloth: 'tailor', machine: 'factory' };
-export const MATERIAL_NAMES = { basic: 'いつでも', wood: '木', cloth: '布', machine: '機械' };
 
 // 店・施設の中の設備（種類ごとに決まっている。data/buildings.js の interior）。贈り物にはできない。
 // place: back=奥の壁ぎわ / mid=中央 / side=右手

@@ -33,7 +33,7 @@ export class TitleScene {
       ctx.fillRect(i * 82 + 40, H - 130 - h + 60, 12, 14);
       ctx.fillStyle = '#0d0a18';
     }
-    // 怪異の影がのぞく
+    // IDKの影がのぞく
     IDKS.forEach((y, i) => {
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 90 + i * 122, y: H - 60 + Math.sin(this.t * 1.5 + i) * 6, r: 34, silhouette: true });
     });

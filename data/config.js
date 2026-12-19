@@ -94,8 +94,7 @@ export const CONFIG = {
     evidenceChanceHit: 0.5, // 当たりの場所で証拠が出る確率
     evidenceChanceMiss: 0.12,
     missOrbs: [5, 15],
-    evidenceWeights: { photo: 30, footprint: 30, hair: 25, recording: 20, tail: 0 }, // 尾ひれは下の2つの場面でだけ出る
-    timedTailBonus: 0,
+    evidenceWeights: { photo: 30, footprint: 30, hair: 25, recording: 20, tail: 0 }, // 尾ひれは rewards の tailTrial / tailBoss の場面でだけ出る
   },
 
   // ---- 街 ----

@@ -197,16 +197,7 @@ export function timeOfDay(date = new Date()) {
   return 'morning';
 }
 export const TIME_NAMES = { morning: '朝', day: '昼', evening: '夕方', night: '夜' };
-const AWAKE = {
-  day: ['morning', 'day', 'evening'],
-  night: ['night'],
-  evening_night: ['evening', 'night'],
-  dawn_dusk: ['morning', 'evening'],
-};
 export const ACTIVE_NAMES = { day: '昼', night: '夜', evening_night: '夕方〜夜', dawn_dusk: '夜明けと夕方' };
-export function isAwake(def, tod = timeOfDay()) {
-  return AWAKE[def.active].includes(tod);
-}
 // 時間限定の噂が今の時間帯に合うか
 export function rumorTimeOk(time, tod = timeOfDay()) {
   if (!time) return true;

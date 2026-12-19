@@ -51,7 +51,7 @@ export class Battle {
     this.bossSpawned = false;
     this.bossSpawnTime = 0;
     this.uid = 1;
-    this.stats = { enemyAttacks: 0, allyAttacks: 0 }; // 検証用（敵が一度も攻撃できない＝ハメの検出）
+    this.stats = { enemyAttacks: 0 }; // 検証用（敵が一度も攻撃できない＝ハメの検出）
     this.frontX = L.carX + (L.nestX - L.carX) * CONFIG.holdLineRatio;
     this.escort = !!stage.special?.escort;
     this.choice = stage.special?.openingChoice || null; // 答えるまで戦闘は始まらない
@@ -593,7 +593,7 @@ export class Battle {
 
   attack(u, target) {
     u.atkAnim = 0.28;
-    this.stats[u.side === 'ally' ? 'allyAttacks' : 'enemyAttacks']++;
+    if (u.side === 'enemy') this.stats.enemyAttacks++;
     const dir = u.side === 'ally' ? 1 : -1;
     const first = !u.struck;
     u.struck = true;
