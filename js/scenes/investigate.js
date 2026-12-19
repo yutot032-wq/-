@@ -1,12 +1,12 @@
 // 調査: 地図で現場へ移動 → 現場を3か所調べる → 遭遇演出 → 戦闘へ。
 import { CONFIG } from '../../data/config.js';
-import { BOSSES, MISS_TEXTS } from '../../data/bosses.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { TRIALS, MISS_TEXTS } from '../../data/trials.js';
+import { IDK_BY_ID } from '../../data/idk.js';
 import { EVIDENCE_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
 import { applyNothingResult, rollEvidence } from '../progress.js';
 import { addEvidence, zukanEntry } from '../state.js';
-import { drawCar, drawItem, drawYokai, panel, text, wrapText } from '../draw.js';
+import { drawCar, drawItem, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -21,7 +21,7 @@ export class InvestigateScene {
   constructor(game, { rumor }) {
     this.game = game;
     this.rumor = rumor;
-    this.site = BOSSES[rumor.yokaiId].site;
+    this.site = TRIALS[rumor.idkId].site;
     this.actualId = rumor.truth === 'nothing' ? null : rumor.actualId;
     this.phase = 'travel';
     this.t = 0;
@@ -66,7 +66,7 @@ export class InvestigateScene {
     this.picksLeft--;
     const res = { lines: [], evidence: null, orbs: 0, hit: spot.rule != null };
     if (res.hit) {
-      const rule = BOSSES[this.actualId].rules[spot.rule];
+      const rule = TRIALS[this.actualId].rules[spot.rule];
       zukanEntry(st, this.actualId).rules[spot.rule] = true;
       res.lines.push(rule.trace);
       res.rule = `【${RULE_KIND_NAMES[rule.kind]}】${rule.text}`;
@@ -146,7 +146,7 @@ export class InvestigateScene {
         if (can) text(ctx, 'タップで調べる', r.x + r.w / 2, r.y + 260, { size: 17, align: 'center', color: '#9fe0ff', bold: false });
         if (can) ui.hit(r, () => this.examine(s), `場所${i}`);
       } else {
-        text(ctx, s.result.hit ? `痕跡あり！（${RULE_KIND_NAMES[BOSSES[this.actualId].rules[s.rule].kind]}）` : 'はずれ', r.x + r.w / 2, r.y + 80, { size: 20, align: 'center', color: s.result.hit ? '#ffd35c' : '#8a84a0' });
+        text(ctx, s.result.hit ? `痕跡あり！（${RULE_KIND_NAMES[TRIALS[this.actualId].rules[s.rule].kind]}）` : 'はずれ', r.x + r.w / 2, r.y + 80, { size: 20, align: 'center', color: s.result.hit ? '#ffd35c' : '#8a84a0' });
         let y = r.y + 120;
         if (s.result.evidence) {
           drawItem(ctx, s.result.evidence, r.x + r.w / 2, y + 20, 22);
@@ -201,14 +201,14 @@ export class InvestigateScene {
         ctx.stroke();
       }
     }
-    const y = this.actualId ? YOKAI_BY_ID[this.actualId] : YOKAI_BY_ID[this.rumor.yokaiId];
+    const y = this.actualId ? IDK_BY_ID[this.actualId] : IDK_BY_ID[this.rumor.idkId];
     if (this.step === 2 && !failed) {
       const x = -100 + Math.min(1, p) * (W + 200);
-      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x, y: 380, r: 80, facing: 1, silhouette: true });
+      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x, y: 380, r: 80, facing: 1, silhouette: true });
     }
     if (this.step === 3) {
       const s = Math.min(1, p * 2.5);
-      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
+      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
     }
 
     let msg = STEPS[this.step];

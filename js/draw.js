@@ -1,5 +1,5 @@
 // 描画の共通部品。画像が無いときは仮の絵（色付きの図形＋名前の文字）を出す。
-import { ROLES } from '../data/yokai.js';
+import { ROLES } from '../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../data/items.js';
 
 const cache = new Map();
@@ -146,13 +146,14 @@ export function drawStars(ctx, n, max, x, y, size = 18, color = '#ffd35c') {
   }
 }
 
-// 怪異を1体描く。(x, y) は体の中心、r は半径、facing は 1=右向き / -1=左向き。
+// IDKを1体描く。(x, y) は体の中心、r は半径、facing は 1=右向き / -1=左向き。
 // form は形態番号。silhouette=true で黒塗り（未発見）。
-export function drawYokai(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false }) {
-  let img = getImage(`assets/yokai/${id}_${form}.png`);
+// 仮の絵の色の決まり: 第1・第2形態は白黒＋差し色1色。第3形態は多色＋光の縁取り。
+export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false }) {
+  let img = getImage(`assets/idk/${id}_${form}.png`);
   let key = `${id}_${form}`;
   if (!img && form > 1) {
-    img = getImage(`assets/yokai/${id}_1.png`);
+    img = getImage(`assets/idk/${id}_1.png`);
     key = `${id}_1`;
   }
   if (img) {
@@ -163,18 +164,18 @@ export function drawYokai(ctx, { id, form = 1, name, color, x, y, r, facing = 1,
     ctx.restore();
     return;
   }
-  // 仮の絵
-  if (form >= 2 && !sil) {
-    // 形態が進むと、ふちが金色になり、ひとまわり立派になる
-    ctx.beginPath();
-    ctx.ellipse(x, y, r * 1.14, r * 1.19, 0, 0, Math.PI * 2);
-    ctx.fillStyle = form >= 3 ? '#ffd35c' : 'rgba(255,211,92,0.55)';
-    ctx.fill();
+  const third = form >= 3 && !sil;
+  const rr2 = form >= 2 && !sil ? r * 1.06 : r;
+  ctx.save();
+  if (third) {
+    ctx.shadowColor = '#fff2a8';
+    ctx.shadowBlur = r * 0.7;
   }
   ctx.beginPath();
-  ctx.ellipse(x, y, r, r * 1.05, 0, 0, Math.PI * 2);
-  ctx.fillStyle = sil ? '#0c0912' : color;
+  ctx.ellipse(x, y, rr2, rr2 * 1.05, 0, 0, Math.PI * 2);
+  ctx.fillStyle = sil ? '#0c0912' : third ? color : form >= 2 ? '#c4c4c8' : '#dedee2';
   ctx.fill();
+  ctx.restore();
   ctx.lineWidth = 3;
   ctx.strokeStyle = sil ? '#3a3350' : '#1d1826';
   ctx.stroke();
@@ -182,8 +183,17 @@ export function drawYokai(ctx, { id, form = 1, name, color, x, y, r, facing = 1,
     text(ctx, '？', x, y, { size: Math.round(r * 0.9), align: 'center', color: '#3a3350' });
     return;
   }
-  if (form >= 3) {
-    // 真の姿の印（小さな冠）
+  if (third) {
+    // 真の姿: 多色の帯と冠
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, y, rr2, rr2 * 1.05, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(x - rr2, y - rr2 * 0.1, rr2 * 2, rr2 * 0.35);
+    ctx.fillStyle = 'rgba(120,80,220,0.35)';
+    ctx.fillRect(x - rr2, y + rr2 * 0.45, rr2 * 2, rr2 * 0.6);
+    ctx.restore();
     ctx.fillStyle = '#ffd35c';
     ctx.beginPath();
     ctx.moveTo(x - r * 0.4, y - r * 1.0);
@@ -194,6 +204,13 @@ export function drawYokai(ctx, { id, form = 1, name, color, x, y, r, facing = 1,
     ctx.lineTo(x + r * 0.4, y - r * 1.4);
     ctx.lineTo(x + r * 0.4, y - r * 1.0);
     ctx.fill();
+  } else {
+    // 差し色1色（第2形態は帯が太い）
+    ctx.beginPath();
+    ctx.ellipse(x, y, rr2 * 0.82, rr2 * 0.86, 0, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2, r * (form >= 2 ? 0.2 : 0.11));
+    ctx.stroke();
   }
   ctx.fillStyle = '#1d1826';
   const ex = x + facing * r * 0.35;
@@ -201,11 +218,40 @@ export function drawYokai(ctx, { id, form = 1, name, color, x, y, r, facing = 1,
   ctx.arc(ex - r * 0.22, y - r * 0.35, Math.max(2, r * 0.1), 0, Math.PI * 2);
   ctx.arc(ex + r * 0.22, y - r * 0.35, Math.max(2, r * 0.1), 0, Math.PI * 2);
   ctx.fill();
-  const short = name.replace(/^(立派な|赤いコートの|素顔の)/, '');
-  text(ctx, short.length > 3 ? short.slice(0, 2) : short, x, y + r * 0.35, { size: Math.max(11, Math.round(r * 0.5)), align: 'center', color: '#1d1826', maxW: r * 1.8 });
+  const base = name.replace(/^(はじまりの|赤いコートの|素顔の|三番目の|赤目の|星の|高速|首長|太古の|跳ね)/, '');
+  text(ctx, base.length > 3 ? base.slice(0, 2) : base, x, y + r * 0.3, { size: Math.max(11, Math.round(r * 0.5)), align: 'center', color: '#1d1826', maxW: r * 1.8 });
 }
 
-// 手下（怪異の影）。黒いもやに白い目。
+// 人間を1体描く。仮の絵は四角い体（IDKの丸い体と見分けがつくように）。
+export function drawHuman(ctx, { id, name, color, x, y, r, facing = -1, silhouette: sil = false }) {
+  const img = getImage(`assets/human/${id}.png`);
+  if (img) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+    ctx.drawImage(sil ? silhouette(img, `h_${id}`) : img, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+    ctx.restore();
+    return;
+  }
+  rr(ctx, x - r * 0.8, y - r * 0.5, r * 1.6, r * 1.5, r * 0.25);
+  ctx.fillStyle = sil ? '#0c0912' : color;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = sil ? '#3a3350' : '#1d1826';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y - r * 0.7, r * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = sil ? '#0c0912' : '#f0d8c0';
+  ctx.fill();
+  ctx.stroke();
+  if (sil) {
+    text(ctx, '？', x, y + r * 0.3, { size: Math.round(r * 0.8), align: 'center', color: '#3a3350' });
+    return;
+  }
+  text(ctx, name.length > 3 ? name.slice(0, 2) : name, x, y + r * 0.3, { size: Math.max(10, Math.round(r * 0.45)), align: 'center', color: '#1d1826', maxW: r * 1.5 });
+}
+
+// 手下（IDKの影）。黒いもやに白い目。
 export function drawShadow(ctx, x, y, r, t) {
   ctx.fillStyle = '#231d30';
   ctx.beginPath();
@@ -334,7 +380,7 @@ export const TINT = {
   night: 'rgba(10,10,50,0.50)',
 };
 
-// 調査車両
+// 朧車（おぼろぐるま）。顔のついた牛車の妖怪。
 export function drawCar(ctx, x, groundY, t, scale = 1) {
   const img = getImage('assets/car/car.png');
   ctx.save();
@@ -343,28 +389,45 @@ export function drawCar(ctx, x, groundY, t, scale = 1) {
   if (img) {
     ctx.drawImage(img, -90, -130, 180, 130);
   } else {
-    ctx.fillStyle = '#e8dcc0';
-    rr(ctx, -85, -100, 160, 78, 14);
+    // 屋形
+    ctx.fillStyle = '#3a3048';
+    rr(ctx, -70, -118, 130, 84, 10);
     ctx.fill();
-    ctx.fillStyle = '#c9523f';
-    ctx.fillRect(-85, -58, 160, 14);
-    ctx.fillStyle = '#9fd3e0';
-    rr(ctx, 10, -90, 54, 30, 6);
+    ctx.fillStyle = '#6a4a3a';
+    ctx.fillRect(-78, -124, 146, 12);
+    ctx.fillStyle = '#b0503f';
+    ctx.fillRect(-70, -52, 130, 8);
+    // 顔
+    ctx.fillStyle = '#e8e0d0';
+    ctx.beginPath();
+    ctx.ellipse(-5, -78, 44, 30, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1d1826';
     ctx.beginPath();
-    ctx.arc(-48, -18, 19, 0, Math.PI * 2);
-    ctx.arc(42, -18, 19, 0, Math.PI * 2);
+    ctx.arc(6, -84, 5, 0, Math.PI * 2);
+    ctx.arc(26, -84, 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#e8dcc0';
-    ctx.lineWidth = 4;
+    ctx.fillRect(4, -68, 26, 4);
+    // 車輪
+    for (const wx of [-50, 44]) {
+      ctx.strokeStyle = '#1d1826';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(wx, -26, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const a = t * 0.6 + (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(wx - Math.cos(a) * 22, -26 - Math.sin(a) * 22);
+        ctx.lineTo(wx + Math.cos(a) * 22, -26 + Math.sin(a) * 22);
+        ctx.stroke();
+      }
+    }
+    // おぼろな火
+    ctx.fillStyle = `rgba(160,200,255,${0.5 + 0.3 * Math.sin(t * 4)})`;
     ctx.beginPath();
-    ctx.moveTo(-40, -100);
-    ctx.lineTo(-52, -140);
-    ctx.stroke();
-    ctx.fillStyle = '#ffd35c';
-    ctx.beginPath();
-    ctx.arc(-52, -142, 6 + Math.sin(t * 4), 0, Math.PI * 2);
+    ctx.arc(-74, -140 + Math.sin(t * 3) * 4, 8, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

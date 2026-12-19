@@ -1,23 +1,26 @@
 // 街の計算（住みたがる場所の判定、店の生産）。描画は scenes/town.js。
 import { CONFIG } from '../data/config.js';
 import { BUILDING_BY_ID } from '../data/buildings.js';
-import { YOKAI_BY_ID } from '../data/yokai.js';
+import { IDK_BY_ID } from '../data/idk.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { addItem } from './state.js';
 
+// 土地の広さ。侵攻でステージを落とすごとに広がる。
 export function townSize(state) {
-  return CONFIG.town.sizes[state.town.sizeIndex];
+  const t = CONFIG.town;
+  const cleared = Object.keys(state.invasion.cleared).length;
+  return Math.min(t.maxSize, t.baseSize + Math.floor(cleared * t.perStage));
 }
 export function cellAt(state, x, y) {
   return state.town.cells.find((c) => c.x === x && c.y === y) || null;
 }
 // その怪異が持ち主になっている建物
-export function homeOf(state, yokaiId) {
-  return state.town.cells.find((c) => c.owner === yokaiId) || null;
+export function homeOf(state, idkId) {
+  return state.town.cells.find((c) => c.owner === idkId) || null;
 }
 export function canOwn(cell) {
-  const k = BUILDING_BY_ID[cell.type].kind;
-  return k === 'house' || k === 'shop';
+  const def = BUILDING_BY_ID[cell.type];
+  return (def.kind === 'house' || def.kind === 'shop') && !def.auto;
 }
 
 function countNear(state, cell, tile, dist, diag) {
@@ -52,7 +55,7 @@ function pondCluster(state, x, y) {
 // 持ち主の「住みたがる場所」を満たしているか（＝機嫌が良いか）
 export function wishOk(state, cell) {
   if (!cell.owner) return false;
-  const w = YOKAI_BY_ID[cell.owner].wish;
+  const w = IDK_BY_ID[cell.owner].wish;
   if (w.type === 'building') return cell.type === w.building;
   if (w.type === 'near') return countNear(state, cell, w.tile, w.dist, !!w.diag) >= w.count;
   if (w.type === 'crossroad') {
@@ -83,16 +86,23 @@ export function production(cell) {
   return null;
 }
 
+// 生産の速さ（機嫌が良い・得意な店だと速い）
+export function productionRate(state, cell) {
+  let rate = wishOk(state, cell) ? CONFIG.town.moodSpeed : 1;
+  if (cell.owner && IDK_BY_ID[cell.owner].shop === cell.type) rate *= CONFIG.town.specialtySpeed;
+  return rate;
+}
+
 // 時間を進めて生産する。ゲームを閉じていた間のぶんも、上限つきで進む。
 export function tickTown(state, now = Date.now()) {
   const maxDt = CONFIG.town.offlineMaxHours * 3600;
   for (const cell of state.town.cells) {
     const p = production(cell);
-    if (!p || !cell.owner) { cell.last = now; continue; }
+    if (!p || (!cell.owner && !BUILDING_BY_ID[cell.type].auto)) { cell.last = now; continue; }
     const dt = Math.max(0, Math.min(maxDt, (now - (cell.last || now)) / 1000));
     cell.last = now;
     if (cell.stock >= p.cap) { cell.progress = 0; continue; }
-    cell.progress += dt * (wishOk(state, cell) ? CONFIG.town.moodSpeed : 1);
+    cell.progress += dt * productionRate(state, cell);
     const made = Math.min(Math.floor(cell.progress / p.time), p.cap - cell.stock);
     cell.stock += made;
     cell.progress = cell.stock >= p.cap ? 0 : cell.progress - made * p.time;
@@ -101,7 +111,7 @@ export function tickTown(state, now = Date.now()) {
 
 // たまっている生産物の合計（ホームのお知らせ用）
 export function pendingStock(state) {
-  return state.town.cells.reduce((s, c) => s + (c.owner ? c.stock || 0 : 0), 0);
+  return state.town.cells.reduce((s, c) => s + (c.stock || 0), 0);
 }
 export function collectCell(state, cell) {
   const p = production(cell);

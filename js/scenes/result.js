@@ -1,8 +1,8 @@
 // 結果画面。守れたルール、仲間化の成否、報酬を出して、ホームへ戻る。
 import { CONFIG } from '../../data/config.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { IDK_BY_ID } from '../../data/idk.js';
 import { RULE_KIND_NAMES } from '../rules.js';
-import { drawOrb, drawYokai, panel, text } from '../draw.js';
+import { drawOrb, drawIdk, panel, text } from '../draw.js';
 import { ui } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -29,9 +29,9 @@ export class ResultScene {
       text(ctx, 'なにも出なかった。まあ、そういう日もある。', W / 2, 260, { size: 24, align: 'center', color: '#c9c0da', bold: false });
       this.reward(ctx, s.orbs, 360);
     } else {
-      const y = YOKAI_BY_ID[s.bossId];
+      const y = IDK_BY_ID[s.bossId];
       text(ctx, s.win ? '調査結果: 勝利！' : '調査結果: 敗北…', W / 2, 70, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8' });
-      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1 });
+      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1 });
       text(ctx, y.name, 250, 400, { size: 26, align: 'center' });
 
       // 守れたルール

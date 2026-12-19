@@ -5,61 +5,75 @@ export const CONFIG = {
 
   // ---- 戦闘 ----
   lane: {
-    carX: 120, // 調査車両の中心
-    nestX: 1160, // 巣の中心
+    carX: 120, // 朧車の中心
+    nestX: 1160, // 敵の拠点（ねぐら・砦）の中心
     groundY: 440, // 地面の高さ
-    spawnOffset: 50, // 車・巣からどれだけ離れた所に出現するか
+    spawnOffset: 50, // 朧車・拠点からどれだけ離れた所に出現するか
   },
-  // 霊力。levels[0] が開始時。戦闘中に cost を払うと次の段階へ強化できる。
-  energy: {
-    start: 100,
-    levels: [
-      { cap: 500, regen: 10 },
-      { cap: 750, regen: 13, cost: 200 },
-      { cap: 1000, regen: 16, cost: 400 },
-    ],
-  },
+  energyStart: 100, // 霊力の開始値（上限と回復は朧車の強化で決まる）
   range: { none: 0, near: 14, mid: 170, far: 320 }, // 射程（相手との隙間、px）
-  speed: { none: 0, verySlow: 18, slow: 30, slowish: 38, normal: 50, fastish: 62, fast: 80 }, // 移動速度（px/秒）
+  speed: { none: 0, verySlow: 18, slow: 30, slowish: 38, normal: 50, fastish: 62, fast: 80, veryFast: 110 }, // 移動速度（px/秒）
   size: { small: 20, normal: 26, large: 42, huge: 64 }, // 当たり判定の半径
-  baseRadius: 55, // 車・巣の当たり判定の半径
-  maxAllies: 30, // 場に出せる仲間の上限
-  dashSpeedMul: 4, // 口裂け女の「一気に走る」の速度倍率
-  bossKnockbackResist: 0.3, // ボスは吹き飛ばしを何割だけ受けるか
-  flyHeight: 56, // 飛行する怪異が浮く高さ
-  holdLineRatio: 0.42, // 「待て」のとき仲間が止まる位置（車→巣の何割の所か）
+  baseRadius: 55, // 朧車・拠点の当たり判定の半径
+  dashSpeedMul: 4, // 「一気に走る」の速度倍率
+  flyHeight: 56, // 飛行するIDKが浮く高さ
+  holdLineRatio: 0.42, // 「待て」のとき仲間が止まる位置（朧車→拠点の何割の所か）
   holdBand: 40, // 「待て」の線の幅。これより先へ出た仲間は「待て」でも止まらない
-  stationaryBossOffset: 130, // 動かないボスが巣からどれだけ手前に立つか
-  escortArriveOffset: 110, // 「届ける」作法で、巣からこの距離まで来たら到着
-  escortCountZone: 140, // 到着の瞬間、巣からこの距離にいる仲間を「届いた数」に数える
+  stationaryBossOffset: 130, // 動かないボスが拠点からどれだけ手前に立つか
+  escortArriveOffset: 110, // 「届ける」作法で、拠点からこの距離まで来たら到着
+  escortCountZone: 140, // 到着の瞬間、拠点からこの距離にいる仲間を「届いた数」に数える
+
+  // ---- バランスの決まり（仕様書7-2） ----
+  rules: {
+    fieldMax: 12, // 場に同時に出せる味方
+    sameMax: 3, // 同じIDKを場に出せる数
+    ccImmune: 5, // 足止め・吹き飛ばしを受けたあと、両方とも受けない秒数
+    ccBigMul: 0.5, // ボスと大型は、足止めの時間・吹き飛ばしの距離がこの倍率
+    healCapPerSec: 0.03, // 回復は1体につき毎秒、最大体力のこの割合まで
+    healBossMul: 0.5, // ボスの回復はこの倍率
+    itemCooldown: 10, // 道具は種類ごとに、使ったあとこの秒数は使えない
+    itemCarry: 3, // 1回の戦闘で使える、道具1種類あたりの個数
+    enrageAfter: 300, // この秒数を過ぎると敵が大幅に強化される
+    enrageAtkMul: 3,
+    enrageSpeedMul: 1.5,
+    enrageSpawnMul: 0.4,
+  },
 
   // ---- 編成 ----
-  partyMax: 5, // 出撃する怪異の数
-  loadoutMax: 3, // 車に積む道具の種類
-  itemCarry: 3, // 1回の戦闘で使える、道具1種類あたりの個数
+  partyMax: 5, // 出撃するIDKの数
+  loadoutMax: 3, // 朧車に積む道具の種類
 
   // ---- 育成 ----
   growth: {
-    maxLevel: 30,
-    perLevel: 0.08, // レベル1つごとの体力・攻撃の伸び
-    costA: 20, costB: 12, costC: 1.0, // レベルを上げる霊玉 = A + B*Lv + C*Lv*Lv
+    maxLevel: 50,
+    perLevel: 0.06, // レベル1つごとの体力・攻撃の伸び（敵のレベルも同じ式）
+    costA: 20, costB: 10, costC: 0.8, // レベルを上げる霊玉 = A + B*Lv + C*Lv*Lv
     form2Level: 10,
-    form3Level: 20,
+    form3Level: 30,
     form2Mul: 1.2, // 第2形態の体力・攻撃の倍率
-    form3Mul: 1.25, // 第3形態で更にかかる倍率
-    dupBonus: 0.03, // 同じ怪異を重ねて仲間にしたときの伸び（1体ごと）
+    form3Mul: 1.2, // 第3形態で更にかかる倍率の基本（IDKごとに forms[2].statMul で上書き。能力が強いほど小さくする）
+    dupBonus: 0.03, // 同じIDKを重ねて仲間にしたときの伸び（1体ごと）
     dupMax: 10,
     foodPerLevel: 2, // 好物をこの数あげると、霊玉なしでレベルが1上がる
   },
-  // 調査員ランク
-  rank: { expPerRank: 120, carHpPerRank: 40 },
-  car: { baseHp: 1000 },
+  // 朧車の強化。levels[0] が最初。cost の霊玉で次の段階へ。
+  car: {
+    levels: [
+      { hp: 1000, cap: 500, regen: 10 },
+      { cost: 300, hp: 1200, cap: 650, regen: 11 },
+      { cost: 900, hp: 1450, cap: 800, regen: 12 },
+      { cost: 2200, hp: 1750, cap: 1000, regen: 13 },
+      { cost: 5000, hp: 2100, cap: 1200, regen: 14 },
+    ],
+  },
 
   // ---- 報酬 ----
   rewards: {
-    loseRatio: 0.35, // 負けたときにもらえる霊玉の割合
+    loseRatio: 0.25, // 負けたときにもらえる霊玉の割合（手間賃）
     befriendBonus: 1.5, // 仲間にできたときの霊玉の倍率
-    loseRankExp: 5,
+    firstClearMul: 2, // 侵攻のステージを初めて落としたときの倍率
+    trialEvidenceChance: 0.5, // 腕試しに勝ったとき証拠が出る確率
+    nightMul: 2, // 深夜の侵攻の報酬倍率
   },
 
   // ---- 噂と調査 ----
@@ -70,6 +84,7 @@ export const CONFIG = {
     refreshCost: 20, // 噂を集めなおす霊玉
     nothingOrbs: 15, // ガセだったときの手間賃
     residentWeight: 2, // 住民が呼ぶ噂の出やすさの上乗せ
+    ambushChance: 0.5, // ガセのうち「人間の待ち伏せ」になる割合
   },
   investigate: {
     spots: 5,
@@ -83,11 +98,15 @@ export const CONFIG = {
 
   // ---- 街 ----
   town: {
-    sizes: [8, 10, 12, 14], // 土地の広さ（マス）
-    expandCosts: [0, 300, 900, 2500], // その広さにするための霊玉
+    baseSize: 6, // 最初の土地の広さ（マス）
+    perStage: 0.4, // 侵攻でステージを1つ落とすごとに広がるマス数（端数切り捨て）
+    maxSize: 16,
     offlineMaxHours: 8, // 閉じている間に進む生産の上限
     moodSpeed: 1.5, // 機嫌が良いときの生産の速さ
+    specialtySpeed: 1.25, // 得意な店の持ち主になったときの生産の速さ
     refundRatio: 0.5, // 撤去で戻る霊玉
+    furnitureMinutes: 30, // 持ち主が自分で家具を1つ増やすまでの時間（分）
+    walkSpeed: 0.6, // 住民が歩く速さ（マス/秒）
     tileW: 96, tileH: 48,
   },
   // 時間帯の境目（時）
@@ -98,3 +117,22 @@ export function levelCost(lv) {
   const g = CONFIG.growth;
   return Math.round(g.costA + g.costB * lv + g.costC * lv * lv);
 }
+// レベルによる体力・攻撃の倍率（味方も敵も同じ式）
+export function levelMul(lv) {
+  return 1 + CONFIG.growth.perLevel * (lv - 1);
+}
+
+// 強さの予算（仕様書7-3）。tools/balance.mjs が、コストあたりの点数が揃っているかを確かめるのに使う。
+// 点数 = 体力点 + 攻撃点（射程・速さで増える）+ 再出撃の速さ + 固有能力の点
+export const BUDGET = {
+  hp: 0.1, // 体力1あたり
+  dps: 2.2, // 1秒あたりの攻撃1あたり
+  rangeMul: { none: 1, near: 1, mid: 1.3, far: 1.6 }, // 射程が長いほど攻撃点が増える
+  speedMul: { none: 0.8, verySlow: 0.85, slow: 0.92, slowish: 0.96, normal: 1, fastish: 1.05, fast: 1.1, veryFast: 1.15 },
+  redeploy: 60, // 再出撃が早いほど加点（この値 ÷ 再出撃秒）
+  // 固有能力の点（コストに対する割合）
+  ability: {
+    energyRegenMul: 0.55, wrap: 0.3, knockback: 0.12, lifesteal: 0.12, splashRadius: 0.25,
+    flying: 0.1, dash: 0.05, dryAfter: -0.1, stunOnHit: 0.25, auraHeal: 0.2, multiTarget: 0.3, spawnCount: 0.4,
+  },
+};

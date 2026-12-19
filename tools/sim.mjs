@@ -1,14 +1,14 @@
 // 動作確認と調整のための自動対戦。使い方: node tools/sim.mjs [レベル]
 // それぞれのボスに「ルールを3つ守る遊び方」で挑み、勝てるか・仲間になるかを見る。
 import { Battle } from '../js/battle.js';
-import { BOSSES } from '../data/bosses.js';
+import { TRIALS } from '../data/trials.js';
 import { unitDef } from '../js/state.js';
 import { CONFIG } from '../data/config.js';
 
 function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function party(level, ids) {
-  const st = { yokai: {} };
-  ids.forEach((id) => { st.yokai[id] = { count: 1, level, form: level >= 10 ? 2 : 1 }; });
+  const st = { idk: {} };
+  ids.forEach((id) => { st.idk[id] = { count: 1, level, form: level >= 10 ? 2 : 1 }; });
   return ids.map((id) => unitDef(st, id));
 }
 const count = (b, id) => b.units.filter((u) => u.alive && u.side === 'ally' && (!id || u.defId === id)).length;
@@ -113,7 +113,7 @@ export const SCENARIOS = {
 export function run(id, { level, seed = 1, policy } = {}) {
   const sc = SCENARIOS[id];
   const b = new Battle({
-    stage: BOSSES[id], bossId: id, party: party(level ?? sc.level, sc.ids.slice(0, 5)),
+    stage: TRIALS[id], bossId: id, party: party(level ?? sc.level, sc.ids.slice(0, 5)),
     items: sc.items.map((i) => ({ id: i, count: CONFIG.itemCarry })), rng: seeded(seed),
   });
   const s = {};

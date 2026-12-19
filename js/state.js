@@ -1,37 +1,40 @@
 // セーブデータと、そこから読み取る値（レベル込みの能力、時間帯など）。
-import { CONFIG } from '../data/config.js';
-import { YOKAI, YOKAI_BY_ID, STARTERS } from '../data/yokai.js';
+import { CONFIG, levelMul } from '../data/config.js';
+import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
 import { INITIAL_TOWN } from '../data/buildings.js';
+import { FIT } from '../data/fit.js';
 
-const SAVE_KEY = 'mikakunin-daitoshi-save-v1';
+const SAVE_KEY = 'mikakunin-daitoshi-save-v2';
 
 export function newState() {
   const state = {
-    version: 1,
+    version: 2,
     orbs: 150, // 霊玉
-    rankExp: 0,
-    yokai: {}, // 仲間 id → { count, level, form }
+    idk: {}, // 仲間 id → { count, level, form }
     party: [...STARTERS],
     loadout: ['candy'],
     items: { candy: 3, cucumber: 2, bone_meat: 2 },
     evidence: {},
-    zukan: {}, // 図鑑 id → { seen, rules:[弱点,禁じ手,作法], wins, befriended }
-    progress: 0, // 物語の進み具合（STORY_ORDER の何番目まで勝ったか）
+    zukan: {}, // IDKの図鑑 id → { seen, rules:[弱点,禁じ手,作法], wins, befriended }
+    humans: {}, // 人間の図鑑 id → 倒した数
+    invasion: { cleared: {}, night: {} }, // 落としたステージ
+    story: {}, // 見た紙芝居
+    carLevel: 0, // 朧車の強化
     rumors: null,
     rumorsNew: true,
-    town: { sizeIndex: 0, nextUid: 1, cells: [] },
+    town: { nextUid: 1, cells: [] },
     settings: { volume: 0.5 },
     tutorial: 0,
   };
   for (const id of STARTERS) {
-    state.yokai[id] = { count: 1, level: 1, form: 1 };
+    state.idk[id] = { count: 1, level: 1, form: 1 };
     const z = zukanEntry(state, id);
     z.seen = true;
     z.befriended = 1;
   }
   const now = Date.now();
   for (const c of INITIAL_TOWN) {
-    state.town.cells.push({ uid: state.town.nextUid++, type: c.type, x: c.x, y: c.y, owner: c.owner || null, product: c.product || null, stock: 0, progress: 0, last: now });
+    state.town.cells.push({ uid: state.town.nextUid++, type: c.type, x: c.x, y: c.y, owner: c.owner || null, product: c.product || null, stock: 0, progress: 0, last: now, furnT: 0, gifts: [] });
   }
   return state;
 }
@@ -65,54 +68,59 @@ export function deleteSave() {
 }
 // 古いセーブや引き継ぎコードに足りない項目を補う
 function normalize(data) {
-  if (!data || typeof data !== 'object' || !data.yokai || !data.town) return null;
+  if (!data || typeof data !== 'object' || !data.idk || !data.town || !data.invasion) return null;
   const base = newState();
   const state = { ...base, ...data };
   state.settings = { ...base.settings, ...(data.settings || {}) };
-  state.party = (state.party || []).filter((id) => state.yokai[id] && YOKAI_BY_ID[id]);
-  if (!state.party.length) state.party = Object.keys(state.yokai).slice(0, 1);
+  state.invasion = { cleared: {}, night: {}, ...data.invasion };
+  state.party = (state.party || []).filter((id) => state.idk[id] && IDK_BY_ID[id]);
+  if (!state.party.length) state.party = Object.keys(state.idk).slice(0, 1);
+  for (const c of state.town.cells) {
+    c.furnT ??= 0;
+    c.gifts ??= [];
+  }
   return state;
 }
 
 // 引き継ぎコード（セーブデータを文字列にしたもの）
 export function exportCode(state) {
   const json = JSON.stringify(state);
-  return 'MD1.' + btoa(unescape(encodeURIComponent(json)));
+  return 'MD2.' + btoa(unescape(encodeURIComponent(json)));
 }
 export function importCode(code) {
   try {
-    const body = code.trim().replace(/^MD1\./, '').replace(/\s+/g, '');
+    const body = code.trim().replace(/^MD2\./, '').replace(/\s+/g, '');
     return normalize(JSON.parse(decodeURIComponent(escape(atob(body)))));
   } catch { return null; }
 }
 
-// ---- 調査員ランク ----
-export function rankOf(state) {
-  return 1 + Math.floor(state.rankExp / CONFIG.rank.expPerRank);
+// ---- 朧車 ----
+export function carInfo(state) {
+  return CONFIG.car.levels[state.carLevel];
 }
-export function carHp(state) {
-  return CONFIG.car.baseHp + CONFIG.rank.carHpPerRank * (rankOf(state) - 1);
+export function nextCar(state) {
+  return CONFIG.car.levels[state.carLevel + 1] || null;
 }
 
-// ---- 怪異 ----
+// ---- IDK ----
 export function formDef(def, form) {
   return def.forms[Math.min(form, def.forms.length) - 1];
 }
 // 図鑑や一覧で使う表示名
-export function yokaiName(state, id) {
-  const o = state.yokai[id];
-  return o ? formDef(YOKAI_BY_ID[id], o.form).name : YOKAI_BY_ID[id].name;
+export function idkName(state, id) {
+  const o = state.idk[id];
+  return o ? formDef(IDK_BY_ID[id], o.form).name : IDK_BY_ID[id].name;
 }
-// レベル・形態・重なりを反映した、戦闘で使う能力
-export function unitDef(state, id) {
-  const def = YOKAI_BY_ID[id];
-  const o = state.yokai[id] || { count: 1, level: 1, form: 1 };
+// レベル・形態・重なりから、戦闘で使う能力をつくる（o = { count, level, form }）
+export function buildUnit(id, o) {
+  const def = IDK_BY_ID[id];
   const g = CONFIG.growth;
-  let mul = 1 + g.perLevel * (o.level - 1);
-  if (o.form >= 2) mul *= g.form2Mul;
-  if (o.form >= 3) mul *= g.form3Mul;
-  mul *= 1 + g.dupBonus * Math.min(g.dupMax, o.count - 1);
   const f = formDef(def, o.form);
+  let mul = levelMul(o.level) * (FIT.idk[id] ?? 1);
+  if (o.form >= 2) mul *= g.form2Mul;
+  if (o.form >= 3) mul *= f.statMul ?? g.form3Mul;
+  mul *= 1 + g.dupBonus * Math.min(g.dupMax, (o.count || 1) - 1);
+  const third = o.form >= 3;
   return {
     ...def,
     name: f.name,
@@ -120,17 +128,21 @@ export function unitDef(state, id) {
     level: o.level,
     hp: Math.round(def.hp * mul),
     atk: Math.round(def.atk * mul),
-    ability: { ...def.ability, ...(o.form >= 3 && f.ability ? f.ability : {}) },
-    abilityText: (o.form >= 3 && f.abilityText) || def.abilityText,
+    range: (third && f.range) || def.range,
+    ability: third && f.ability ? f.ability : def.ability,
+    abilityText: (third && f.abilityText) || def.abilityText,
   };
 }
-export function ownedIds(state) {
-  return YOKAI.map((y) => y.id).filter((id) => state.yokai[id]);
+export function unitDef(state, id) {
+  return buildUnit(id, state.idk[id] || { count: 1, level: 1, form: 1 });
 }
-// 形態変化できるか。できないときは理由を返す。
+export function ownedIds(state) {
+  return IDKS.map((y) => y.id).filter((id) => state.idk[id]);
+}
+// 形態を解放できるか。できないときは理由を返す。
 export function formCheck(state, id) {
-  const def = YOKAI_BY_ID[id];
-  const o = state.yokai[id];
+  const def = IDK_BY_ID[id];
+  const o = state.idk[id];
   const g = CONFIG.growth;
   if (!o) return { ok: false, reason: '' };
   if (o.form === 1) {
@@ -138,16 +150,13 @@ export function formCheck(state, id) {
     return { ok: false, next: 2, reason: `レベル${g.form2Level}で第2形態になれる` };
   }
   if (o.form === 2) {
-    const f3 = def.forms[2];
-    if (!f3) return { ok: false, reason: '真の姿は、まだ見つかっていない' };
+    const req = def.forms[2].require;
     const lacks = [];
     if (o.level < g.form3Level) lacks.push(`レベル${g.form3Level}`);
-    for (const [ev, n] of Object.entries(f3.require.evidence)) {
-      if ((state.evidence[ev] || 0) < n) lacks.push('証拠');
-    }
-    if ((state.items[def.food] || 0) < f3.require.food) lacks.push('好物');
+    if (Object.entries(req.evidence).some(([ev, n]) => (state.evidence[ev] || 0) < n)) lacks.push('証拠');
+    if ((state.items[def.food] || 0) < req.food) lacks.push('好物');
     if (!lacks.length) return { ok: true, next: 3 };
-    return { ok: false, next: 3, reason: `足りないもの: ${[...new Set(lacks)].join('・')}` };
+    return { ok: false, next: 3, reason: `足りないもの: ${lacks.join('・')}` };
   }
   return { ok: false, reason: 'これが真の姿' };
 }
@@ -188,21 +197,19 @@ export function rumorTimeOk(time, tod = timeOfDay()) {
 }
 
 // ---- 図鑑の解明度 ----
-// 項目: 遭遇、ルール3つ、仲間にした、第2形態、（あれば）真の姿
+// 項目: 遭遇、ルール3つ、仲間にした、第2形態、真の姿
 export function zukanItems(state, id) {
-  const def = YOKAI_BY_ID[id];
   const z = zukanEntry(state, id);
-  const o = state.yokai[id];
-  const items = [
+  const o = state.idk[id];
+  return [
     { label: '遭遇した', done: z.seen },
     { label: '弱点がわかった', done: z.rules[0] },
     { label: '禁じ手がわかった', done: z.rules[1] },
     { label: '作法がわかった', done: z.rules[2] },
     { label: '仲間にした', done: !!o },
     { label: '第2形態を見た', done: !!o && o.form >= 2 },
+    { label: '真の姿を見た', done: !!o && o.form >= 3 },
   ];
-  if (def.forms[2]) items.push({ label: '真の姿を見た', done: !!o && o.form >= 3 });
-  return items;
 }
 export function zukanPercent(state, id) {
   const items = zukanItems(state, id);

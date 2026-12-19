@@ -1,10 +1,12 @@
-// 噂の生成と、調査・戦闘の結果をセーブデータに反映する処理。
+// 進み具合（章）、噂の生成、調査・戦闘の結果をセーブデータに反映する処理。
 import { CONFIG } from '../data/config.js';
-import { BOSSES, TIMED_RUMORS } from '../data/bosses.js';
-import { YOKAI_BY_ID, STORY_ORDER, STARTERS } from '../data/yokai.js';
+import { TRIALS, TIMED_RUMORS } from '../data/trials.js';
+import { CHAPTERS, STAGES, STAGE_BY_ID } from '../data/stages.js';
+import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
+import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS } from '../data/buildings.js';
-import { addEvidence, addItem, rankOf, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
+import { addEvidence, addItem, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
 
 function weightedPick(entries, rng) {
   let r = rng() * entries.reduce((s, e) => s + e.weight, 0);
@@ -15,73 +17,91 @@ function weightedPick(entries, rng) {
   return entries[entries.length - 1];
 }
 
-// いま物語で追っている怪異（全部終わっていれば null）
-export function storyTarget(state) {
-  return STORY_ORDER[state.progress] || null;
+// ---- 侵攻の進み具合 ----
+export function chapterCleared(state, n) {
+  return STAGES.filter((s) => s.chapter === n).every((s) => state.invasion.cleared[s.id]);
 }
-// 噂に出てくる可能性がある怪異（一度勝った相手と、物語が進んだあとの最初の2体）
-export function rumorPool(state) {
-  const pool = Object.keys(BOSSES).filter((id) => (state.zukan[id]?.wins || 0) > 0);
-  if (state.progress >= 1) for (const id of STARTERS) if (!pool.includes(id)) pool.push(id);
-  return pool;
+// いまの章（1〜5）。全部落としても5のまま。
+export function currentChapter(state) {
+  for (const ch of CHAPTERS) if (!chapterCleared(state, ch.n)) return ch.n;
+  return CHAPTERS.length;
+}
+export function allCleared(state) {
+  return CHAPTERS.every((ch) => chapterCleared(state, ch.n));
+}
+// そのステージに挑めるか（章が開いていて、前のステージを落としている）
+export function stageOpen(state, stage, night = false) {
+  if (night) return allCleared(state);
+  if (stage.chapter > currentChapter(state)) return false;
+  return stage.index === 1 || !!state.invasion.cleared[`${stage.chapter}-${stage.index - 1}`];
+}
+// 次に攻めるステージ（全部落としていれば null）
+export function nextStage(state) {
+  return STAGES.find((s) => !state.invasion.cleared[s.id]) || null;
 }
 
-function makeRumor(state, yokaiId, cred, rng, timed = null) {
-  const boss = BOSSES[yokaiId];
-  const pool = rumorPool(state).filter((id) => id !== yokaiId);
+// ---- 噂 ----
+// 噂に出てくるIDK（いまの章までに解放されたもの。最初の2体は1章を越えると出る）
+export function rumorPool(state) {
+  const ch = currentChapter(state);
+  return IDKS.filter((y) => (y.rumorChapter >= 1 && y.rumorChapter <= ch) || (y.rumorChapter === 0 && ch >= 2)).map((y) => y.id);
+}
+// まだ仲間になっていない、いちばん早く出会えるIDK（この噂は必ず信憑度最高で1件出る）
+export function rumorTarget(state) {
+  return [...rumorPool(state)].sort((a, b) => IDK_BY_ID[a].rumorChapter - IDK_BY_ID[b].rumorChapter).find((id) => !state.idk[id] && IDK_BY_ID[id].rumorChapter >= 1) || null;
+}
+
+function makeRumor(state, idkId, cred, rng, timed = null) {
+  const trial = TRIALS[idkId];
   let truth = 'real';
-  let actualId = yokaiId;
-  if (rng() > CONFIG.rumor.realChance[cred]) {
-    if (pool.length && rng() < 0.5) {
-      truth = 'other';
-      actualId = pool[Math.floor(rng() * pool.length)];
-    } else truth = 'nothing';
-  }
+  if (rng() > CONFIG.rumor.realChance[cred]) truth = rng() < CONFIG.rumor.ambushChance ? 'ambush' : 'nothing';
   return {
-    yokaiId, cred, truth, actualId,
-    danger: boss.danger,
-    orbs: Math.round(boss.reward.orbs * CONFIG.rumor.rewardMul[cred] * (timed ? timed.rewardMul : 1)),
-    text: timed ? timed.text : boss.rumor,
+    idkId, cred, truth,
+    danger: trial.danger,
+    orbs: Math.round(trial.reward.orbs * CONFIG.rumor.rewardMul[cred] * (timed ? timed.rewardMul : 1)),
+    text: timed ? timed.text : trial.rumor,
     time: timed ? timed.time : null,
+    chapter: currentChapter(state),
   };
 }
 
-// 噂掲示板を作り直す。物語で追っている怪異の噂は、必ず信憑度最高で1件入る。
+// 噂掲示板を作り直す
 export function refreshRumors(state, rng = Math.random) {
   const tod = timeOfDay();
   const list = [];
   const used = new Set();
-  const story = storyTarget(state);
-  if (story) {
-    list.push(makeRumor(state, story, 3, rng));
-    used.add(story);
+  const target = rumorTarget(state);
+  if (target) {
+    list.push(makeRumor(state, target, 3, rng));
+    used.add(target);
   }
   // 住民が呼ぶ噂は出やすい
   const boost = {};
   for (const c of state.town.cells) {
     if (!c.owner) continue;
-    for (const id of YOKAI_BY_ID[c.owner].attracts) boost[id] = (boost[id] || 0) + CONFIG.rumor.residentWeight;
+    for (const id of IDK_BY_ID[c.owner].attracts) boost[id] = (boost[id] || 0) + CONFIG.rumor.residentWeight;
   }
   const pool = rumorPool(state);
   const cands = [];
-  for (const id of pool) cands.push({ yokaiId: id, timed: null, weight: 2 + (boost[id] || 0) });
+  for (const id of pool) cands.push({ idkId: id, timed: null, weight: 2 + (boost[id] || 0) + (state.idk[id] ? 0 : 2) });
   for (const t of TIMED_RUMORS) {
-    if (pool.includes(t.yokaiId) && rumorTimeOk(t.time, tod)) cands.push({ yokaiId: t.yokaiId, timed: t, weight: 3 + (boost[t.yokaiId] || 0) });
+    if (pool.includes(t.idkId) && rumorTimeOk(t.time, tod)) cands.push({ idkId: t.idkId, timed: t, weight: 3 + (boost[t.idkId] || 0) });
   }
   const credEntries = Object.entries(CONFIG.rumor.credWeights).map(([c, weight]) => ({ cred: Number(c), weight }));
   while (list.length < 3) {
-    const rest = cands.filter((c) => !used.has(c.yokaiId));
+    const rest = cands.filter((c) => !used.has(c.idkId));
     if (!rest.length) break;
     const pick = weightedPick(rest, rng);
-    used.add(pick.yokaiId);
-    list.push(makeRumor(state, pick.yokaiId, weightedPick(credEntries, rng).cred, rng, pick.timed));
+    used.add(pick.idkId);
+    list.push(makeRumor(state, pick.idkId, weightedPick(credEntries, rng).cred, rng, pick.timed));
   }
   state.rumors = list;
   state.rumorsNew = true;
 }
-// 掲示板を開いたとき、噂が無い・時間帯が合わなくなった噂があれば作り直す
+// 掲示板を開いたとき、噂が無い・時間帯が合わない・章が進んだ、なら作り直す
 export function ensureRumors(state) {
-  if (!state.rumors || !state.rumors.length || state.rumors.some((r) => !rumorTimeOk(r.time))) refreshRumors(state);
+  const ch = currentChapter(state);
+  if (!state.rumors || !state.rumors.length || state.rumors.some((r) => !rumorTimeOk(r.time) || r.chapter !== ch)) refreshRumors(state);
 }
 
 // 証拠を1つ抽選する
@@ -91,86 +111,114 @@ export function rollEvidence(rng = Math.random, timed = false) {
   return weightedPick(entries, rng).id;
 }
 
-// 戦闘の結果を反映し、結果画面に出す内容を返す
-export function applyBattleResult(state, battle, rumor) {
+// ---- 結果の反映 ----
+function common(state, battle) {
+  for (const [itemId, n] of Object.entries(battle.itemsUsed)) addItem(state, itemId, -n);
+  for (const [id, n] of Object.entries(battle.killed)) if (HUMAN_BY_ID[id]) state.humans[id] = (state.humans[id] || 0) + n;
+  // 出会った人間は図鑑に載る
+  for (const u of battle.units) if (u.human && state.humans[u.defId] == null) state.humans[u.defId] = 0;
+}
+
+// 腕試しの結果
+export function applyTrialResult(state, battle, rumor) {
   const id = battle.bossId;
-  const boss = BOSSES[id];
   const z = zukanEntry(state, id);
-  const rankBefore = rankOf(state);
   const win = battle.result === 'win';
   z.seen = true;
   let orbs = Math.round(rumor.orbs * (win ? 1 : CONFIG.rewards.loseRatio));
   let joined = false;
   let duplicate = false;
+  let evidence = null;
   if (win) {
     z.wins++;
-    if (storyTarget(state) === id) state.progress++;
     if (battle.befriend) {
       joined = true;
       z.befriended++;
-      if (state.yokai[id]) {
-        state.yokai[id].count++;
+      if (state.idk[id]) {
+        state.idk[id].count++;
         duplicate = true;
-      } else state.yokai[id] = { count: 1, level: 1, form: 1 };
+      } else state.idk[id] = { count: 1, level: 1, form: 1 };
       orbs = Math.round(orbs * CONFIG.rewards.befriendBonus);
     }
-    state.rankExp += boss.reward.rankExp;
-  } else state.rankExp += CONFIG.rewards.loseRankExp;
+    if (Math.random() < CONFIG.rewards.trialEvidenceChance) evidence = rollEvidence();
+  }
   state.orbs += orbs;
-  for (const [itemId, n] of Object.entries(battle.itemsUsed)) addItem(state, itemId, -n);
+  if (evidence) addEvidence(state, evidence, 1);
   if (battle.photoTaken) addEvidence(state, 'photo', 1);
+  common(state, battle);
   refreshRumors(state);
   return {
-    kind: 'battle', win, bossId: id, orbs, joined, duplicate,
+    kind: 'trial', win, bossId: id, orbs, joined, duplicate, evidence,
     photo: battle.photoTaken,
     rules: battle.rules.map((r, i) => ({ kind: r.kind, text: r.text, status: r.status, known: z.rules[i] })),
-    rankUp: rankOf(state) > rankBefore ? rankOf(state) : 0,
     time: battle.time,
   };
 }
 
-// ガセだったとき
+// 侵攻（と待ち伏せ）の結果
+export function applyInvasionResult(state, battle, stage) {
+  const win = battle.result === 'win';
+  const book = stage.night ? state.invasion.night : state.invasion.cleared;
+  const key = stage.baseId || stage.id;
+  const first = win && !stage.ambush && !book[key];
+  const wasAll = allCleared(state);
+  const sizeBefore = Object.keys(state.invasion.cleared).length;
+  let orbs = stage.reward.orbs * (stage.night ? CONFIG.rewards.nightMul : 1);
+  orbs = Math.round(win ? orbs * (first ? CONFIG.rewards.firstClearMul : 1) : orbs * CONFIG.rewards.loseRatio);
+  let evidence = null;
+  if (win) {
+    if (!stage.ambush) book[key] = true;
+    if (Math.random() < stage.evidenceChance) evidence = rollEvidence(Math.random, !!stage.night);
+  }
+  state.orbs += orbs;
+  if (evidence) addEvidence(state, evidence, 1);
+  common(state, battle);
+  const chapterDone = first && !stage.night && stage.boss ? stage.chapter : 0;
+  if (chapterDone) refreshRumors(state);
+  return {
+    kind: 'invasion', win, stageId: stage.id, stageName: stage.name, orbs, first, evidence, night: !!stage.night, ambush: !!stage.ambush,
+    landGrew: Object.keys(state.invasion.cleared).length > sizeBefore,
+    chapterDone,
+    ending: !wasAll && allCleared(state),
+    time: battle.time,
+  };
+}
+
+// ガセ（何も出ない）だったとき
 export function applyNothingResult(state, rumor) {
   state.orbs += CONFIG.rumor.nothingOrbs;
   refreshRumors(state);
   return { kind: 'nothing', orbs: CONFIG.rumor.nothingOrbs, rumor };
 }
 
-// ホームに出す、次にやることの案内（詰まらないための一言）
+// ---- ホームに出す、次にやることの案内（詰まらないための一言） ----
 function itemHint(state, id, loadoutToo = true) {
   const z = state.zukan[id];
-  const weak = BOSSES[id].rules[0];
+  const weak = TRIALS[id].rules[0];
   if (!z || !z.rules[0] || weak.type !== 'useItem') return null;
-  const name = YOKAI_BY_ID[id].name;
+  const name = IDK_BY_ID[id].name;
   if (!(state.items[weak.item] > 0)) {
     const shop = BUILDINGS.find((b) => b.products && b.products.includes(weak.item));
     return `${name}の弱点を突くには「${ITEM_BY_ID[weak.item].name}」が要る。街の「${shop.name}」で作れる。`;
   }
-  if (loadoutToo && !state.loadout.includes(weak.item)) return `${name}の弱点は「${ITEM_BY_ID[weak.item].name}」。編成で車に積んでおこう。`;
+  if (loadoutToo && !state.loadout.includes(weak.item)) return `${name}の弱点は「${ITEM_BY_ID[weak.item].name}」。編成で朧車に積んでおこう。`;
   return null;
 }
 export function nextHint(state) {
-  const homeless = Object.keys(state.yokai).filter((id) => !state.town.cells.some((c) => c.owner === id));
-  const story = storyTarget(state);
-  const z = story ? state.zukan[story] : null;
-  // 物語の相手に負けが続いているときは、仲間を増やすことをすすめる
-  const missed = Object.keys(BOSSES).filter((id) => !state.yokai[id] && (state.zukan[id]?.wins || 0) > 0);
-  if (story) {
-    const h = itemHint(state, story);
+  const homeless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.owner === id));
+  const target = rumorTarget(state);
+  if (target) {
+    const h = itemHint(state, target);
     if (h) return h;
   }
-  if (homeless.length && state.progress >= 1) return `${YOKAI_BY_ID[homeless[0]].name}に、まだ家がない。街で家や店を建てて与えると、ものを作ってくれる。`;
-  for (const id of missed) {
-    const h = itemHint(state, id, false);
-    if (h) return h;
+  if (homeless.length && Object.keys(state.idk).length > STARTERS.length) return `${IDK_BY_ID[homeless[0]].name}に、まだ家がない。街で家や店を建てて与えると、ものを作ってくれる。`;
+  const stage = nextStage(state);
+  if (stage) {
+    const avg = state.party.reduce((s, id) => s + state.idk[id].level, 0) / state.party.length;
+    if (avg < stage.level - 2) return `次の「${stage.name}」は手ごわい（目安はレベル${stage.level}）。育成でレベルを上げるか、仲間を増やそう。`;
+    if (target && !state.zukan[target]?.seen) return `新しい仲間のうわさが届いている。「仲間を探す」で調べに行こう。`;
+    return `次に攻めるのは「${STAGE_BY_ID[stage.id].name}」（${CHAPTERS[stage.chapter - 1].name}）。「人間を攻める」から。`;
   }
-  if (missed.length && (!story || (z && z.seen && z.wins === 0))) {
-    return `${YOKAI_BY_ID[missed[0]].name}は、まだ仲間になっていない。うわさを調べてルールを3つ知り、守って勝てば仲間になる。`;
-  }
-  if (story) {
-    if (z && z.seen && z.wins === 0) return `${YOKAI_BY_ID[story].name}にまだ勝てていない。育成で仲間のレベルを上げよう。仲間の数を増やすのも近道。`;
-    return `次のうわさ: ${BOSSES[story].site.name}。「調査に出る」から調べに行こう。`;
-  }
-  if (homeless.length) return `${YOKAI_BY_ID[homeless[0]].name}に、まだ家がない。街で家や店を建てて与えよう。`;
-  return 'ひととおりの怪異に出会った。ルールを守って全員を仲間にし、図鑑を100%にしよう。';
+  if (target) return `${IDK_BY_ID[target].name}が、まだ仲間になっていない。ルールを3つ守って勝てば仲間になる。`;
+  return '人間はいなくなった。深夜の侵攻、真の姿、街づくりを続けよう。';
 }

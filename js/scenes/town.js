@@ -1,11 +1,11 @@
 // 街（斜め見下ろしのマス目）。建物の設置・移動・撤去、住民への割り当て、生産の回収、土地の拡張。
 import { CONFIG } from '../../data/config.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { TIME_NAMES, isAwake, ownedIds, timeOfDay, yokaiName } from '../state.js';
+import { TIME_NAMES, isAwake, ownedIds, timeOfDay, idkName } from '../state.js';
 import { canOwn, cellAt, collectAll, collectCell, homeOf, production, tickTown, townSize, wishOk } from '../townLogic.js';
-import { TINT, drawItem, drawOrb, drawSky, drawYokai, getImage, panel, text } from '../draw.js';
+import { TINT, drawItem, drawOrb, drawSky, drawIdk, getImage, panel, text } from '../draw.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -303,14 +303,14 @@ export class TownScene {
           ctx.stroke();
         }
         if (kind === 'other' && c.owner) {
-          const y = YOKAI_BY_ID[c.owner];
+          const y = IDK_BY_ID[c.owner];
           const awake = isAwake(y, tod);
           if (awake) {
             // 起きている住民は、家のまわりをうろうろする
             const wx = p.x + Math.sin(this.t * 0.6 + c.uid) * hw * 0.7;
             const wy = p.y + hh * 1.9 + Math.cos(this.t * 0.45 + c.uid * 2) * hh * 0.25;
             const facing = Math.cos(this.t * 0.6 + c.uid) >= 0 ? 1 : -1;
-            drawYokai(ctx, { id: y.id, form: st.yokai[y.id].form, name: yokaiName(st, y.id), color: y.color, x: wx, y: wy - 14 * z - Math.abs(Math.sin(this.t * 5 + c.uid)) * 3 * z, r: 15 * z, facing });
+            drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, name: idkName(st, y.id), color: y.color, x: wx, y: wy - 14 * z - Math.abs(Math.sin(this.t * 5 + c.uid)) * 3 * z, r: 15 * z, facing });
           }
           marks.push({ c, p, awake, def });
         }
@@ -421,9 +421,9 @@ export class TownScene {
     const ownable = canOwn(cell);
     if (ownable) {
       if (cell.owner) {
-        const y = YOKAI_BY_ID[cell.owner];
-        drawYokai(ctx, { id: y.id, form: st.yokai[y.id].form, name: yokaiName(st, y.id), color: y.color, x: 50, y: 652, r: 28 });
-        text(ctx, `持ち主: ${yokaiName(st, y.id)}`, 92, 628, { size: 19 });
+        const y = IDK_BY_ID[cell.owner];
+        drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, name: idkName(st, y.id), color: y.color, x: 50, y: 652, r: 28 });
+        text(ctx, `持ち主: ${idkName(st, y.id)}`, 92, 628, { size: 19 });
         const good = wishOk(st, cell);
         text(ctx, good ? `機嫌: 良い♪（${y.wish.text}）生産が速い` : `機嫌: ふつう（住みたがる場所: ${y.wish.text}）`, 92, 656, { size: 16, bold: false, color: good ? '#ffd35c' : '#c9c0da', maxW: 520 });
         const p = production(cell);
@@ -463,12 +463,12 @@ export class TownScene {
     text(ctx, `${BUILDING_BY_ID[cell.type].name}の持ち主をえらぶ`, W / 2, p.y + 38, { size: 26, align: 'center' });
     text(ctx, '1体が持てる建物は1軒まで。ほかの建物の持ち主をえらぶと、引っ越します。', W / 2, p.y + 74, { size: 16, align: 'center', bold: false, color: '#c9c0da' });
     ownedIds(st).forEach((id, i) => {
-      const y = YOKAI_BY_ID[id];
+      const y = IDK_BY_ID[id];
       const r = { x: p.x + 30 + (i % 5) * 190, y: p.y + 100 + Math.floor(i / 5) * 170, w: 180, h: 160 };
       const home = homeOf(st, id);
       const here = home === cell;
       panel(ctx, r, { fill: here ? '#3d5048' : '#463c60', stroke: here ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawYokai(ctx, { id, form: st.yokai[id].form, name: yokaiName(st, id), color: y.color, x: r.x + r.w / 2, y: r.y + 50, r: 34 });
+      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: r.x + r.w / 2, y: r.y + 50, r: 34 });
       text(ctx, y.name, r.x + r.w / 2, r.y + 100, { size: 17, align: 'center', maxW: r.w - 8 });
       text(ctx, `好み: ${y.wish.text}`, r.x + r.w / 2, r.y + 124, { size: 12, align: 'center', bold: false, color: '#ffd35c', maxW: r.w - 8 });
       text(ctx, here ? 'ここの持ち主' : home ? `いまは${BUILDING_BY_ID[home.type].name}` : '家なし', r.x + r.w / 2, r.y + 144, { size: 12, align: 'center', bold: false, color: '#c9c0da', maxW: r.w - 8 });

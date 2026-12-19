@@ -1,0 +1,94 @@
+// 侵攻（人間の拠点を攻める）の章とステージ。数値はすべて仮値。
+// 各章はステージ5つ（最後がボス戦）。勝利条件は砦の体力を0にすること。ボス戦では、ボスがいる間は砦に攻撃が通らない。
+// level … ステージの強さ（敵と砦にレベルの倍率がかかる。さらに data/fit.js の補正がかかる）。適正レベルの目安でもある。
+// spawn … 敵の出現。firstDelay 秒後から interval 秒ごと。1体出るたび accel 倍して minInterval まで縮む。
+//         table の weight は出やすさ、from は開戦から何秒後に解禁か。
+// どのステージにも、突進する速攻（猟犬）か遠距離の敵を必ず混ぜる（仕様書7-2）。
+const e = (id, weight, from = 0) => ({ id, weight, from });
+
+export const CHAPTERS = [
+  {
+    n: 1, name: 'はずれの村', bg: 'village', fort: '見張り小屋', boss: 'boss_hunter', baseLevel: 1, rumors: ['zashiki', 'ittan'],
+    stages: [
+      ['あぜ道', [e('villager', 5), e('dog', 1, 25)]],
+      ['鎮守の森の入口', [e('villager', 4), e('dog', 2, 10)]],
+      ['猟師小屋', [e('villager', 3), e('dog', 2), e('hunter', 1, 15)]],
+      ['村の広場', [e('villager', 3), e('dog', 3), e('hunter', 2, 10)]],
+      ['猟友会の集会所', [e('villager', 3), e('dog', 2), e('hunter', 1, 20)]],
+    ],
+  },
+  {
+    n: 2, name: '町', bg: 'town', fort: '交番', boss: 'boss_police', baseLevel: 7, rumors: ['hanako', 'kuchisake'],
+    stages: [
+      ['町はずれの橋', [e('villager', 3), e('riot', 2), e('dog', 1, 10)]],
+      ['商店街', [e('villager', 2), e('riot', 2), e('reporter', 1, 10), e('dog', 1)]],
+      ['新聞社の前', [e('riot', 2), e('reporter', 2), e('hunter', 1), e('soldier', 1, 60)]],
+      ['大通り', [e('riot', 3), e('reporter', 2), e('dog', 2), e('soldier', 1, 40)]],
+      ['警察署', [e('riot', 2), e('reporter', 1), e('dog', 1), e('soldier', 1, 60)]],
+    ],
+  },
+  {
+    n: 3, name: '研究所', bg: 'lab', fort: '実験棟', boss: 'boss_lab', baseLevel: 14, rumors: ['tsuchinoko', 'chupacabra'], evidenceChance: 0.7,
+    stages: [
+      ['研究所の門', [e('riot', 2), e('scientist', 2), e('dog', 1)]],
+      ['標本室', [e('scientist', 3), e('riot', 2), e('robot', 1, 40)]],
+      ['飼育棟', [e('scientist', 2), e('robot', 1, 20), e('hunter', 2), e('soldier', 1, 30)]],
+      ['地下の実験場', [e('scientist', 3), e('robot', 2, 20), e('reporter', 1), e('soldier', 1, 30)]],
+      ['所長室', [e('scientist', 2), e('robot', 1, 30), e('riot', 1), e('soldier', 1, 40)]],
+    ],
+  },
+  {
+    n: 4, name: '基地', bg: 'base', fort: '司令塔', boss: 'boss_general', baseLevel: 21, rumors: ['bigfoot'],
+    stages: [
+      ['検問所', [e('soldier', 3), e('dog', 2), e('riot', 1)]],
+      ['演習場', [e('soldier', 3), e('hunter', 2), e('robot', 1, 30)]],
+      ['格納庫', [e('soldier', 2), e('robot', 2, 15), e('scientist', 1)]],
+      ['滑走路', [e('soldier', 4), e('robot', 2, 15), e('dog', 2), e('scientist', 1)]],
+      ['司令部', [e('soldier', 3), e('robot', 1, 30), e('hunter', 1)]],
+    ],
+  },
+  {
+    n: 5, name: '人間の都', bg: 'capital', fort: '城門', boss: 'boss_king', baseLevel: 28, rumors: ['nessie'],
+    stages: [
+      ['都の外壁', [e('villager', 2), e('riot', 2), e('soldier', 2), e('dog', 2), e('hunter', 1)]],
+      ['大時計の広場', [e('riot', 2), e('reporter', 2), e('soldier', 2), e('scientist', 1), e('dog', 1)]],
+      ['議事堂', [e('soldier', 3), e('scientist', 2), e('robot', 1, 20), e('reporter', 1)]],
+      ['王宮の庭', [e('soldier', 3), e('robot', 2, 10), e('scientist', 2), e('hunter', 2), e('dog', 2)]],
+      ['玉座の間', [e('soldier', 3), e('scientist', 2), e('robot', 1, 30), e('riot', 2), e('dog', 1)]],
+    ],
+  },
+];
+
+export const STAGES = [];
+for (const ch of CHAPTERS) {
+  ch.stages.forEach(([name, table], i) => {
+    const level = ch.baseLevel + i;
+    const last = i === ch.stages.length - 1;
+    STAGES.push({
+      id: `${ch.n}-${i + 1}`, chapter: ch.n, index: i + 1, name, level,
+      bg: ch.bg, fortName: last ? `${ch.fort}（ボス）` : ch.fort,
+      fortHp: 500 + 140 * i,
+      boss: last ? ch.boss : null,
+      spawn: { firstDelay: 4, interval: 6 - 0.3 * i, minInterval: 3.4 - 0.1 * i, accel: 0.97, table },
+      reward: { orbs: 50 + level * 14 },
+      evidenceChance: ch.evidenceChance ?? 0.2,
+    });
+  });
+}
+export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
+export const NIGHT_LEVEL_ADD = 22; // 深夜の侵攻は、この分だけレベルが高い
+
+// 深夜の侵攻（クリア後の高難度版）
+export function nightStage(stage) {
+  return { ...stage, id: `N${stage.id}`, baseId: stage.id, night: true, level: stage.level + NIGHT_LEVEL_ADD, name: `深夜の${stage.name}` };
+}
+// 噂がガセで「人間の待ち伏せ」だったときのステージ（その章の2つ目を短くしたもの）
+export function ambushStage(chapter) {
+  const base = STAGE_BY_ID[`${chapter}-2`];
+  return { ...base, id: `ambush-${chapter}`, ambush: true, name: '人間の待ち伏せ', fortName: '待ち伏せの陣', fortHp: base.fortHp * 0.6, reward: { orbs: Math.round(base.reward.orbs * 0.6) } };
+}
+export function stageById(id) {
+  if (id.startsWith('N')) return nightStage(STAGE_BY_ID[id.slice(1)]);
+  if (id.startsWith('ambush-')) return ambushStage(Number(id.slice(7)));
+  return STAGE_BY_ID[id];
+}

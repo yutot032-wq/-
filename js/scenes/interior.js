@@ -2,11 +2,11 @@
 // 最小版は部屋1つ。持ち主が寝ているか起きているかで様子が変わる。
 import { CONFIG } from '../../data/config.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { ACTIVE_NAMES, isAwake, timeOfDay, yokaiName } from '../state.js';
+import { ACTIVE_NAMES, isAwake, timeOfDay, idkName } from '../state.js';
 import { production, tickTown, wishOk } from '../townLogic.js';
-import { SKY, drawItem, drawYokai, getImage, panel, rr, text, wrapText } from '../draw.js';
+import { SKY, drawItem, drawIdk, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -48,7 +48,7 @@ export class InteriorScene {
     const def = BUILDING_BY_ID[cell.type];
     const tod = timeOfDay();
     const night = tod === 'night';
-    const owner = cell.owner ? YOKAI_BY_ID[cell.owner] : null;
+    const owner = cell.owner ? IDK_BY_ID[cell.owner] : null;
     const awake = owner ? isAwake(owner, tod) : false;
 
     ctx.fillStyle = '#17121f';
@@ -105,12 +105,12 @@ export class InteriorScene {
 
     // 持ち主
     if (owner) {
-      const name = yokaiName(st, owner.id);
-      const form = st.yokai[owner.id].form;
+      const name = idkName(st, owner.id);
+      const form = st.idk[owner.id].form;
       if (awake) {
         const x = W / 2 + Math.sin(this.t * 0.7) * 120;
         const y = FLOOR - 52 - Math.abs(Math.sin(this.t * 4)) * 4;
-        drawYokai(ctx, { id: owner.id, form, name, color: owner.color, x, y, r: 52, facing: Math.cos(this.t * 0.7) >= 0 ? 1 : -1 });
+        drawIdk(ctx, { id: owner.id, form, name, color: owner.color, x, y, r: 52, facing: Math.cos(this.t * 0.7) >= 0 ? 1 : -1 });
         ui.hit({ x: x - 60, y: y - 60, w: 120, h: 120 }, () => {
           this.line = owner.lines[this.lineIndex++ % owner.lines.length];
           this.speechT = 3.5;
@@ -126,7 +126,7 @@ export class InteriorScene {
         ctx.save();
         ctx.translate(ROOM.x + 170, FLOOR - 78);
         ctx.scale(1 + (s - 1) * 0.5, s);
-        drawYokai(ctx, { id: owner.id, form, name, color: owner.color, x: 0, y: 0, r: 46, facing: 1 });
+        drawIdk(ctx, { id: owner.id, form, name, color: owner.color, x: 0, y: 0, r: 46, facing: 1 });
         ctx.restore();
         furniture(ctx, 'blanket', ROOM.x + 120, FLOOR - 62, 160, 44, '#7a8ac0');
         text(ctx, 'Z z z', ROOM.x + 250, FLOOR - 150 + Math.sin(this.t * 2) * 6, { size: 30, color: '#9fb0e0' });
@@ -145,8 +145,8 @@ export class InteriorScene {
     const bar = { x: 0, y: 580, w: W, h: 140 };
     panel(ctx, bar, { fill: 'rgba(15,10,25,0.95)', radius: 0, stroke: null });
     if (owner) {
-      drawYokai(ctx, { id: owner.id, form: st.yokai[owner.id].form, name: yokaiName(st, owner.id), color: owner.color, x: 90, y: 650, r: 46 });
-      text(ctx, `持ち主: ${yokaiName(st, owner.id)}`, 160, 618, { size: 28 });
+      drawIdk(ctx, { id: owner.id, form: st.idk[owner.id].form, name: idkName(st, owner.id), color: owner.color, x: 90, y: 650, r: 46 });
+      text(ctx, `持ち主: ${idkName(st, owner.id)}`, 160, 618, { size: 28 });
       text(ctx, awake ? 'いまは起きている' : 'いまは寝ている', 160, 656, { size: 20, color: awake ? '#ffd35c' : '#9fb0e0' });
       text(ctx, `活動する時間: ${ACTIVE_NAMES[owner.active]}　好物: ${ITEM_BY_ID[owner.food].name}`, 160, 690, { size: 17, bold: false, color: '#c9c0da' });
       const good = wishOk(st, cell);

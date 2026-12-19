@@ -1,42 +1,55 @@
-// 戦闘画面（描画と操作）。
+// 戦闘画面（描画と操作）。腕試しと侵攻の両方で使う。
 import { CONFIG } from '../../data/config.js';
-import { BOSSES } from '../../data/bosses.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { TRIALS } from '../../data/trials.js';
+import { stageById } from '../../data/stages.js';
+import { IDK_BY_ID, ROLES } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
-import { applyBattleResult } from '../progress.js';
-import { carHp, unitDef, zukanEntry } from '../state.js';
-import { drawBar, drawCar, drawItem, drawRoleLabel, drawShadow, drawYokai, font, getImage, panel, rr, text } from '../draw.js';
+import { applyInvasionResult, applyTrialResult } from '../progress.js';
+import { carInfo, unitDef, zukanEntry } from '../state.js';
+import { drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text } from '../draw.js';
 import { ui } from '../ui.js';
 
 const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const L = CONFIG.lane;
+const R = CONFIG.rules;
 
 const SPEED_BTN = { x: 1096, y: 8, w: 84, h: 42 };
 const PAUSE_BTN = { x: 1188, y: 8, w: 84, h: 42 };
 const PANEL_Y = 528;
-const UPGRADE_BTN = { x: 14, y: 632, w: 190, h: 76 };
 const SLOT = { x: 216, y: 534, w: 204, h: 86, gap: 8 };
 const slotRect = (col, row) => ({ x: SLOT.x + col * (SLOT.w + SLOT.gap), y: SLOT.y + row * (SLOT.h + SLOT.gap), w: SLOT.w, h: SLOT.h });
 const KIND_COLORS = { weak: '#9fe0ff', taboo: '#ff9a8a', manner: '#ffd35c' };
 const STUN_MARKS = { sleep: 'Zzz…', happy: '♪', distract: '夢中', flinch: 'ひるみ', wrap: '' };
+const BLOCK_TEXT = { same: `場に${R.sameMax}体まで`, full: '場がいっぱい' };
+// 背景の色（画像 assets/bg/{id}.png が無いとき）: [空の上, 空の下, 地面]
+const BG = {
+  trial: ['#1b1530', '#b0604f', '#2f2a3d'],
+  village: ['#2a3a5a', '#d8a070', '#4a5a3a'],
+  town: ['#30304a', '#c88a70', '#4a4a52'],
+  lab: ['#1a2a3a', '#6a9aa8', '#3a444a'],
+  base: ['#2a2a2a', '#a08a60', '#4a4638'],
+  capital: ['#2a1a3a', '#d8b060', '#4a3a4a'],
+};
 
 export class BattleScene {
-  // args: { rumor, bossId }
-  constructor(game, { rumor, bossId }) {
+  // args: 腕試し { mode: 'trial', rumor, bossId } / 侵攻 { mode: 'invasion', stageId }
+  constructor(game, { mode = 'trial', rumor = null, bossId = null, stageId = null }) {
     this.game = game;
+    this.mode = mode;
     this.rumor = rumor;
     this.bossId = bossId;
-    this.stage = BOSSES[bossId];
     const st = game.state;
-    this.known = zukanEntry(st, bossId).rules;
+    this.stage = mode === 'trial' ? TRIALS[bossId] : stageById(stageId);
+    this.title = mode === 'trial' ? `腕試し: ${this.stage.site.name}` : this.stage.name;
+    this.known = mode === 'trial' ? zukanEntry(st, bossId).rules : [];
     this.battle = new Battle({
-      stage: this.stage, bossId,
+      mode, stage: this.stage, bossId,
       party: st.party.map((id) => unitDef(st, id)),
-      items: st.loadout.filter((id) => (st.items[id] || 0) > 0).map((id) => ({ id, count: Math.min(st.items[id], CONFIG.itemCarry) })),
-      carHp: carHp(st),
+      items: st.loadout.filter((id) => (st.items[id] || 0) > 0).map((id) => ({ id, count: Math.min(st.items[id], R.itemCarry) })),
+      car: carInfo(st),
     });
     this.speed = 1;
     this.paused = false;
@@ -55,7 +68,8 @@ export class BattleScene {
   }
 
   finish() {
-    const summary = applyBattleResult(this.game.state, this.battle, this.rumor);
+    const st = this.game.state;
+    const summary = this.mode === 'trial' ? applyTrialResult(st, this.battle, this.rumor) : applyInvasionResult(st, this.battle, this.stage);
     this.game.save();
     this.game.go('result', summary);
   }
@@ -69,26 +83,27 @@ export class BattleScene {
     this.drawUnits(ctx);
     this.drawEffects(ctx);
     this.drawTopBar(ctx);
-    this.drawRules(ctx);
+    if (b.trial) this.drawRules(ctx);
     this.drawPanel(ctx);
     this.drawOverlay(ctx);
   }
 
   drawBackground(ctx) {
-    const bg = getImage(`assets/bg/${this.bossId}.png`);
+    const key = this.mode === 'trial' ? this.bossId : this.stage.bg;
+    const bg = getImage(`assets/bg/${key}.png`);
     if (bg) {
       ctx.drawImage(bg, 0, 0, W, PANEL_Y);
       return;
     }
+    const c = BG[this.mode === 'trial' ? 'trial' : this.stage.bg] || BG.trial;
     const g = ctx.createLinearGradient(0, 0, 0, L.groundY);
-    g.addColorStop(0, '#1b1530');
-    g.addColorStop(0.6, '#4a2f55');
-    g.addColorStop(1, '#b0604f');
+    g.addColorStop(0, c[0]);
+    g.addColorStop(1, c[1]);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, L.groundY);
     ctx.fillStyle = '#f4efe6';
     for (const s of this.stars) {
-      ctx.globalAlpha = 0.35 + 0.3 * Math.sin(this.t * 1.5 + s.x);
+      ctx.globalAlpha = 0.3 + 0.25 * Math.sin(this.t * 1.5 + s.x);
       ctx.fillRect(s.x, s.y, s.s, s.s);
     }
     ctx.globalAlpha = 1;
@@ -96,19 +111,15 @@ export class BattleScene {
     ctx.beginPath();
     ctx.arc(980, 130, 46, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#231a33';
+    ctx.fillStyle = 'rgba(20,14,34,0.75)';
     ctx.beginPath();
     ctx.moveTo(0, L.groundY);
     for (let x = 0; x <= W; x += 80) ctx.lineTo(x, L.groundY - 70 - 40 * Math.sin(x * 0.011) - 25 * Math.sin(x * 0.027 + 1));
     ctx.lineTo(W, L.groundY);
     ctx.fill();
-    for (let x = 260; x < W - 200; x += 290) {
-      ctx.fillRect(x, L.groundY - 190, 7, 190);
-      ctx.fillRect(x - 26, L.groundY - 176, 59, 5);
-    }
-    ctx.fillStyle = '#2f2a3d';
+    ctx.fillStyle = c[2];
     ctx.fillRect(0, L.groundY, W, PANEL_Y - L.groundY);
-    ctx.fillStyle = '#3b354b';
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
     ctx.fillRect(0, L.groundY, W, 8);
   }
 
@@ -118,14 +129,25 @@ export class BattleScene {
     const car = b.car;
     drawCar(ctx, car.x + (car.hitFlash > 0 ? Math.sin(this.t * 90) * 3 : 0), cy, this.t);
     drawBar(ctx, car.x - 70, cy - 172, 140, 10, car.hp / car.maxHp, '#6fd08c');
-    text(ctx, `調査車両 ${Math.ceil(car.hp)}`, car.x, cy - 186, { size: 16, align: 'center', outline: true });
+    text(ctx, `朧車 ${Math.ceil(car.hp)}`, car.x, cy - 186, { size: 16, align: 'center', outline: true });
 
     const nest = b.nest;
     const nx = nest.x + (nest.hitFlash > 0 ? Math.sin(this.t * 90) * 3 : 0);
     ctx.save();
     ctx.globalAlpha = nest.alive ? 1 : 0.35;
-    if (this.stage.boss.submerge) {
-      // 湖
+    if (!b.trial) {
+      // 人間の砦
+      ctx.fillStyle = '#5a5560';
+      ctx.fillRect(nx - 60, cy - 150, 120, 150);
+      ctx.fillStyle = '#45404c';
+      for (let i = 0; i < 4; i++) ctx.fillRect(nx - 60 + i * 34, cy - 166, 20, 18);
+      ctx.fillStyle = '#2a2530';
+      rr(ctx, nx - 22, cy - 60, 44, 60, 6);
+      ctx.fill();
+      ctx.fillStyle = '#c0443a';
+      ctx.fillRect(nx + 20, cy - 206, 4, 42);
+      ctx.fillRect(nx + 24, cy - 206, 30, 18);
+    } else if (this.stage.boss.submerge) {
       ctx.fillStyle = '#1d4a6a';
       ctx.beginPath();
       ctx.ellipse(nx - 70, cy + 14, 250, 30, 0, 0, Math.PI * 2);
@@ -138,7 +160,6 @@ export class BattleScene {
         ctx.stroke();
       }
     } else if (this.stage.special?.knock) {
-      // トイレの扉
       ctx.fillStyle = '#3a3048';
       ctx.fillRect(nx - 70, cy - 170, 140, 170);
       ctx.fillStyle = '#7a5a48';
@@ -150,7 +171,6 @@ export class BattleScene {
       ctx.fill();
       text(ctx, '3', nx, cy - 112, { size: 26, align: 'center', color: '#2a2030' });
     } else if (b.escort) {
-      // 座敷
       ctx.fillStyle = '#4a3a30';
       ctx.beginPath();
       ctx.moveTo(nx - 110, cy - 110);
@@ -186,12 +206,13 @@ export class BattleScene {
       }
     }
     ctx.restore();
-    const name = this.stage.nestName;
+    const name = b.nestName;
+    const ty = b.trial ? cy - 196 : cy - 226;
     if (b.escort) {
-      text(ctx, `${name}（ここまで届ける）`, nest.x - 10, cy - 196, { size: 16, align: 'center', outline: true });
+      text(ctx, `${name}（ここまで届ける）`, nest.x - 10, ty, { size: 16, align: 'center', outline: true });
     } else {
-      drawBar(ctx, nest.x - 70, cy - 182, 140, 10, nest.hp / nest.maxHp, '#b07be0');
-      text(ctx, nest.alive ? `${name} ${Math.ceil(nest.hp)}` : `${name}（壊れた）`, nest.x, cy - 196, { size: 16, align: 'center', outline: true });
+      drawBar(ctx, nest.x - 70, ty + 14, 140, 10, nest.hp / nest.maxHp, '#b07be0');
+      text(ctx, nest.alive ? `${name} ${Math.ceil(nest.hp)}` : `${name}（落ちた）`, nest.x - 10, ty, { size: 16, align: 'center', outline: true, maxW: 230 });
     }
   }
 
@@ -221,7 +242,6 @@ export class BattleScene {
       if (u.ab.hop && atkP > 0) y -= Math.sin(atkP * Math.PI) * 46;
 
       if (u.state === 'submerged') {
-        // 潜っている: 水面の波と目だけ
         ctx.strokeStyle = 'rgba(160,220,255,0.8)';
         ctx.lineWidth = 3;
         for (let i = 0; i < 2; i++) {
@@ -259,27 +279,31 @@ export class BattleScene {
         }
       }
       if (u.isMinion) drawShadow(ctx, 0, 0, u.radius, this.t + u.uid);
-      else drawYokai(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
-      if (u.stunKind === 'wrap') {
+      else if (u.human) drawHuman(ctx, { id: u.defId, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
+      else drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
+      if (u.stun > 0) {
+        // 足止め中のしるし
         ctx.strokeStyle = '#f4efe6';
-        ctx.lineWidth = 5;
-        for (let i = -1; i <= 1; i++) {
+        ctx.lineWidth = 4;
+        for (let i = -1; i <= 1; i += 2) {
           ctx.beginPath();
-          ctx.ellipse(0, i * u.radius * 0.45, u.radius * 1.05, 5, 0.15, 0, Math.PI * 2);
+          ctx.ellipse(0, i * u.radius * 0.4, u.radius * 1.05, 5, 0.15, 0, Math.PI * 2);
           ctx.stroke();
         }
       }
       ctx.restore();
 
       const top = y - u.radius * big - 12;
+      // 役割のしるし（色とアイコン）
+      if (u.role) drawRole(ctx, u.role, u.x - u.radius - 2, top + 2, 6);
       if (u.hp < u.maxHp || u.isBoss) {
-        drawBar(ctx, u.x - u.radius, top, u.radius * 2, 5, u.hp / u.maxHp, u.side === 'ally' ? '#6fd08c' : '#e0607e');
+        drawBar(ctx, u.x - u.radius + 8, top, u.radius * 2 - 8, 5, u.hp / u.maxHp, u.side === 'ally' ? '#6fd08c' : '#e0607e');
       }
       if (u.dry) text(ctx, '乾', u.x + u.radius, top - 6, { size: 14, align: 'center', color: '#ffd35c', outline: true });
       if (u.isBoss) text(ctx, u.name, u.x, top - 14, { size: 18, align: 'center', color: '#ffb0a0', outline: true });
       if (u.isBoss && u.state === 'surfaced') text(ctx, `あと${Math.max(0, Math.ceil(u.stateTimer))}秒で潜る`, u.x, top - 38, { size: 16, align: 'center', color: '#9fe0ff', outline: true });
       if (u.stun > 0 && STUN_MARKS[u.stunKind]) {
-        text(ctx, STUN_MARKS[u.stunKind], u.x + u.radius * 0.6, top - (u.isBoss ? 38 : 12), { size: 18, align: 'center', color: '#fff6d8', outline: true });
+        text(ctx, STUN_MARKS[u.stunKind], u.x + u.radius * 0.6, top - (u.isBoss ? 60 : 12), { size: 18, align: 'center', color: '#fff6d8', outline: true });
       }
     }
   }
@@ -299,9 +323,11 @@ export class BattleScene {
           ctx.stroke();
         }
       } else if (e.type === 'poof') {
+        // 倒れた者は、煙になって消える
         ctx.fillStyle = `rgba(220,210,235,${0.6 * (1 - p)})`;
         ctx.beginPath();
         ctx.arc(e.x, e.y - p * 20, e.r * (0.6 + p), 0, Math.PI * 2);
+        ctx.arc(e.x - e.r * 0.6, e.y - p * 34, e.r * (0.3 + p * 0.6), 0, Math.PI * 2);
         ctx.fill();
       } else if (e.type === 'shock') {
         ctx.strokeStyle = `rgba(255,220,140,${1 - p})`;
@@ -312,7 +338,7 @@ export class BattleScene {
       } else if (e.type === 'ball') {
         const x = e.x + (e.x2 - e.x) * p;
         const y = L.groundY - 40 - Math.sin(p * Math.PI) * 70;
-        ctx.fillStyle = '#f0a6c8';
+        ctx.fillStyle = '#f0e0c8';
         ctx.beginPath();
         ctx.arc(x, y, 7, 0, Math.PI * 2);
         ctx.fill();
@@ -347,10 +373,12 @@ export class BattleScene {
     const b = this.battle;
     ctx.fillStyle = 'rgba(15,10,25,0.7)';
     ctx.fillRect(0, 0, W, 58);
-    text(ctx, this.stage.site.name, 18, 30, { size: 22, maxW: 220 });
+    text(ctx, this.title, 18, 22, { size: 20, maxW: 300 });
     const sec = Math.floor(b.time);
-    text(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 250, 30, { size: 20, bold: false });
-    text(ctx, b.bossStatusText(), 680, 30, { size: 20, align: 'center', color: b.bossSpawned ? '#ffb0a0' : '#f3e3b0', maxW: 720 });
+    const left = Math.max(0, R.enrageAfter - sec);
+    text(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 18, 44, { size: 16, bold: false });
+    text(ctx, b.enraged ? '敵が強化中' : `敵の強化まで ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 70, 44, { size: 14, bold: false, color: left < 60 ? '#ff9a8a' : '#c9c0da' });
+    text(ctx, b.statusText(), 700, 30, { size: 19, align: 'center', color: b.bossSpawned || b.enraged ? '#ffb0a0' : '#f3e3b0', maxW: 680 });
     ui.button(ctx, SPEED_BTN, this.speed === 1 ? '速さ×1' : '速さ×2', () => { this.speed = this.speed === 1 ? 2 : 1; }, { size: 18, fill: this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' });
     ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
     if (b.bossActive()) {
@@ -359,7 +387,7 @@ export class BattleScene {
     }
   }
 
-  // ルール3つの達成状況（常時表示）
+  // ルール3つの達成状況（腕試しのあいだ常時表示）
   drawRules(ctx) {
     const b = this.battle;
     const r = { x: 8, y: 64, w: 452, h: 96 };
@@ -383,35 +411,25 @@ export class BattleScene {
     ctx.fillRect(0, PANEL_Y, W, H - PANEL_Y);
 
     // 霊力
-    const info = b.energyInfo;
-    text(ctx, '霊力', 16, 550, { size: 18, color: '#9fe0ff' });
-    text(ctx, `${Math.floor(b.energy)}`, 16, 580, { size: 26 });
-    text(ctx, `/ ${info.cap}`, 90, 583, { size: 16, bold: false, color: '#b8b0c8' });
+    const cap = b.energyCap;
+    text(ctx, '霊力', 16, 552, { size: 18, color: '#9fe0ff' });
+    text(ctx, `${Math.floor(b.energy)}`, 16, 584, { size: 28 });
+    text(ctx, `/ ${cap}`, 96, 587, { size: 16, bold: false, color: '#b8b0c8' });
     const mul = b.regenMul;
-    text(ctx, `毎秒 +${Math.round(info.regen * mul * 10) / 10}`, 16, 606, { size: 16, bold: false, color: mul > 1 ? '#ffd35c' : '#b8b0c8' });
-    drawBar(ctx, 16, 618, 186, 7, b.energy / info.cap, '#6fc3e8');
-    const next = b.nextEnergyLevel;
-    if (next) {
-      const ok = b.energy >= next.cost;
-      ctx.save();
-      if (!ok) ctx.globalAlpha = 0.5;
-      panel(ctx, UPGRADE_BTN, { fill: '#2b5b78', stroke: 'rgba(255,255,255,0.3)', radius: 10 });
-      text(ctx, `霊力を強化（${next.cost}）`, UPGRADE_BTN.x + UPGRADE_BTN.w / 2, UPGRADE_BTN.y + 26, { size: 18, align: 'center', maxW: UPGRADE_BTN.w - 10 });
-      text(ctx, `上限${next.cap}・毎秒+${next.regen}`, UPGRADE_BTN.x + UPGRADE_BTN.w / 2, UPGRADE_BTN.y + 54, { size: 15, align: 'center', bold: false, maxW: UPGRADE_BTN.w - 10 });
-      ctx.restore();
-      ui.hit(UPGRADE_BTN, () => b.upgradeEnergy(), '霊力を強化');
-    } else {
-      ui.button(ctx, UPGRADE_BTN, '霊力は最大まで強化', () => {}, { size: 16, enabled: false });
-    }
+    text(ctx, `毎秒 +${Math.round(b.carInfo.regen * mul * 10) / 10}`, 16, 612, { size: 16, bold: false, color: mul > 1 ? '#ffd35c' : '#b8b0c8' });
+    drawBar(ctx, 16, 626, 186, 8, b.energy / cap, '#6fc3e8');
+    const n = b.allyCount();
+    text(ctx, `場の仲間 ${n} / ${R.fieldMax}`, 16, 660, { size: 17, color: n >= R.fieldMax ? '#ff9a8a' : '#f4efe6' });
+    text(ctx, `同じIDKは${R.sameMax}体まで`, 16, 686, { size: 13, bold: false, color: '#b8b0c8' });
 
-    // 出撃ボタン
+    // 出撃ボタン（役割の色で縁取る）
     b.party.forEach((def, i) => {
       const r = slotRect(i, 0);
       const block = b.deployBlock(def.id);
-      panel(ctx, r, { fill: block ? '#2a2438' : '#463c60', stroke: block ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.45)', radius: 10 });
+      panel(ctx, r, { fill: block ? '#2a2438' : '#463c60', stroke: block ? 'rgba(255,255,255,0.12)' : ROLES[def.role].color, radius: 10 });
       ctx.save();
       if (block) ctx.globalAlpha = 0.5;
-      drawYokai(ctx, { id: def.id, form: def.form, name: def.name, color: def.color, x: r.x + 42, y: r.y + r.h / 2, r: 30, facing: 1 });
+      drawIdk(ctx, { id: def.id, form: def.form, name: def.name, color: def.color, x: r.x + 42, y: r.y + r.h / 2, r: 30, facing: 1 });
       text(ctx, def.name, r.x + 80, r.y + 22, { size: 19, maxW: r.w - 86 });
       drawRoleLabel(ctx, def.role, r.x + 80, r.y + 46, 14);
       text(ctx, `霊力 ${def.cost}`, r.x + 80, r.y + 68, { size: 18, color: b.energy >= def.cost ? '#9fe0ff' : '#e08a8a' });
@@ -425,8 +443,8 @@ export class BattleScene {
         ctx.fillRect(r.x, r.y, r.w * (cd / def.redeploy), r.h);
         ctx.restore();
         text(ctx, `あと${Math.ceil(cd)}秒`, r.x + 42, r.y + r.h / 2, { size: 17, align: 'center', color: '#ffd35c', outline: true });
-      } else if (block === 'unique') {
-        text(ctx, '出撃中', r.x + 42, r.y + r.h / 2, { size: 17, align: 'center', color: '#ffd35c', outline: true });
+      } else if (BLOCK_TEXT[block]) {
+        text(ctx, BLOCK_TEXT[block], r.x + 42, r.y + r.h / 2, { size: 13, align: 'center', color: '#ffd35c', outline: true });
       }
       ui.hit(r, () => b.deploy(def.id), `出撃:${def.id}`);
     });
@@ -439,11 +457,11 @@ export class BattleScene {
     text(ctx, hold ? '仲間は手前で止まる' : '仲間は前へ進む', or.x + or.w / 2, or.y + 62, { size: 15, align: 'center', bold: false, color: '#d8d0e8' });
     ui.hit(or, () => b.toggleOrder(), '進め待て');
 
-    // 道具
+    // 道具（使ったあと10秒は使えない）
     b.items.forEach((it, i) => {
       const r = slotRect(i + 1, 1);
       const def = ITEM_BY_ID[it.id];
-      const ok = it.count > 0 && b.bossActive();
+      const ok = !b.itemBlock(it.id);
       panel(ctx, r, { fill: ok ? '#3d5048' : '#2a2438', stroke: ok ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.12)', radius: 10 });
       ctx.save();
       if (!ok) ctx.globalAlpha = 0.5;
@@ -451,15 +469,16 @@ export class BattleScene {
       text(ctx, def.name, r.x + 80, r.y + 28, { size: 19, maxW: r.w - 86 });
       text(ctx, `のこり ${it.count}`, r.x + 80, r.y + 60, { size: 17, bold: false, color: '#c9c0da' });
       ctx.restore();
+      if (it.cd > 0 && it.count > 0) text(ctx, `あと${Math.ceil(it.cd)}秒`, r.x + 42, r.y + r.h / 2, { size: 17, align: 'center', color: '#ffd35c', outline: true });
       ui.hit(r, () => b.useItem(it.id), `道具:${it.id}`);
     });
 
     // 扉をたたく／呼ぶ（花子さん）
-    if (this.stage.special?.knock && !b.bossSpawned) {
+    if (b.trial && this.stage.special?.knock && !b.bossSpawned) {
       const r = slotRect(4, 1);
       const can = b.canKnock();
       const half = (r.w - 8) / 2;
-      ui.button(ctx, { x: r.x, y: r.y, w: half, h: r.h }, `ノック`, () => b.knock(), { size: 22, enabled: can, fill: '#7a5a48' });
+      ui.button(ctx, { x: r.x, y: r.y, w: half, h: r.h }, 'ノック', () => b.knockDoor(), { size: 22, enabled: can, fill: '#7a5a48' });
       ui.button(ctx, { x: r.x + half + 8, y: r.y, w: half, h: r.h }, '呼ぶ', () => b.call(), { size: 22, enabled: can, fill: '#7a4a8a' });
     }
   }
@@ -469,8 +488,8 @@ export class BattleScene {
     // 開戦時の問いかけ
     if (b.choice) {
       ui.block(ctx, 0.6);
-      const boss = YOKAI_BY_ID[this.bossId];
-      drawYokai(ctx, { id: boss.id, name: boss.name, color: boss.color, x: W / 2, y: 190, r: 70, facing: -1 });
+      const boss = IDK_BY_ID[this.bossId];
+      drawIdk(ctx, { id: boss.id, name: boss.name, color: boss.color, x: W / 2, y: 190, r: 70, facing: -1 });
       text(ctx, b.choice.question, W / 2, 310, { size: 40, align: 'center', outline: true });
       b.choice.options.forEach((opt, i) => {
         ui.button(ctx, { x: W / 2 - 480 + i * 330, y: 380, w: 300, h: 80 }, opt, () => b.answerChoice(i), { size: 24, fill: '#5a4a80' });
@@ -484,6 +503,7 @@ export class BattleScene {
       ui.hit({ x: 0, y: 0, w: W, h: H }, () => {}, '');
       const win = b.result === 'win';
       text(ctx, win ? '勝利！' : '敗北…', W / 2, 250, { size: 72, align: 'center', color: win ? '#ffd35c' : '#9fb0d8', outline: true });
+      if (!win) text(ctx, '失ったのは、使った道具だけ。仲間も霊玉も減らない。', W / 2, 330, { size: 20, align: 'center', bold: false, color: '#c9c0da' });
       ui.button(ctx, { x: W / 2 - 150, y: 400, w: 300, h: 76 }, '結果を見る', () => this.finish(), { size: 26, fill: '#5a4a80' });
       return;
     }

@@ -1,8 +1,8 @@
 // タイトル画面。
 import { CONFIG } from '../../data/config.js';
-import { YOKAI } from '../../data/yokai.js';
+import { IDKS } from '../../data/idk.js';
 import { hasSave, loadState, newState } from '../state.js';
-import { drawSky, drawYokai, text } from '../draw.js';
+import { drawSky, drawIdk, text } from '../draw.js';
 import { ui, drawConfirm } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -34,8 +34,8 @@ export class TitleScene {
       ctx.fillStyle = '#0d0a18';
     }
     // 怪異の影がのぞく
-    YOKAI.forEach((y, i) => {
-      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x: 90 + i * 122, y: H - 60 + Math.sin(this.t * 1.5 + i) * 6, r: 34, silhouette: true });
+    IDKS.forEach((y, i) => {
+      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 90 + i * 122, y: H - 60 + Math.sin(this.t * 1.5 + i) * 6, r: 34, silhouette: true });
     });
     text(ctx, CONFIG.title, W / 2, 170, { size: 96, align: 'center', color: '#f4efe6', outline: true });
     text(ctx, '怪異だけが住む街を、つくろう。', W / 2, 250, { size: 26, align: 'center', color: '#c9c0da', bold: false });

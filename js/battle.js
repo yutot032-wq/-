@@ -1,48 +1,64 @@
 // 戦闘の中身（計算のみ。描画や操作は scenes/battleScene.js）。
-import { CONFIG } from '../data/config.js';
-import { YOKAI_BY_ID } from '../data/yokai.js';
-import { MINIONS } from '../data/enemies.js';
+// 特殊効果は 回復・足止め・吹き飛ばし・霊力増加 の4種類だけで、どれも下の stun / knock / heal と霊力の計算を通る。
+// ハメ防止の決まり（仕様書7-2）は CONFIG.rules の値で動く。
+import { CONFIG, levelMul } from '../data/config.js';
+import { IDK_BY_ID } from '../data/idk.js';
+import { ENEMY_BY_ID } from '../data/enemies.js';
+import { ITEM_BY_ID } from '../data/items.js';
+import { FIT } from '../data/fit.js';
 import { RULE_TYPES, RULE_KIND_NAMES, initRules } from './rules.js';
 
 const L = CONFIG.lane;
+const R = CONFIG.rules;
 
 export class Battle {
-  // stage: data/bosses.js の1体ぶん / party: 出撃できる怪異（state.unitDef の結果）/ items: [{id, count}]
-  constructor({ stage, bossId, party, items = [], carHp = CONFIG.car.baseHp, rng = Math.random }) {
+  // mode: 'trial'（腕試し。stage は data/trials.js の1体ぶん、bossId が相手）/ 'invasion'（侵攻。stage は data/stages.js）
+  // party: 出撃できるIDK（state.unitDef の結果）/ items: [{id, count}] / car: { hp, cap, regen }
+  // power: 敵の強さの補正（省略すると data/fit.js の値）
+  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false }) {
+    this.headless = headless; // 画面なし（検証用）。演出を作らず、速く回す
+    this.mode = mode;
+    this.trial = mode === 'trial';
     this.stage = stage;
     this.bossId = bossId;
-    this.bossDef = YOKAI_BY_ID[bossId];
+    this.bossDef = this.trial ? IDK_BY_ID[bossId] : stage.boss ? ENEMY_BY_ID[stage.boss] : null;
+    const fit = this.trial ? FIT.trial[bossId] : FIT.stage[stage.baseId || stage.id];
+    this.scale = levelMul(stage.level) * (power ?? fit ?? 1);
     this.party = party;
     this.partyById = Object.fromEntries(party.map((p) => [p.id, p]));
-    this.items = items.map((i) => ({ ...i }));
+    this.items = items.map((i) => ({ ...i, cd: 0 }));
     this.itemsUsed = {};
     this.rng = rng;
     this.time = 0;
     this.result = null; // 'win' | 'lose'
     this.befriend = false;
-    this.energyLevel = 0;
-    this.energy = CONFIG.energy.start;
+    this.carInfo = car;
+    this.energy = CONFIG.energyStart;
     this.units = [];
     this.effects = []; // 描画用の一時的な演出
     this.texts = []; // 浮かぶ文字
     this.sounds = []; // 鳴らしたい音（画面側が取り出す）
-    this.cooldowns = {}; // 怪異id → 再出撃までの残り秒
+    this.cooldowns = {}; // IDKのid → 再出撃までの残り秒
     this.kills = 0;
+    this.killed = {}; // 倒した敵の種類 → 数（図鑑用）
     this.allyDeaths = 0;
     this.knocks = 0;
     this.hitMul = 1;
     this.photoTaken = false;
+    this.enraged = false;
     this.order = 'advance'; // 'advance'=進め / 'hold'=待て
     this.boss = null;
     this.bossSpawned = false;
     this.bossSpawnTime = 0;
     this.uid = 1;
+    this.stats = { enemyAttacks: 0, allyAttacks: 0 }; // 検証用（敵が一度も攻撃できない＝ハメの検出）
     this.frontX = L.carX + (L.nestX - L.carX) * CONFIG.holdLineRatio;
     this.escort = !!stage.special?.escort;
     this.choice = stage.special?.openingChoice || null; // 答えるまで戦闘は始まらない
-    this.rules = initRules(stage.rules);
-    this.car = this.makeBase('ally', L.carX, carHp);
-    this.nest = this.makeBase('enemy', L.nestX, stage.nestHp);
+    this.rules = this.trial ? initRules(stage.rules) : [];
+    this.nestName = this.trial ? stage.nestName : stage.fortName;
+    this.car = this.makeBase('ally', L.carX, car.hp);
+    this.nest = this.makeBase('enemy', L.nestX, Math.round(this.trial ? stage.nestHp * levelMul(stage.level) : stage.fortHp * this.scale));
     this.spawnTimer = stage.spawn.firstDelay;
     this.spawnInterval = stage.spawn.interval;
   }
@@ -53,28 +69,79 @@ export class Battle {
 
   makeUnit(side, src, extra) {
     const ab = src.ability || {};
+    const hp = Math.round(src.hp);
     return {
       uid: this.uid++, side, kind: 'unit',
       name: src.name, color: src.color, role: src.role, tags: src.tags || [], form: src.form || 1,
+      large: (src.tags || []).includes('large'),
       x: side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset,
       yOff: this.rng() * 18 - 9,
-      hp: src.hp, maxHp: src.hp, atk: src.atk, interval: src.interval,
+      hp, maxHp: hp, atk: src.atk, interval: src.interval,
+      rangeKey: src.range,
       range: CONFIG.range[src.range] + this.rng() * 6,
       speed: CONFIG.speed[src.speed],
       radius: CONFIG.size[src.size],
       ab, flying: !!ab.flying, dashing: !!ab.dash,
-      cd: 0.3, wrapCd: 0, stun: 0, stunKind: null, age: 0, dry: false, struck: false,
+      cd: 0.3, wrapCd: 0, stun: 0, stunKind: null, ccImmune: 0, healPool: hp * R.healCapPerSec,
+      age: 0, dry: false, struck: false,
       alive: true, moving: true, hitFlash: 0, atkAnim: 0,
-      isBoss: false, isMinion: false, state: 'normal', stateAge: 0, stateTimer: 0,
+      isBoss: false, isMinion: false, human: false, state: 'normal', stateAge: 0, stateTimer: 0,
       ...extra,
     };
+  }
+  // 敵を1体つくる（レベルと補正の倍率をかける）
+  makeEnemy(def, extra = {}) {
+    const u = this.makeUnit('enemy', { ...def, hp: def.hp * this.scale, atk: def.atk * this.scale, color: def.color || '#2b2438' },
+      { defId: def.id, isMinion: !def.color, human: !!def.color, ...extra });
+    if (this.enraged) this.enrageUnit(u);
+    return u;
   }
 
   say(text, x = 640, y = L.groundY - 200, big = false) {
     this.texts.push({ x, y, text, t: big ? 2.2 : 1.5, max: big ? 2.2 : 1.5, big });
   }
 
-  // ---- ルール ----
+  // ================= 特殊効果（4種類） =================
+  // 足止め。耐性中は効かない。ボスと大型は時間が半分。受けると、切れてから5秒は足止めも吹き飛ばしも受けない。
+  stun(target, duration, kind) {
+    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0) return false;
+    if (target.isBoss || target.large) duration *= R.ccBigMul;
+    target.stun = duration;
+    target.stunKind = kind;
+    target.ccImmune = duration + R.ccImmune;
+    return true;
+  }
+  // 吹き飛ばし。耐性中は効かない。ボスと大型は距離が半分。
+  knock(target, dist, dir) {
+    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.stationary) return false;
+    if (target.isBoss || target.large) dist *= R.ccBigMul;
+    target.x = clampX(target.x + dir * dist);
+    target.ccImmune = R.ccImmune;
+    return true;
+  }
+  // 回復。1体につき毎秒「最大体力の3%」まで。ボスは半分。
+  heal(u, amount) {
+    if (!u.alive || amount <= 0) return 0;
+    if (u.isBoss) amount *= R.healBossMul;
+    const got = Math.min(amount, u.healPool, u.maxHp - u.hp);
+    if (got <= 0) return 0;
+    u.hp += got;
+    u.healPool -= got;
+    return got;
+  }
+  // 霊力増加は、同時に1体分だけ有効（いちばん大きいものを使う）
+  get regenMul() {
+    let mul = 1;
+    for (const u of this.units) if (u.alive && u.side === 'ally' && u.ab.energyRegenMul) mul = Math.max(mul, u.ab.energyRegenMul);
+    return mul;
+  }
+  get energyCap() {
+    let add = 0;
+    for (const u of this.units) if (u.alive && u.side === 'ally' && u.ab.energyCapAdd) add = Math.max(add, u.ab.energyCapAdd);
+    return this.carInfo.cap + add;
+  }
+
+  // ================= ルール（腕試し） =================
   emit(event, ...args) {
     for (const r of this.rules) {
       const before = r.status;
@@ -94,51 +161,32 @@ export class Battle {
   bossActive() {
     return !!(this.boss && this.boss.alive);
   }
-  allyCount() {
-    return this.units.filter((u) => u.alive && u.side === 'ally').length;
+  allyCount(id) {
+    let n = 0;
+    for (const u of this.units) if (u.alive && u.side === 'ally' && (!id || u.defId === id)) n++;
+    return n;
   }
   alliesInFront() {
     return this.units.filter((u) => u.alive && u.side === 'ally' && u.x > this.frontX + CONFIG.holdBand + 10).length;
   }
+  // 弱点の道具などでボスを止める（腕試し）。吹き飛ばしが付く道具は、同じ効果の一部として動かす。
   stunBoss(kind, duration, knockback = 0) {
     const b = this.boss;
-    b.stun = duration;
-    b.stunKind = kind;
-    if (knockback) b.x = clampX(b.x + knockback);
-  }
-
-  // ---- 霊力 ----
-  get energyInfo() {
-    return CONFIG.energy.levels[this.energyLevel];
-  }
-  get nextEnergyLevel() {
-    return CONFIG.energy.levels[this.energyLevel + 1] || null;
-  }
-  get regenMul() {
-    let mul = 1;
-    for (const u of this.units) {
-      if (u.alive && u.side === 'ally' && u.ab.energyRegenMul) mul = Math.max(mul, u.ab.energyRegenMul);
-    }
-    return mul;
-  }
-  upgradeEnergy() {
-    const next = this.nextEnergyLevel;
-    if (!next || this.result || this.choice || this.energy < next.cost) return false;
-    this.energy -= next.cost;
-    this.energyLevel++;
-    this.sounds.push('ok');
+    if (!this.stun(b, duration, kind)) return false;
+    if (knockback && !b.stationary) b.x = clampX(b.x + knockback * R.ccBigMul);
     return true;
   }
 
-  // ---- 出撃 ----
+  // ================= 出撃 =================
   // 出撃できない理由を返す。出撃できるなら null。
   deployBlock(id) {
     const def = this.partyById[id];
     if (!def) return 'none';
     if (this.result || this.choice) return 'over';
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
-    if (def.ability.uniqueOnField && this.units.some((u) => u.alive && u.defId === id && u.side === 'ally')) return 'unique';
-    if (this.allyCount() >= CONFIG.maxAllies) return 'full';
+    const n = def.ability.spawnCount || 1;
+    if (this.allyCount(id) + n > R.sameMax) return 'same';
+    if (this.allyCount() + n > R.fieldMax) return 'full';
     if (this.energy < def.cost) return 'energy';
     return null;
   }
@@ -147,7 +195,12 @@ export class Battle {
     const def = this.partyById[id];
     this.energy -= def.cost;
     this.cooldowns[id] = def.redeploy;
-    this.units.push(this.makeUnit('ally', def, { defId: id }));
+    const n = def.ability.spawnCount || 1;
+    for (let i = 0; i < n; i++) {
+      const u = this.makeUnit('ally', def, { defId: id });
+      u.x -= i * 24;
+      this.units.push(u);
+    }
     this.sounds.push('deploy');
     this.emit('onDeploy', def);
     return true;
@@ -156,52 +209,81 @@ export class Battle {
     this.order = this.order === 'advance' ? 'hold' : 'advance';
   }
 
-  // ---- 道具 ----
-  useItem(id) {
+  // ================= 道具 =================
+  // 使えない理由を返す。使えるなら null。
+  itemBlock(id) {
     const it = this.items.find((i) => i.id === id);
-    if (!it || it.count <= 0 || this.result || this.choice) return false;
-    if (!this.bossActive()) {
-      this.say('まだ使う相手がいない');
+    if (!it || this.result || this.choice) return 'over';
+    if (it.count <= 0) return 'empty';
+    if (it.cd > 0) return 'cooldown';
+    if (this.trial && !this.bossActive()) return 'noboss';
+    return null;
+  }
+  useItem(id) {
+    const block = this.itemBlock(id);
+    if (block) {
+      if (block === 'noboss') this.say('まだ使う相手がいない');
+      return false;
+    }
+    const it = this.items.find((i) => i.id === id);
+    const weak = this.rules.find((r) => r.type === 'useItem' && r.item === id);
+    // 足止めの耐性中のボスには、弱点の道具も効かない（むだ使いを防ぐため、使わせない）
+    if (weak && weak.effect.kind === 'stun' && this.boss.ccImmune > 0) {
+      this.say(`いまは効かない（あと${Math.ceil(this.boss.ccImmune)}秒）`, this.boss.x, L.groundY - 150);
       return false;
     }
     it.count--;
+    it.cd = R.itemCooldown;
     this.itemsUsed[id] = (this.itemsUsed[id] || 0) + 1;
     this.sounds.push('item');
-    const boss = this.boss;
     this.emit('onItem', id);
-    const weak = this.rules.find((r) => r.type === 'useItem' && r.item === id);
-    if (weak) {
-      const e = weak.effect;
-      if (e.kind === 'stun') this.stunBoss(e.stunKind, e.duration, e.knockback);
-      if (e.kind === 'surface') {
-        boss.state = 'surfaced';
-        boss.stateAge = 0;
-        boss.stateTimer = e.duration;
+    if (this.trial) {
+      const boss = this.boss;
+      if (weak) {
+        const e = weak.effect;
+        if (e.kind === 'stun') this.stunBoss(e.stunKind, e.duration, e.knockback);
+        if (e.kind === 'surface') {
+          boss.state = 'surfaced';
+          boss.stateAge = 0;
+          boss.stateTimer = e.duration;
+        }
+        this.say('効いている！', boss.x, L.groundY - 150);
+      } else if (id === 'camera') {
+        this.say('パシャッ', boss.x, L.groundY - 150);
+      } else {
+        this.say('効果はないようだ…', boss.x, L.groundY - 150);
       }
-      this.say('効いている！', boss.x, L.groundY - 150);
-    } else if (id === 'camera') {
-      this.say('パシャッ', boss.x, L.groundY - 150);
+      if (id === 'camera') this.photoTaken = true;
     } else {
-      this.say('効果はないようだ…', boss.x, L.groundY - 150);
+      this.useItemOnHumans(id);
     }
-    if (id === 'camera') this.photoTaken = true;
     return true;
   }
+  // 侵攻での道具: 効果は足止めだけ（data/items.js の invasion）
+  useItemOnHumans(id) {
+    const e = ITEM_BY_ID[id].invasion;
+    const enemies = this.units.filter((u) => u.alive && u.side === 'enemy').sort((a, b) => a.x - b.x);
+    let targets = enemies;
+    if (e.ids) targets = targets.filter((u) => e.ids.includes(u.defId));
+    if (e.radius && enemies.length) targets = targets.filter((u) => u.x - enemies[0].x <= e.radius);
+    if (e.count) targets = targets.slice(0, e.count);
+    let n = 0;
+    for (const t of targets) if (this.stun(t, e.duration, 'distract')) n++;
+    this.say(n ? `${e.text}（${n}体）` : '効く相手がいなかった…', enemies.length ? enemies[0].x : 640, L.groundY - 150);
+  }
 
-  // ---- 開戦時の問いかけ ----
+  // ================= 腕試しの特別な操作 =================
   answerChoice(index) {
     if (!this.choice) return;
     const correct = index === this.choice.correct;
     this.choice = null;
     this.emit('onChoice', correct);
   }
-
-  // ---- 扉をたたいて呼ぶ（花子さん） ----
   canKnock() {
     if (!this.stage.special?.knock || this.bossSpawned || !this.nest.alive || this.result) return false;
     return this.units.some((u) => u.alive && u.side === 'ally' && L.nestX - u.x - u.radius - CONFIG.baseRadius <= 60);
   }
-  knock() {
+  knockDoor() {
     if (!this.canKnock()) return false;
     this.knocks++;
     this.say('コン', L.nestX - 60, L.groundY - 150 - (this.knocks % 3) * 22);
@@ -215,45 +297,55 @@ export class Battle {
     return true;
   }
 
-  // ---- ボス ----
+  // ================= ボス =================
+  bossTrigger() {
+    return this.trial ? this.stage.bossTrigger : { type: 'time', seconds: 12 };
+  }
   bossTriggered() {
-    const t = this.stage.bossTrigger;
+    if (!this.bossDef) return false;
+    const t = this.bossTrigger();
     if (!this.nest.alive) return true;
     if (t.type === 'time') return this.time >= t.seconds;
-    if (t.type === 'nestHp') {
-      return this.nest.hp <= this.nest.maxHp * t.ratio || (t.failsafeSeconds && this.time >= t.failsafeSeconds);
-    }
+    if (t.type === 'nestHp') return this.nest.hp <= this.nest.maxHp * t.ratio || (t.failsafeSeconds && this.time >= t.failsafeSeconds);
     if (t.type === 'kills') return this.kills >= t.count;
     return false; // 'call' は call() で出る
   }
-  bossStatusText() {
-    if (this.bossSpawned) return 'ボス出現中！';
-    const t = this.stage.bossTrigger;
+  statusText() {
+    if (this.enraged) return '時間切れ！ 敵が大幅に強くなった';
+    if (this.bossSpawned && this.bossActive()) return this.trial ? 'ボス出現中！' : `${this.boss.name}を倒さないと、砦に攻撃が通らない`;
+    if (!this.bossDef) return `${this.nestName}を落とせば勝ち`;
+    if (this.bossSpawned) return this.trial ? '' : `${this.nestName}を落とせば勝ち`;
+    const t = this.bossTrigger();
     if (t.type === 'time') return `ボス出現まで あと${Math.max(0, Math.ceil(t.seconds - this.time))}秒`;
-    if (t.type === 'nestHp') return `${this.stage.nestName}の体力を${Math.round(t.ratio * 100)}%まで減らすとボス出現`;
+    if (t.type === 'nestHp') return `${this.nestName}の体力を${Math.round(t.ratio * 100)}%まで減らすとボス出現`;
     if (t.type === 'kills') return `手下をあと${Math.max(0, t.count - this.kills)}体倒すとボス出現`;
     if (t.type === 'call') return '仲間が扉の前にいるとき、たたいて呼べる';
     return '';
   }
   spawnBoss() {
-    const b = this.stage.boss;
-    const ydef = this.bossDef;
-    this.boss = this.makeUnit('enemy',
-      { ...b, name: ydef.name, color: ydef.color, role: ydef.role, tags: ydef.tags, ability: b.ability || {} },
-      { defId: this.bossId, isBoss: true, yOff: 0, stationary: !!b.stationary });
-    if (b.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
-    if (b.submerge) {
-      this.boss.state = 'submerged';
-      this.boss.stateTimer = b.submerge.down * 0.5;
+    const d = this.bossDef;
+    if (this.trial) {
+      const b = this.stage.boss;
+      this.boss = this.makeUnit('enemy',
+        { ...b, hp: b.hp * this.scale, atk: b.atk * this.scale, name: d.name, color: d.color, role: d.role, tags: d.tags, ability: b.ability || {} },
+        { defId: this.bossId, isBoss: true, yOff: 0, stationary: !!b.stationary });
+      if (b.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
+      if (b.submerge) {
+        this.boss.state = 'submerged';
+        this.boss.stateTimer = b.submerge.down * 0.5;
+      }
+    } else {
+      this.boss = this.makeEnemy(d, { isBoss: true, yOff: 0, summonT: d.summon ? d.summon.every * 0.6 : 0 });
     }
+    if (this.enraged) this.enrageUnit(this.boss);
     this.units.push(this.boss);
     this.bossSpawned = true;
     this.bossSpawnTime = this.time;
     this.sounds.push('boss');
-    if (this.time > 0.5) this.say(`${ydef.name} があらわれた！`, L.nestX - 220, L.groundY - 230, true);
+    if (this.time > 0.5) this.say(`${d.name} があらわれた！`, L.nestX - 220, L.groundY - 230, true);
   }
 
-  spawnMinion() {
+  spawnEnemy() {
     const table = this.stage.spawn.table.filter((e) => this.time >= e.from);
     let r = this.rng() * table.reduce((s, e) => s + e.weight, 0);
     let pick = table[0];
@@ -261,54 +353,83 @@ export class Battle {
       r -= e.weight;
       if (r <= 0) { pick = e; break; }
     }
-    const def = MINIONS[pick.id];
-    this.units.push(this.makeUnit('enemy', { ...def, color: '#2b2438' }, { defId: def.id, isMinion: true }));
+    this.units.push(this.makeEnemy(ENEMY_BY_ID[pick.id]));
+  }
+  // 5分を過ぎたら敵を大幅に強くする（壁を出し続けて前線が動かない、を防ぐ）
+  enrageUnit(u) {
+    u.atk *= R.enrageAtkMul;
+    u.speed *= R.enrageSpeedMul;
   }
 
   finish(result) {
     if (this.result) return;
     this.result = result;
-    if (result === 'win') {
+    if (result === 'win' && this.trial) {
       for (const r of this.rules) if (r.status === 'pending') r.status = 'broken';
       this.befriend = this.rules.every((r) => r.status === 'ok');
     }
     this.sounds.push(result === 'win' ? 'win' : 'lose');
   }
 
-  // ---- 毎フレームの更新 ----
+  // ================= 毎フレームの更新 =================
   update(dt) {
-    for (const e of this.effects) e.t -= dt;
-    this.effects = this.effects.filter((e) => e.t > 0);
-    for (const t of this.texts) { t.t -= dt; t.y -= 18 * dt; }
-    this.texts = this.texts.filter((t) => t.t > 0);
-    for (const o of [this.car, this.nest, ...this.units]) {
-      if (o.hitFlash > 0) o.hitFlash -= dt;
-      if (o.atkAnim > 0) o.atkAnim -= dt;
+    if (this.headless) {
+      this.effects.length = 0;
+      this.texts.length = 0;
+      this.sounds.length = 0;
+    } else {
+      for (const e of this.effects) e.t -= dt;
+      this.effects = this.effects.filter((e) => e.t > 0);
+      for (const t of this.texts) { t.t -= dt; t.y -= 18 * dt; }
+      this.texts = this.texts.filter((t) => t.t > 0);
+      for (const o of [this.car, this.nest, ...this.units]) {
+        if (o.hitFlash > 0) o.hitFlash -= dt;
+        if (o.atkAnim > 0) o.atkAnim -= dt;
+      }
     }
     if (this.result || this.choice) return;
 
     this.time += dt;
-    const info = this.energyInfo;
-    this.energy = Math.min(info.cap, this.energy + info.regen * this.regenMul * dt);
+    this.energy = Math.min(this.energyCap, this.energy + this.carInfo.regen * this.regenMul * dt);
     for (const id in this.cooldowns) if (this.cooldowns[id] > 0) this.cooldowns[id] -= dt;
+    for (const it of this.items) if (it.cd > 0) it.cd -= dt;
 
+    if (!this.enraged && this.time >= R.enrageAfter) {
+      this.enraged = true;
+      for (const u of this.units) if (u.side === 'enemy') this.enrageUnit(u);
+      this.say('時間切れ！ 敵が本気を出した', 640, 200, true);
+      this.sounds.push('boss');
+    }
     if (!this.bossSpawned && this.bossTriggered()) this.spawnBoss();
     // ボスが喜んでいる間は、手下も出てこない
     if (this.nest.alive && !(this.boss && this.boss.stunKind === 'happy')) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        this.spawnMinion();
+        this.spawnEnemy();
         const s = this.stage.spawn;
         this.spawnInterval = Math.max(s.minInterval, this.spawnInterval * s.accel);
-        this.spawnTimer = this.spawnInterval;
+        this.spawnTimer = this.spawnInterval * (this.enraged ? R.enrageSpawnMul : 1);
       }
     }
 
+    // まわりを回復する味方（同じ種類の回復は重ならない＝いちばん強いものだけ効く）
+    const auras = this.units.filter((u) => u.alive && u.ab.auraHeal);
     for (const u of this.units) {
+      if (!u.alive) continue;
+      u.healPool = Math.min(u.maxHp * R.healCapPerSec, u.healPool + u.maxHp * R.healCapPerSec * dt);
+      let rate = u.ab.regen || 0;
+      for (const a of auras) if (a.side === u.side && Math.abs(a.x - u.x) <= a.ab.auraHeal.radius) rate = Math.max(rate, a.ab.auraHeal.rate);
+      if (rate > 0) this.heal(u, u.maxHp * rate * dt);
+    }
+    const count = this.units.length; // このフレームで呼ばれた手下は、次のフレームから動く
+    for (let i = 0; i < count; i++) {
+      const u = this.units[i];
       if (u.alive && !this.result) this.updateUnit(u, dt);
     }
-    if (!this.result) this.emit('tick', dt);
-    this.units = this.units.filter((u) => u.alive);
+    if (!this.result && this.rules.length) this.emit('tick', dt);
+    let dead = false;
+    for (const u of this.units) if (!u.alive) { dead = true; break; }
+    if (dead) this.units = this.units.filter((u) => u.alive);
   }
 
   updateBossState(u, dt) {
@@ -335,12 +456,12 @@ export class Battle {
 
   updateUnit(u, dt) {
     u.age += dt;
+    if (u.ccImmune > 0) u.ccImmune -= dt;
     if (u.ab.dryAfter && !u.dry && u.age >= u.ab.dryAfter) {
       u.dry = true;
       this.say('皿が乾いた…', u.x, L.groundY - 90);
     }
-    if (u.ab.regen) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.ab.regen * dt);
-    if (u.isBoss && this.stage.boss.submerge) this.updateBossState(u, dt);
+    if (u.isBoss && this.trial && this.stage.boss.submerge) this.updateBossState(u, dt);
     if (u.stun > 0) {
       u.stun -= dt;
       u.moving = false;
@@ -351,21 +472,37 @@ export class Battle {
     if (u.state === 'submerged') { u.moving = false; return; }
     u.cd -= dt;
     if (u.wrapCd > 0) u.wrapCd -= dt;
+    // ボスの号令（手下を呼ぶ）
+    if (u.isBoss && !this.trial && this.bossDef.summon) {
+      u.summonT -= dt;
+      if (u.summonT <= 0) {
+        u.summonT = this.bossDef.summon.every;
+        for (const id of this.bossDef.summon.ids) this.units.push(this.makeEnemy(ENEMY_BY_ID[id], { x: u.x + 30 + this.rng() * 30 }));
+        this.say('号令！', u.x, L.groundY - 170);
+      }
+    }
 
     const dir = u.side === 'ally' ? 1 : -1;
-    const target = this.findTarget(u);
-    if (target) {
+    const targets = this.findTargets(u, u.ab.multiTarget || 1);
+    if (targets.length) {
+      const target = targets[0];
       u.moving = false;
       u.dashing = false;
-      if (u.ab.wrap && u.wrapCd <= 0 && target.kind === 'unit' && target.stun <= 0) {
-        target.stun = u.ab.wrap.duration;
-        target.stunKind = 'wrap';
-        u.wrapCd = u.ab.wrap.cooldown;
-        this.say('ぐるぐる巻き！', target.x, L.groundY - 100);
+      if (u.ab.wrap && u.wrapCd <= 0) {
+        // 巻き付き（足止め）: 近い順に targets 体まで
+        let n = 0;
+        for (const t of this.findTargets(u, 9, 70)) {
+          if (n >= (u.ab.wrap.targets || 1)) break;
+          if (t.kind === 'unit' && this.stun(t, u.ab.wrap.duration, 'wrap')) n++;
+        }
+        if (n) {
+          u.wrapCd = u.ab.wrap.cooldown;
+          this.say('ぐるぐる巻き！', target.x, L.groundY - 100);
+        }
       }
       if (u.cd <= 0 && u.atk > 0) {
-        this.attack(u, target);
-        u.cd = u.interval;
+        for (const t of targets) this.attack(u, t);
+        u.cd = u.interval * (u.ab.fullHpHaste && u.hp >= u.maxHp ? u.ab.fullHpHaste : 1);
       }
       return;
     }
@@ -380,48 +517,63 @@ export class Battle {
     // 「届ける」作法: 仲間が座敷まで着いたら勝ち
     if (this.escort && u.side === 'ally' && u.x >= L.nestX - CONFIG.escortArriveOffset) {
       const count = this.units.filter((a) => a.alive && a.side === 'ally' && a.x >= L.nestX - CONFIG.escortCountZone).length;
-      this.say(`${u.name}が${this.stage.nestName}に着いた！`, L.nestX - 200, L.groundY - 230, true);
+      this.say(`${u.name}が${this.nestName}に着いた！`, L.nestX - 200, L.groundY - 230, true);
       this.emit('onArrive', count);
       this.finish('win');
     }
   }
 
-  opponents(u) {
-    const list = [];
+  // u が狙える相手か
+  canTarget(u, t) {
+    if (!t.alive || t.side === u.side) return false;
     if (u.side === 'ally') {
-      // 喜んでいるボスには手を出さない（通してくれる）
-      for (const e of this.units) if (e.alive && e.side === 'enemy' && e.stunKind !== 'happy') list.push(e);
-      if (this.nest.alive && !this.escort) list.push(this.nest);
-    } else {
-      // 飛行中の仲間には手下の攻撃が届かない（ボスは届く）
-      for (const a of this.units) if (a.alive && a.side === 'ally' && !(a.flying && !u.isBoss)) list.push(a);
-      list.push(this.car);
+      if (t === this.nest) {
+        // 侵攻のボス戦では、ボスがいる間は砦に攻撃が通らない
+        const guarded = !this.trial && this.bossDef && (!this.bossSpawned || this.bossActive());
+        return !this.escort && !guarded;
+      }
+      return t.stunKind !== 'happy'; // 喜んでいるボスには手を出さない（通してくれる）
     }
+    // 飛行中の仲間には、近接の攻撃が届かない（ボスと遠距離は届く）
+    return t === this.car || !t.flying || u.isBoss || u.rangeKey !== 'near';
+  }
+  opponents(u) {
+    const list = this.units.filter((t) => this.canTarget(u, t));
+    const base = u.side === 'ally' ? this.nest : this.car;
+    if (this.canTarget(u, base)) list.push(base);
     return list;
   }
-
-  findTarget(u) {
-    let best = null;
-    let bestGap = Infinity;
-    for (const t of this.opponents(u)) {
-      const gap = Math.abs(t.x - u.x) - t.radius - u.radius;
-      if (gap <= u.range && gap < bestGap) { best = t; bestGap = gap; }
+  // 射程内の相手を近い順に n 体まで返す（extra は射程の上乗せ）
+  findTargets(u, n = 1, extra = 0) {
+    const reach = u.range + extra + u.radius;
+    if (n === 1) {
+      let best = null;
+      let bestGap = Infinity;
+      const units = this.units;
+      for (let i = 0; i < units.length; i++) {
+        const t = units[i];
+        const gap = Math.abs(t.x - u.x) - t.radius;
+        if (gap <= reach && gap < bestGap && this.canTarget(u, t)) { best = t; bestGap = gap; }
+      }
+      const base = u.side === 'ally' ? this.nest : this.car;
+      const gap = Math.abs(base.x - u.x) - base.radius;
+      if (gap <= reach && gap < bestGap && this.canTarget(u, base)) best = base;
+      return best ? [best] : NONE;
     }
-    return best;
+    const found = [];
+    for (const t of this.opponents(u)) {
+      const gap = Math.abs(t.x - u.x) - t.radius;
+      if (gap <= reach) found.push({ t, gap });
+    }
+    found.sort((a, b) => a.gap - b.gap);
+    return found.slice(0, n).map((f) => f.t);
   }
 
   attack(u, target) {
     u.atkAnim = 0.28;
+    this.stats[u.side === 'ally' ? 'allyAttacks' : 'enemyAttacks']++;
     const dir = u.side === 'ally' ? 1 : -1;
-    let amount = u.atk;
-    if (u.ab.dashStrikeMul && !u.struck) {
-      amount *= u.ab.dashStrikeMul;
-      if (target.kind === 'unit' && target.stun <= 0 && u.ab.dashStun) {
-        target.stun = u.ab.dashStun;
-        target.stunKind = 'flinch';
-      }
-      this.say('ずばっ！', target.x, L.groundY - 110);
-    }
+    const first = !u.struck;
     u.struck = true;
     let hits = [target];
     if (u.ab.splashRadius) {
@@ -433,20 +585,23 @@ export class Battle {
     if (u.ab.projectile) this.effects.push({ type: 'ball', x: u.x, x2: target.x, t: 0.3, max: 0.3 });
     let dealt = 0;
     for (const t of hits) {
+      let amount = u.atk;
+      if (u.ab.bonusVsRole && t.kind === 'unit' && u.ab.bonusVsRole[t.role]) amount *= u.ab.bonusVsRole[t.role];
       dealt += this.damage(t, amount, u);
       this.effects.push({ type: 'hit', x: t.x - dir * Math.min(t.radius, 30), y: L.groundY - t.radius, t: 0.18, max: 0.18 });
-      if (u.ab.knockback && t.kind === 'unit' && t.alive && !t.stationary) {
-        t.x = clampX(t.x + dir * u.ab.knockback * (t.isBoss ? CONFIG.bossKnockbackResist : 1));
-      }
+      if (!t.alive || t.kind !== 'unit') continue;
+      if (u.ab.knockback) this.knock(t, u.ab.knockback, dir);
+      if (u.ab.stunOnHit) this.stun(t, u.ab.stunOnHit.duration, 'flinch');
+      if (u.ab.dashStun && first && this.stun(t, u.ab.dashStun, 'flinch')) this.say('ずばっ！', t.x, L.groundY - 110);
     }
-    if (u.ab.lifesteal && dealt > 0) u.hp = Math.min(u.maxHp, u.hp + dealt * u.ab.lifesteal);
+    if (u.ab.lifesteal && dealt > 0) this.heal(u, dealt * u.ab.lifesteal);
     this.sounds.push('hit');
   }
 
   damage(t, amount, attacker) {
     if (!t.alive || this.result) return 0;
     if (t.dry) amount *= t.ab.dryDamageMul;
-    if (t.isBoss && attacker.side === 'ally') {
+    if (t.isBoss && this.trial && attacker.side === 'ally') {
       if (t.state === 'submerged') amount *= this.stage.boss.submerge.damageMul ?? 1; // 潜っている間は、ほとんど効かない
       this.hitMul = 1;
       this.emit('onBossHit', attacker);
@@ -462,15 +617,27 @@ export class Battle {
       t.alive = false;
       this.effects.push({ type: 'poof', x: t.x, y: L.groundY - t.radius, r: t.radius, t: 0.4, max: 0.4 });
       if (t === this.car) this.finish('lose');
-      else if (t === this.nest) this.emit('onNestDestroyed');
-      else if (t.isBoss) { this.emit('onBossDefeated'); this.finish('win'); }
-      else if (t.isMinion) this.kills++;
-      else { this.allyDeaths++; this.emit('onAllyDeath', t, attacker); }
+      else if (t === this.nest) {
+        this.emit('onNestDestroyed');
+        if (!this.trial) this.finish('win');
+      } else if (t.side === 'enemy') {
+        this.killed[t.defId] = (this.killed[t.defId] || 0) + 1;
+        if (t.isBoss && this.trial) {
+          this.say('「まいった」', t.x, L.groundY - 150, true);
+          this.emit('onBossDefeated');
+          this.finish('win');
+        } else if (t.isBoss) this.say(`${t.name}は逃げ出した！`, t.x, L.groundY - 150, true);
+        else this.kills++;
+      } else {
+        this.allyDeaths++;
+        this.emit('onAllyDeath', t, attacker);
+      }
     }
     return dealt;
   }
 }
 
+const NONE = [];
 function clampX(x) {
   return Math.max(L.carX + 20, Math.min(L.nestX - 20, x));
 }

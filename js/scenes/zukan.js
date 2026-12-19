@@ -1,11 +1,11 @@
 // 図鑑: 怪異ごとの解明度。未発見は黒いシルエット。
 import { CONFIG } from '../../data/config.js';
-import { BOSSES } from '../../data/bosses.js';
-import { YOKAI, YOKAI_BY_ID } from '../../data/yokai.js';
+import { TRIALS } from '../../data/trials.js';
+import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
 import { ACTIVE_NAMES, zukanEntry, zukanItems, zukanPercent } from '../state.js';
-import { drawBar, drawRoleLabel, drawYokai, panel, text, wrapText } from '../draw.js';
+import { drawBar, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -24,15 +24,15 @@ export class ZukanScene {
     ctx.fillStyle = '#1d2430';
     ctx.fillRect(0, 0, W, H);
     drawHeader(ctx, game, '図鑑');
-    const total = Math.round(YOKAI.reduce((s, y) => s + zukanPercent(st, y.id), 0) / YOKAI.length);
+    const total = Math.round(IDKS.reduce((s, y) => s + zukanPercent(st, y.id), 0) / IDKS.length);
     text(ctx, `全体の解明度 ${total}%`, 420, 31, { size: 20, color: '#ffd35c' });
 
-    YOKAI.forEach((y, i) => {
+    IDKS.forEach((y, i) => {
       const z = zukanEntry(st, y.id);
-      const o = st.yokai[y.id];
+      const o = st.idk[y.id];
       const r = { x: 30 + (i % 5) * 246, y: 84 + Math.floor(i / 5) * 312, w: 236, h: 300 };
       panel(ctx, r, { fill: z.seen ? '#2f3a4a' : '#20262e' });
-      drawYokai(ctx, { id: y.id, form: o ? o.form : 1, name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + 104 + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: 66, silhouette: !z.seen });
+      drawIdk(ctx, { id: y.id, form: o ? o.form : 1, name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + 104 + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: 66, silhouette: !z.seen });
       text(ctx, z.seen ? y.name : '？？？', r.x + r.w / 2, r.y + 204, { size: 22, align: 'center', color: z.seen ? '#f4efe6' : '#6a7480' });
       const pct = zukanPercent(st, y.id);
       drawBar(ctx, r.x + 30, r.y + 236, r.w - 60, 12, pct / 100, '#6fc3e8');
@@ -45,9 +45,9 @@ export class ZukanScene {
 
   drawDetail(ctx, id) {
     const st = this.game.state;
-    const y = YOKAI_BY_ID[id];
+    const y = IDK_BY_ID[id];
     const z = zukanEntry(st, id);
-    const o = st.yokai[id];
+    const o = st.idk[id];
     ui.block(ctx, 0.8);
     const p = { x: 60, y: 40, w: W - 120, h: H - 80 };
     panel(ctx, p, { fill: '#2a3340' });
@@ -57,7 +57,7 @@ export class ZukanScene {
     y.forms.forEach((f, i) => {
       const known = i === 0 || (o && o.form >= i + 1);
       const x = p.x + 100 + i * 150;
-      drawYokai(ctx, { id, form: i + 1, name: f.name, color: y.color, x, y: p.y + 110, r: 54, silhouette: !known });
+      drawIdk(ctx, { id, form: i + 1, name: f.name, color: y.color, x, y: p.y + 110, r: 54, silhouette: !known });
       text(ctx, known ? f.name : '？？？', x, p.y + 186, { size: 14, align: 'center', color: known ? '#f4efe6' : '#6a7480', maxW: 144 });
       text(ctx, i === 2 ? '真の姿' : `第${i + 1}形態`, x, p.y + 206, { size: 12, align: 'center', color: '#8fa0b0', bold: false });
     });
@@ -68,12 +68,12 @@ export class ZukanScene {
 
     // ルール
     text(ctx, '敵として出会ったときのルール', p.x + 40, p.y + 252, { size: 20, color: '#ffd35c' });
-    BOSSES[id].rules.forEach((r, i) => {
+    TRIALS[id].rules.forEach((r, i) => {
       const yy = p.y + 290 + i * 34;
       text(ctx, RULE_KIND_NAMES[r.kind], p.x + 40, yy, { size: 18, color: '#9fe0ff' });
       text(ctx, z.rules[i] ? r.text : '？？？（現場を調べるとわかる）', p.x + 120, yy, { size: 18, bold: false, color: z.rules[i] ? '#f4efe6' : '#8fa0b0', maxW: 560 });
     });
-    text(ctx, `勝った回数 ${z.wins}　仲間にした回数 ${z.befriended}　現場: ${BOSSES[id].site.name}`, p.x + 40, p.y + 400, { size: 16, bold: false, color: '#c9c0da' });
+    text(ctx, `勝った回数 ${z.wins}　仲間にした回数 ${z.befriended}　現場: ${TRIALS[id].site.name}`, p.x + 40, p.y + 400, { size: 16, bold: false, color: '#c9c0da' });
 
     // 住民として
     text(ctx, '住民として', p.x + 40, p.y + 446, { size: 20, color: '#ffd35c' });

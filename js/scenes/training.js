@@ -1,9 +1,9 @@
 // 育成: 霊玉でレベルを上げる、好物をあげる、形態変化。
 import { CONFIG, levelCost } from '../../data/config.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
-import { addEvidence, addItem, formCheck, formDef, ownedIds, unitDef, yokaiName } from '../state.js';
-import { drawBadge, drawItem, drawRoleLabel, drawYokai, panel, text, wrapText } from '../draw.js';
+import { addEvidence, addItem, formCheck, formDef, ownedIds, unitDef, idkName } from '../state.js';
+import { drawBadge, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -23,7 +23,7 @@ export class TrainingScene {
   }
   levelUp(id) {
     const st = this.game.state;
-    const o = st.yokai[id];
+    const o = st.idk[id];
     const cost = levelCost(o.level);
     if (o.level >= G.maxLevel || st.orbs < cost) return;
     st.orbs -= cost;
@@ -33,12 +33,12 @@ export class TrainingScene {
   }
   feed(id) {
     const st = this.game.state;
-    const o = st.yokai[id];
-    const food = YOKAI_BY_ID[id].food;
+    const o = st.idk[id];
+    const food = IDK_BY_ID[id].food;
     if (o.level >= G.maxLevel || (st.items[food] || 0) < G.foodPerLevel) return;
     addItem(st, food, -G.foodPerLevel);
     o.level++;
-    this.game.toast(`${yokaiName(st, id)}は ${ITEM_BY_ID[food].name} に大よろこび。レベルが上がった！`);
+    this.game.toast(`${idkName(st, id)}は ${ITEM_BY_ID[food].name} に大よろこび。レベルが上がった！`);
     this.game.sfx('get');
     this.game.save();
   }
@@ -46,8 +46,8 @@ export class TrainingScene {
     const st = this.game.state;
     const chk = formCheck(st, id);
     if (!chk.ok) return;
-    const def = YOKAI_BY_ID[id];
-    const o = st.yokai[id];
+    const def = IDK_BY_ID[id];
+    const o = st.idk[id];
     if (chk.next === 3) {
       const req = def.forms[2].require;
       for (const [ev, n] of Object.entries(req.evidence)) addEvidence(st, ev, -n);
@@ -69,11 +69,11 @@ export class TrainingScene {
     // 仲間の一覧
     const ids = ownedIds(st);
     ids.forEach((id, i) => {
-      const d = YOKAI_BY_ID[id];
-      const o = st.yokai[id];
+      const d = IDK_BY_ID[id];
+      const o = st.idk[id];
       const r = { x: 24 + (i % 2) * 200, y: 76 + Math.floor(i / 2) * 126, w: 190, h: 116 };
       panel(ctx, r, { fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawYokai(ctx, { id, form: o.form, name: yokaiName(st, id), color: d.color, x: r.x + 50, y: r.y + 52, r: 34 });
+      drawIdk(ctx, { id, form: o.form, name: idkName(st, id), color: d.color, x: r.x + 50, y: r.y + 52, r: 34 });
       text(ctx, d.name, r.x + 96, r.y + 36, { size: 16, maxW: r.w - 100 });
       text(ctx, `Lv${o.level}`, r.x + 96, r.y + 66, { size: 20, color: '#9fe0ff' });
       if (o.count > 1) text(ctx, `×${o.count}`, r.x + 96, r.y + 94, { size: 15, color: '#c9c0da', bold: false });
@@ -82,14 +82,14 @@ export class TrainingScene {
     });
 
     const id = this.focus;
-    if (!id || !st.yokai[id]) return;
-    const def = YOKAI_BY_ID[id];
-    const o = st.yokai[id];
+    if (!id || !st.idk[id]) return;
+    const def = IDK_BY_ID[id];
+    const o = st.idk[id];
     const u = unitDef(st, id);
     const p = { x: 440, y: 76, w: 816, h: 628 };
     panel(ctx, p, { fill: 'rgba(15,10,25,0.6)' });
     const big = 84 * (this.flash > 0 ? 1 + Math.sin(this.flash * 12) * 0.08 : 1);
-    drawYokai(ctx, { id, form: o.form, name: u.name, color: def.color, x: p.x + 130, y: p.y + 140 + Math.sin(this.t * 2) * 4, r: big });
+    drawIdk(ctx, { id, form: o.form, name: u.name, color: def.color, x: p.x + 130, y: p.y + 140 + Math.sin(this.t * 2) * 4, r: big });
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255,240,180,${Math.min(0.8, this.flash)})`;
       ctx.beginPath();

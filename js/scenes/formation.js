@@ -1,9 +1,9 @@
 // 編成: 出撃する怪異（最大5体）と、車に積む道具（最大3種）。
 import { CONFIG } from '../../data/config.js';
-import { YOKAI, YOKAI_BY_ID } from '../../data/yokai.js';
+import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
-import { unitDef, yokaiName } from '../state.js';
-import { drawItem, drawRoleLabel, drawYokai, panel, text, wrapText } from '../draw.js';
+import { unitDef, idkName } from '../state.js';
+import { drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -52,8 +52,8 @@ export class FormationScene {
       const id = st.party[i];
       panel(ctx, r, { fill: id ? '#463c60' : '#2a2438' });
       if (id) {
-        const d = YOKAI_BY_ID[id];
-        drawYokai(ctx, { id, form: st.yokai[id].form, name: yokaiName(st, id), color: d.color, x: r.x + r.w / 2, y: r.y + 48, r: 34 });
+        const d = IDK_BY_ID[id];
+        drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: r.x + r.w / 2, y: r.y + 48, r: 34 });
         text(ctx, d.name, r.x + r.w / 2, r.y + 100, { size: 16, align: 'center', maxW: r.w - 8 });
         ui.hit(r, () => this.toggleYokai(id), `外す:${id}`);
       } else text(ctx, '空き', r.x + r.w / 2, r.y + r.h / 2, { size: 18, align: 'center', color: '#6a6480', bold: false });
@@ -61,12 +61,12 @@ export class FormationScene {
 
     // 仲間の一覧
     text(ctx, '仲間（タップで出撃に入れる／外す）', 30, 262, { size: 20, color: '#ffd35c' });
-    YOKAI.forEach((d, i) => {
+    IDKS.forEach((d, i) => {
       const r = { x: 30 + (i % 5) * 150, y: 282 + Math.floor(i / 5) * 130, w: 140, h: 120 };
-      const owned = st.yokai[d.id];
+      const owned = st.idk[d.id];
       const inParty = st.party.includes(d.id);
       panel(ctx, r, { fill: inParty ? '#3d5048' : '#2a2438', stroke: this.focus === d.id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawYokai(ctx, { id: d.id, form: owned ? owned.form : 1, name: owned ? yokaiName(st, d.id) : d.name, color: d.color, x: r.x + r.w / 2, y: r.y + 46, r: 32, silhouette: !owned });
+      drawIdk(ctx, { id: d.id, form: owned ? owned.form : 1, name: owned ? idkName(st, d.id) : d.name, color: d.color, x: r.x + r.w / 2, y: r.y + 46, r: 32, silhouette: !owned });
       if (owned) {
         text(ctx, `Lv${owned.level}`, r.x + 10, r.y + 16, { size: 14, color: '#c9c0da' });
         drawRoleLabel(ctx, d.role, r.x + 34, r.y + 100, 14);
@@ -103,7 +103,7 @@ export class FormationScene {
       text(ctx, it.name, box.x + 24, box.y + 34, { size: 24 });
       text(ctx, it.desc, box.x + 24, box.y + 76, { size: 20, bold: false, maxW: box.w - 48 });
       text(ctx, '道具は街の店で作れる。相手に合わない道具は、使っても効果がない。', box.x + 24, box.y + 114, { size: 16, bold: false, color: '#c9c0da' });
-    } else if (this.focus && st.yokai[this.focus]) {
+    } else if (this.focus && st.idk[this.focus]) {
       const u = unitDef(st, this.focus);
       text(ctx, `${u.name}　Lv${u.level}`, box.x + 24, box.y + 34, { size: 24 });
       drawRoleLabel(ctx, u.role, box.x + 420, box.y + 34, 18);

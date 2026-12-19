@@ -19,10 +19,7 @@ export const RULE_TYPES = {
       if (!matches(r, attacker)) return;
       setOk(r);
       b.hitMul *= r.damageMul || 1;
-      if (r.flinch && b.time - (r.lastFlinch ?? -99) >= (r.flinchCooldown || 4) && b.boss.stun <= 0) {
-        r.lastFlinch = b.time;
-        b.stunBoss('flinch', r.flinch);
-      }
+      if (r.flinch) b.stunBoss('flinch', r.flinch); // 足止めの耐性（仕様書7-2）がかかる
     },
   },
   // 特定の属性・大きさ・役割の仲間の出撃禁止
@@ -48,7 +45,7 @@ export const RULE_TYPES = {
     tick(r, b) { if (b.time >= r.seconds) setOk(r); },
     detail: (r, b) => (b.time < r.seconds ? `あと${Math.ceil(r.seconds - b.time)}秒待つ` : ''),
   },
-  // 車への接触回数
+  // 朧車への接触回数
   carHits: {
     init: 'ok',
     onCarHit(r, b, attacker) {
@@ -58,7 +55,7 @@ export const RULE_TYPES = {
     },
     detail: (r) => `${r.count || 0}回`,
   },
-  // 巣への攻撃禁止
+  // ねぐらへの攻撃禁止
   noNestAttack: {
     init: 'ok',
     onNestHit(r) { setBroken(r); },
@@ -119,7 +116,7 @@ export const RULE_TYPES = {
     onCall(r, b, knocks) { if (knocks === r.knocks) setOk(r); else setBroken(r); },
     detail: (r, b) => (b.bossSpawned ? '' : `${b.knocks}回たたいた`),
   },
-  // 呼び出す前に扉（巣）を壊さない
+  // 呼び出す前に扉（ねぐら）を壊さない
   noDoorBreak: {
     init: 'ok',
     onNestDestroyed(r, b) { if (!b.bossSpawned) setBroken(r); },

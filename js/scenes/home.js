@@ -1,10 +1,10 @@
 // ホーム画面（拠点）。
 import { CONFIG } from '../../data/config.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
-import { TIME_NAMES, formCheck, ownedIds, rankOf, timeOfDay, yokaiName } from '../state.js';
+import { IDK_BY_ID } from '../../data/idk.js';
+import { TIME_NAMES, formCheck, ownedIds, rankOf, timeOfDay, idkName } from '../state.js';
 import { pendingStock, tickTown } from '../townLogic.js';
 import { ensureRumors, nextHint } from '../progress.js';
-import { TINT, drawBar, drawCar, drawSky, drawYokai, panel, text, wrapText } from '../draw.js';
+import { TINT, drawBar, drawCar, drawSky, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawDialog, drawOrbs } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -68,10 +68,10 @@ export class HomeScene {
     drawCar(ctx, 230, GROUND + 40, this.t, 1.3);
     // 編成の先頭の怪異
     const leadId = st.party[0];
-    const lead = YOKAI_BY_ID[leadId];
+    const lead = IDK_BY_ID[leadId];
     const lx = 400;
     const ly = GROUND + 4 + Math.sin(this.t * 2) * 3;
-    drawYokai(ctx, { id: leadId, form: st.yokai[leadId].form, name: yokaiName(st, leadId), color: lead.color, x: lx, y: ly, r: 44, facing: 1 });
+    drawIdk(ctx, { id: leadId, form: st.idk[leadId].form, name: idkName(st, leadId), color: lead.color, x: lx, y: ly, r: 44, facing: 1 });
     ui.hit({ x: lx - 55, y: ly - 60, w: 110, h: 120 }, () => {
       this.speech = lead.lines[this.lineIndex++ % lead.lines.length];
       this.speechT = 3.5;

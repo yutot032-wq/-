@@ -1,12 +1,12 @@
 // 噂掲示板。
 import { CONFIG } from '../../data/config.js';
-import { BOSSES } from '../../data/bosses.js';
-import { YOKAI_BY_ID } from '../../data/yokai.js';
+import { TRIALS } from '../../data/trials.js';
+import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
 import { ensureRumors, refreshRumors } from '../progress.js';
-import { TIME_NAMES, timeOfDay, yokaiName, zukanEntry } from '../state.js';
-import { drawItem, drawOrb, drawStars, drawYokai, panel, text, wrapText } from '../draw.js';
+import { TIME_NAMES, timeOfDay, idkName, zukanEntry } from '../state.js';
+import { drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const W = CONFIG.screen.w;
@@ -43,9 +43,9 @@ export class RumorScene {
       ctx.beginPath();
       ctx.arc(card.x + card.w / 2, card.y + 14, 9, 0, Math.PI * 2);
       ctx.fill();
-      const seen = zukanEntry(st, r.yokaiId).seen;
-      const y = YOKAI_BY_ID[r.yokaiId];
-      drawYokai(ctx, { id: y.id, name: y.name, color: y.color, x: card.x + card.w / 2, y: card.y + 90, r: 46, facing: -1, silhouette: !seen });
+      const seen = zukanEntry(st, r.idkId).seen;
+      const y = IDK_BY_ID[r.idkId];
+      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: card.x + card.w / 2, y: card.y + 90, r: 46, facing: -1, silhouette: !seen });
       text(ctx, seen ? `${y.name} のうわさ` : '正体不明のうわさ', card.x + card.w / 2, card.y + 160, { size: 22, align: 'center', color: '#3a2a20' });
       wrapText(ctx, r.text, card.x + 22, card.y + 200, card.w - 44, 28, { size: 18, color: '#3a2a20' });
       const ly = card.y + 322;
@@ -82,13 +82,13 @@ export class RumorScene {
     ui.block(ctx);
     const p = { x: 190, y: 70, w: 900, h: 590 };
     panel(ctx, p, { fill: '#2a2438' });
-    const z = zukanEntry(st, r.yokaiId);
-    const y = YOKAI_BY_ID[r.yokaiId];
+    const z = zukanEntry(st, r.idkId);
+    const y = IDK_BY_ID[r.idkId];
     text(ctx, z.seen ? `${y.name} のうわさを調べに行く` : '正体不明のうわさを調べに行く', W / 2, p.y + 40, { size: 28, align: 'center' });
-    text(ctx, `現場: ${BOSSES[r.yokaiId].site.name}`, W / 2, p.y + 78, { size: 20, align: 'center', color: '#c9c0da', bold: false });
+    text(ctx, `現場: ${TRIALS[r.idkId].site.name}`, W / 2, p.y + 78, { size: 20, align: 'center', color: '#c9c0da', bold: false });
 
     text(ctx, 'わかっているルール', p.x + 40, p.y + 125, { size: 20, color: '#ffd35c' });
-    BOSSES[r.yokaiId].rules.forEach((rule, i) => {
+    TRIALS[r.idkId].rules.forEach((rule, i) => {
       const yy = p.y + 162 + i * 34;
       text(ctx, RULE_KIND_NAMES[rule.kind], p.x + 40, yy, { size: 18, color: '#9fe0ff' });
       text(ctx, z.rules[i] ? rule.text : '？？？（現場を調べるとわかる）', p.x + 120, yy, { size: 18, bold: false, maxW: p.w - 170 });
@@ -96,8 +96,8 @@ export class RumorScene {
 
     text(ctx, '出撃する仲間', p.x + 40, p.y + 290, { size: 20, color: '#ffd35c' });
     st.party.forEach((id, i) => {
-      const d = YOKAI_BY_ID[id];
-      drawYokai(ctx, { id, form: st.yokai[id].form, name: yokaiName(st, id), color: d.color, x: p.x + 80 + i * 84, y: p.y + 350, r: 32 });
+      const d = IDK_BY_ID[id];
+      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: p.x + 80 + i * 84, y: p.y + 350, r: 32 });
     });
     text(ctx, '車に積む道具', p.x + 500, p.y + 290, { size: 20, color: '#ffd35c' });
     const tools = st.loadout.filter((id) => (st.items[id] || 0) > 0);

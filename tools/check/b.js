@@ -23,8 +23,8 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   log('result '+b.result+' befriend '+b.befriend+' rules '+b.rules.map(r=>r.status).join()+' t='+Math.round(b.time));
   frames(40); at('battleEnd');
   tap('結果を見る'); at('result');
-  log('owned '+Object.keys(g.state.yokai).join()+' orbs '+g.state.orbs+' progress '+g.state.progress+' items '+JSON.stringify(g.state.items));
+  log('owned '+Object.keys(g.state.idk).join()+' orbs '+g.state.orbs+' progress '+g.state.progress+' items '+JSON.stringify(g.state.items));
   tap('ホームへ'); at('home2');
   tap('調査に出る'); at('rumor2');
-  log('rumors '+g.state.rumors.map(r=>r.yokaiId+':'+r.cred+':'+r.truth).join(' '));
+  log('rumors '+g.state.rumors.map(r=>r.idkId+':'+r.cred+':'+r.truth).join(' '));
 }
