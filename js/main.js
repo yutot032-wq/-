@@ -174,13 +174,13 @@ function step(dt) {
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   ui.begin();
   game.scene.draw(ctx);
-  // 画面下に出る短いお知らせ
+  // 画面上に出る短いお知らせ
   game.toasts = game.toasts.filter((t) => (t.t -= dt) > 0);
   game.toasts.forEach((t, i) => {
     ctx.save();
     ctx.globalAlpha = Math.min(1, t.t * 2);
-    panel(ctx, { x: W / 2 - 330, y: 610 - i * 56, w: 660, h: 46 }, { fill: 'rgba(15,10,25,0.92)', stroke: '#ffd35c', radius: 23 });
-    text(ctx, t.msg, W / 2, 634 - i * 56, { size: 20, align: 'center', maxW: 620 });
+    panel(ctx, { x: W / 2 - 330, y: 104 + i * 56, w: 660, h: 46 }, { fill: 'rgba(15,10,25,0.92)', stroke: '#ffd35c', radius: 23 });
+    text(ctx, t.msg, W / 2, 128 + i * 56, { size: 20, align: 'center', maxW: 620 });
     ctx.restore();
   });
 }

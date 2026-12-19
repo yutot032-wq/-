@@ -7,6 +7,8 @@ import { BattleScene } from './battleScene.js';
 import { ResultScene } from './result.js';
 import { FormationScene } from './formation.js';
 import { SettingsScene } from './settings.js';
+import { TownScene } from './town.js';
+import { InteriorScene } from './interior.js';
 
 export const SCENES = {
   title: TitleScene,
@@ -17,4 +19,6 @@ export const SCENES = {
   result: ResultScene,
   formation: FormationScene,
   settings: SettingsScene,
+  town: TownScene,
+  interior: InteriorScene,
 };
