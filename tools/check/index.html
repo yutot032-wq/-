@@ -6,6 +6,7 @@
 const q=new URLSearchParams(location.search);
 if(!q.get('keep')) localStorage.clear();
 const log=(m)=>{document.getElementById('log').textContent+=m+'\n'};
+if(q.get('quiet')) document.getElementById('log').style.display='none'; // 画像にするとき、記録を重ねない
 window.onerror=(m,s,l)=>log('ERR '+m+' '+s+':'+l); window.addEventListener('unhandledrejection',e=>log('REJ '+(e.reason&&e.reason.stack||e.reason)));
 </script>
 <script type="module">

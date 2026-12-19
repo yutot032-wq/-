@@ -36,14 +36,15 @@ export function newState() {
   }
   const now = Date.now();
   for (const c of INITIAL_TOWN) {
-    state.town.cells.push(newCell(state, c.type, c.x, c.y, { owner: c.owner || null, worker: c.worker || null, product: c.product || null, movedIn: c.owner ? now : null }));
+    state.town.cells.push(newCell(state, c.type, c.x, c.y, { residents: (c.residents || []).map((id) => ({ id, movedIn: now, gifts: [] })), worker: c.worker || null, product: c.product || null }));
   }
   return state;
 }
 
-// 街に置くもの1つ。owner=家の持ち主 / worker=店の店員 / movedIn=住みはじめた時刻（家具は住んだ日数で増える）
+// 街に置くもの1つ。worker=店の店員 / residents=家の住人（1軒に3体まで。1体に1部屋）
+// 住人1体ぶん: { id, movedIn=住みはじめた時刻（家具は住んだ日数で増える）, gifts=贈られた家具 }
 export function newCell(state, type, x, y, extra = {}) {
-  return { uid: state.town.nextUid++, type, x, y, owner: null, worker: null, product: null, stock: 0, progress: 0, last: Date.now(), movedIn: null, gifts: [], ...extra };
+  return { uid: state.town.nextUid++, type, x, y, residents: [], worker: null, product: null, stock: 0, progress: 0, last: Date.now(), ...extra };
 }
 
 export function zukanEntry(state, id) {
@@ -88,12 +89,18 @@ function normalize(data) {
   state.humans = Object.fromEntries(Object.entries(state.humans || {}).map(([k, v]) => [HUMAN_IDS[k] || k, v]));
   const now = Date.now();
   for (const c of state.town.cells) {
-    c.gifts ??= [];
     c.worker ??= null;
+    c.residents ??= [];
     const kind = BUILDING_BY_ID[c.type]?.kind;
     // 以前のセーブ: 店の「持ち主」は店員に読み替える。家は霊玉を作らなくなった。
     if (kind === 'shop' && c.owner && !c.worker) { c.worker = c.owner; c.owner = null; }
-    if (kind === 'house') { c.stock = 0; if (c.owner) c.movedIn ??= now; }
+    if (kind === 'house') c.stock = 0;
+    // 以前のセーブ: 家の「持ち主1体」は、1人目の住人に読み替える（贈られた家具はその住人の部屋へ）
+    if (kind === 'house' && c.owner) { c.residents.push({ id: c.owner, movedIn: c.movedIn || now, gifts: c.gifts || [] }); delete c.gifts; }
+    if (kind !== 'house') c.residents = [];
+    if (c.gifts && !c.gifts.length) delete c.gifts; // 住人のいない家に置いてある家具だけ、家に残す
+    delete c.owner;
+    delete c.movedIn;
     delete c.furnT;
   }
   state.town.cells = state.town.cells.filter((c) => BUILDING_BY_ID[c.type]);

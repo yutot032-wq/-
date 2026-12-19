@@ -41,18 +41,38 @@ export function cellAt(state, x, y) {
 }
 // 住んでいる家 / 働いている店
 export function homeOf(state, id) {
-  return state.town.cells.find((c) => c.owner === id) || null;
+  return state.town.cells.find((c) => c.residents.some((r) => r.id === id)) || null;
+}
+// その家での、そのIDKの部屋（住人1体ぶんの記録）
+export function roomOf(cell, id) {
+  return (cell && cell.residents.find((r) => r.id === id)) || null;
+}
+// あと何体住めるか
+export function vacancy(cell) {
+  return T.houseMax - cell.residents.length;
 }
 export function jobOf(state, id) {
   return state.town.cells.find((c) => c.worker === id) || null;
 }
-// 家の持ち主を決める（1体につき家は1軒。ほかの家に住んでいたら引っ越す）
-export function assignHome(state, cell, id, now = Date.now()) {
-  if (id) for (const c of state.town.cells) if (c.owner === id && c !== cell) { c.owner = null; c.movedIn = null; }
-  if (cell.owner !== id) {
-    cell.owner = id;
-    cell.movedIn = id ? now : null; // 家具は住んだ日数で増えるので、住みはじめた時刻をおぼえる
-  }
+// 家に住ませる（1体につき家は1軒。ほかの家に住んでいたら引っ越す）。満室なら false。
+// 贈られた家具は、引っ越し先の自分の部屋へ持っていく。住んだ日数は数え直す。
+export function moveIn(state, cell, id, now = Date.now()) {
+  if (roomOf(cell, id)) return true;
+  if (vacancy(cell) <= 0) return false;
+  const old = homeOf(state, id);
+  const gifts = old ? roomOf(old, id).gifts : [];
+  if (old) old.residents = old.residents.filter((r) => r.id !== id);
+  // 住人のいなかった家に残っていた家具は、入ってきた住人の部屋に置く
+  cell.residents.push({ id, movedIn: now, gifts: [...gifts, ...(cell.gifts || [])] });
+  delete cell.gifts;
+  return true;
+}
+// 家から出す。贈られた家具は家に残り、次に入った住人の部屋に置かれる。
+export function moveOut(cell, id) {
+  const room = roomOf(cell, id);
+  if (!room) return;
+  cell.residents = cell.residents.filter((r) => r !== room);
+  if (room.gifts.length) cell.gifts = [...(cell.gifts || []), ...room.gifts];
 }
 // 店の店員を決める（1体につき店は1軒。ほかの店で働いていたら移る）
 export function assignWorker(state, cell, id, now = Date.now()) {
@@ -129,7 +149,7 @@ export function unlockText(state, def) {
   const u = def.unlock;
   if (!u) return null;
   if (u.chapter && !STAGES.filter((s) => s.chapter === u.chapter).every((s) => state.invasion.cleared[s.id])) return `第${u.chapter}章クリアで解放`;
-  if (u.residents && state.town.cells.filter((c) => c.owner).length < u.residents) return `住民${u.residents}体で解放`;
+  if (u.residents && state.town.cells.reduce((n, c) => n + c.residents.length, 0) < u.residents) return `住民${u.residents}体で解放`;
   return null;
 }
 
@@ -160,10 +180,10 @@ function pondCluster(state, x, y) {
   }
   return seen.size;
 }
-// その家が、持ち主の「住みたがる場所」の条件を満たしているか
-export function wishOk(state, cell) {
-  if (!cell || !cell.owner) return false;
-  const w = IDK_BY_ID[cell.owner].wish;
+// その家が、そのIDKの「住みたがる場所」の条件を満たしているか
+export function wishOk(state, cell, id) {
+  if (!cell) return false;
+  const w = IDK_BY_ID[id].wish;
   if (w.type === 'building') return cell.type === w.building;
   if (w.type === 'near') return countNear(state, cell, w.tile, w.dist, !!w.diag) >= w.count;
   if (w.type === 'crossroad') {
@@ -199,14 +219,15 @@ export function townFacts(state) {
   const homeBy = {}; // IDKのid → 住んでいる家
   const jobBy = {}; // IDKのid → 働いている店
   for (const c of cells) {
-    if (c.owner) homeBy[c.owner] = c;
+    for (const r of c.residents) homeBy[r.id] = c;
     if (c.worker) jobBy[c.worker] = c;
   }
   return {
     homeBy, jobBy,
     foodShops: cells.filter((c) => BUILDING_BY_ID[c.type].food && c.worker), // 店員のいる、食べ物の店
     fun: cells.filter((c) => (c.type === 'bathhouse' || c.type === 'cinema') && c.worker), // 営業している銭湯・映画館
-    homes: cells.filter((c) => c.owner),
+    homes: cells.filter((c) => c.residents.length), // 住人のいる家
+    residents: Object.keys(homeBy).length, // 街に住んでいる数
     byType: cells.reduce((m, c) => { (m[c.type] ||= []).push(c); return m; }, {}),
   };
 }
@@ -229,23 +250,25 @@ export function hangoutOf(state, id, facts = townFacts(state), date = new Date()
 }
 
 // ================= 機嫌 =================
-// 機嫌は、いま満たしている条件の数。影響するのは仕事（生産）の速さだけ。戦闘には関係しない。
+// 機嫌は、いま満たしている条件の数（10個）。同居で上がるのは「相性の良い組み合わせ」だけで、ほかの組み合わせに効果は無い。
+// 影響するのは仕事（生産）の速さだけ。戦闘には関係しない。
 export function mood(state, id, facts = townFacts(state)) {
   const def = IDK_BY_ID[id];
   const home = facts.homeBy[id] || null;
   const near = !!home && facts.homes.some((c) => c !== home && Math.abs(c.x - home.x) + Math.abs(c.y - home.y) <= T.friendDistance);
   const hang = def.hangout.tiles.some((t) => (facts.byType[t] || []).some((c) => c !== home));
-  const liked = !!home && (home.gifts || []).some((g) => def.likes.includes(g));
+  const liked = !!home && roomOf(home, id).gifts.some((g) => def.likes.includes(g));
   const items = [
-    { label: `住みたい場所（${def.wish.text}）`, ok: wishOk(state, home) },
+    { label: `住みたい場所（${def.wish.text}）`, ok: wishOk(state, home, id) },
     { label: '食事（食べ物の店が開いている）', ok: facts.foodShops.length > 0 },
     { label: `お気に入りの場所（${def.hangout.text}）`, ok: hang },
     { label: '会話（近くに仲間の家がある）', ok: near },
     { label: '遊び（公園がある）', ok: (facts.byType.park || []).length > 0 },
-    { label: `相性の良い仲間（${IDK_BY_ID[def.friend].name}が街に住んでいる）`, ok: !!facts.homeBy[def.friend] },
+    { label: `相性の良い仲間（${IDK_BY_ID[def.friend].name}が街にいる）`, ok: !!facts.homeBy[def.friend] },
+    { label: `同居（${IDK_BY_ID[def.friend].name}と同じ家）`, ok: !!roomOf(home, def.friend) },
     { label: '好みの家具を贈られた', ok: liked },
     { label: '銭湯（営業している）', ok: facts.fun.some((c) => c.type === 'bathhouse') },
-    { label: '映画館（営業していて、2体以上住んでいる）', ok: facts.fun.some((c) => c.type === 'cinema') && facts.homes.length >= 2 },
+    { label: '映画館（営業中・2体以上住む）', ok: facts.fun.some((c) => c.type === 'cinema') && facts.residents >= 2 },
   ];
   return { level: items.filter((i) => i.ok).length, max: items.length, items };
 }
@@ -304,13 +327,14 @@ export function collectAll(state) {
 }
 
 // ================= 家具（家の個性は少しずつ） =================
-// 家を与えた直後は最低限（寝床だけ）。住んだ日数に応じて、持ち主の好みの家具が1つずつ増える。贈られた家具も置かれる。
-export function daysLived(cell, now = Date.now()) {
-  return cell.owner && cell.movedIn ? Math.floor((now - cell.movedIn) / 86400000) : 0;
+// 部屋は住人ごと。住みはじめた直後は最低限（寝床だけ）。自分の部屋に住んだ日数に応じて、その住人の好みの家具が1つずつ増える。
+// 贈られた家具は、贈った相手の部屋に置かれる。room は住人1体ぶんの記録（roomOf で引く）。
+export function daysLived(room, now = Date.now()) {
+  return room ? Math.floor((now - room.movedIn) / 86400000) : 0;
 }
-export function furnitureOf(cell, now = Date.now()) {
-  const own = cell.owner ? IDK_BY_ID[cell.owner].likes.slice(0, Math.floor(daysLived(cell, now) / T.furnitureDays)) : [];
-  const all = [...own.map((id) => ({ id, gift: false })), ...(cell.gifts || []).map((id) => ({ id, gift: true }))];
+export function furnitureOf(room, now = Date.now()) {
+  const own = IDK_BY_ID[room.id].likes.slice(0, Math.floor(daysLived(room, now) / T.furnitureDays));
+  const all = [...own.map((id) => ({ id, gift: false })), ...room.gifts.map((id) => ({ id, gift: true }))];
   const floor = [];
   const wall = [];
   for (const it of all) {
@@ -322,12 +346,12 @@ export function furnitureOf(cell, now = Date.now()) {
   return { floor, wall };
 }
 // 家具を贈れるか。できないときは理由を返す（できるなら null）。
-export function giftBlock(state, cell, furnitureId) {
-  if (!isHouse(cell)) return '家にだけ贈れる';
+export function giftBlock(state, room, furnitureId) {
+  if (!room) return '住人にだけ贈れる';
   const def = FURNITURE_BY_ID[furnitureId];
   const need = MATERIAL_FACILITY[def.material];
   if (need && !facilityOpen(state, need)) return `${BUILDING_BY_ID[need].name}が要る`;
-  const f = furnitureOf(cell);
+  const f = furnitureOf(room);
   if (def.place === 'floor' ? f.floor.length >= FLOOR_SLOTS : f.wall.length >= WALL_SLOTS) return '置き場がいっぱい';
   return null;
 }

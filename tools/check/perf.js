@@ -17,7 +17,7 @@ export default function({g,ui,frames,tap,log}){
   st.town.cells=[]; const kinds=BUILDINGS.filter(b=>b.kind!=='shop'&&b.kind!=='house').map(b=>b.id); let k=0;
   for(let y=0;y<48;y+=2) for(let x=0;x<48;x++){ if((x*7+y*13)%3) st.town.cells.push(newCell(st,kinds[(k++)%kinds.length],x,y)); }
   const shops=BUILDINGS.filter(b=>b.kind==='shop'&&!b.unique);
-  IDKS.forEach((y,i)=>{ st.town.cells.push(newCell(st,'house',i*2,1,{owner:y.id,movedIn:Date.now()-9e8})); st.town.cells.push(newCell(st,shops[i%shops.length].id,i*2,3,{worker:y.id,stock:3})); });
+  IDKS.forEach((y,i)=>{ st.town.cells.push(newCell(st,'house',i*2,1,{residents:[{id:y.id,movedIn:Date.now()-9e8,gifts:[]}]})); st.town.cells.push(newCell(st,shops[i%shops.length].id,i*2,3,{worker:y.id,stock:3})); });
   for(let i=0;i<120;i++) st.town.cells.push(newCell(st,shops[i%shops.length].id,(i%24)*2,5+2*Math.floor(i/24),{worker:IDKS[i%10].id,stock:2})); // 店を多めに（100体ぶんの負荷の代わり）
   log('街の設置物 '+st.town.cells.length);
   g.go('town'); time('街（全体が見える）',200,step);

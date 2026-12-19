@@ -1,4 +1,4 @@
-// 街（斜め見下ろしのマス目）。設置・移動・撤去、家の持ち主と店の店員の割り当て、品物の受け取り、土地の購入。
+// 街（斜め見下ろしのマス目）。設置・移動・撤去、家の住人（1軒に3体まで）と店の店員の割り当て、品物の受け取り、土地の購入。
 // 住民は時間割どおりに、家・店・食事の店・お気に入りの場所のあいだを歩く。
 import { CONFIG } from '../../data/config.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
@@ -7,8 +7,8 @@ import { ITEM_BY_ID } from '../../data/items.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES, CHAT_LINES, FRIEND_LINES, PLAY_LINES, WEEKDAYS } from '../../data/schedule.js';
 import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
-  activityAt, activityOf, affinityOf, assignHome, assignWorker, baseOf, buyLand, canBuild, canBuyLand, cellAt, collectAll, collectCell, facilityOpen, hangoutOf, holidayText, unlockText,
-  homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, production, productionRate, tickTown, townFacts, townSize,
+  activityAt, activityOf, affinityOf, assignWorker, baseOf, buyLand, canBuild, canBuyLand, cellAt, collectAll, collectCell, facilityOpen, hangoutOf, holidayText, unlockText,
+  homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
 import { TINT, drawIdk, drawItem, drawOrb, drawSky, imagesLoaded, panel, text } from '../draw.js';
 import { diamond, drawBuilding } from '../buildingArt.js';
@@ -31,7 +31,7 @@ export class TownScene {
     this.selected = null; // えらんでいるもの（cell）
     this.buildType = null;
     this.page = 0;
-    this.chooser = null; // 'owner'（家の持ち主）| 'worker'（店の店員）| 'product'
+    this.chooser = null; // 'owner'（家の住人）| 'worker'（店の店員）| 'product'
     this.chooserPage = 0;
     this.confirmRemove = false;
     this.walkers = {}; // 住民 id → { x, y, tx, ty, inside, act, say, sayT }
@@ -217,9 +217,9 @@ export class TownScene {
       this.game.save();
     }
   }
-  // 撤去。持ち主や店員のいる建物は、確認してから。
+  // 撤去。住人や店員のいる建物は、確認してから。
   askRemove(cell) {
-    if (cell.owner || cell.worker) this.confirmRemove = true;
+    if (cell.residents.length || cell.worker) this.confirmRemove = true;
     else this.remove(cell);
   }
   remove(cell) {
@@ -243,10 +243,18 @@ export class TownScene {
     this.game.toast(st.townName ? `街の名前は「${st.townName}」になった` : '街の名前を元に戻した');
     this.game.save();
   }
+  // 家: タップしたIDKを住ませる／すでに住んでいれば出す（3体まで。続けてえらべる）。店: 店員を決める。
   assign(cell, id) {
     const st = this.game.state;
-    if (this.chooser === 'owner') assignHome(st, cell, id);
-    else assignWorker(st, cell, id);
+    if (this.chooser === 'owner') {
+      if (roomOf(cell, id)) moveOut(cell, id);
+      else if (!moveIn(st, cell, id)) { this.game.toast(`この家はいっぱいです（${T.houseMax}体まで）`); return; }
+      this.tick = 1;
+      this.game.sfx('tap');
+      this.game.save();
+      return;
+    }
+    assignWorker(st, cell, id);
     this.chooser = null;
     this.tick = 1;
     this.game.save();
@@ -401,15 +409,16 @@ export class TownScene {
           text(ctx, `${c.stock}`, bx, by + 1, { size: Math.round(14 * z), align: 'center', color: '#fff' });
           if (this.mode === 'view' && !this.chooser && !this.confirmRemove) ui.hit({ x: bx - 20 * z, y: by - 20 * z, w: 40 * z, h: 40 * z }, () => this.collect(c), `受け取る:${c.type}`);
         }
-      } else if (c.owner) {
-        const w = this.walkers[c.owner];
-        if (lit && w && w.inside && !w.moving && w.act !== 'sleep') {
+      } else if (c.residents.length) {
+        // 起きている住人が1体でも中にいれば、窓に明かり。みんな寝ていれば Zzz。
+        const inside = c.residents.map((r) => this.walkers[r.id]).filter((w) => w && w.inside && !w.moving);
+        if (lit && inside.some((w) => w.act !== 'sleep')) {
           ctx.fillStyle = 'rgba(255,211,92,0.22)';
           ctx.beginPath();
           ctx.arc(m.p.x, m.p.y + hh - m.def.height * z * 0.4, hw * 0.75, 0, Math.PI * 2);
           ctx.fill();
         }
-        if (w && w.act === 'sleep' && w.inside) text(ctx, 'Zzz', m.p.x + hw * 0.45, top - 6 * z + Math.sin(this.t * 2) * 3, { size: Math.round(15 * z), color: '#cfe0ff', outline: true });
+        if (inside.length && inside.every((w) => w.act === 'sleep')) text(ctx, 'Zzz', m.p.x + hw * 0.45, top - 6 * z + Math.sin(this.t * 2) * 3, { size: Math.round(15 * z), color: '#cfe0ff', outline: true });
       } else {
         text(ctx, '空き家', m.p.x, top - 4 * z, { size: Math.round(12 * z), align: 'center', color: '#c9c0da', outline: true });
       }
@@ -439,8 +448,8 @@ export class TownScene {
     if (this.confirmRemove) {
       const c = this.selected;
       const def = BUILDING_BY_ID[c.type];
-      const who = idkName(st, c.owner || c.worker);
-      drawConfirm(ctx, `${def.name}を撤去しますか？\n${who}が${c.owner ? '住んでいます' : '働いています'}。`, () => this.remove(c), () => { this.confirmRemove = false; }, '撤去する');
+      const who = c.residents.length ? c.residents.map((r) => idkName(st, r.id)).join('・') : idkName(st, c.worker);
+      drawConfirm(ctx, `${def.name}を撤去しますか？\n${who}が${c.residents.length ? '住んでいます' : '働いています'}。`, () => this.remove(c), () => { this.confirmRemove = false; }, '撤去する');
     }
   }
 
@@ -507,30 +516,41 @@ export class TownScene {
     panel(ctx, bar, { fill: 'rgba(15,10,25,0.93)', radius: 0, stroke: null });
     ui.hit(bar, () => {}, '');
     text(ctx, def.name, 24, 588, { size: 26 });
-    const who = isHouse(cell) ? cell.owner : cell.worker;
-    if (isHouse(cell) || isShop(cell)) {
-      const role = isHouse(cell) ? '持ち主' : '店員';
+    const who = cell.worker;
+    if (isHouse(cell)) {
+      // 家: 住人全員の顔と名前、空きの数
+      const left = vacancy(cell);
+      text(ctx, `住人 ${cell.residents.length} / ${T.houseMax}${left ? `（あと${left}体住める）` : '（満室）'}`, 24 + 8 + def.name.length * 26, 590, { size: 17, bold: false, color: left ? '#6fd08c' : '#ffd35c' });
+      cell.residents.forEach((r, i) => {
+        const y = IDK_BY_ID[r.id];
+        const x = 24 + i * 190;
+        const m = mood(st, r.id, this.facts);
+        drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, name: idkName(st, r.id), color: y.color, x: x + 28, y: 652, r: 26 });
+        text(ctx, idkName(st, r.id), x + 62, 634, { size: 17, maxW: 124 });
+        text(ctx, ACTIVITY_NAMES[activityAt(r.id, !!this.facts.jobBy[r.id])], x + 62, 658, { size: 13, bold: false, color: '#ffd35c', maxW: 124 });
+        text(ctx, `機嫌 ${m.level}/${m.max}`, x + 62, 680, { size: 13, bold: false, color: '#c9c0da', maxW: 124 });
+      });
+      if (!cell.residents.length) text(ctx, `空き家。「住人」でIDKをえらぶと、ここに住む（${T.houseMax}体まで）。`, 24, 640, { size: 18, bold: false, color: '#c9c0da', maxW: 540 });
+    } else if (isShop(cell)) {
+      const role = '店員';
       if (who) {
         const y = IDK_BY_ID[who];
         const act = activityOf(st, who);
         const m = mood(st, who, this.facts);
         drawIdk(ctx, { id: who, form: st.idk[who].form, name: idkName(st, who), color: y.color, x: 50, y: 652, r: 28 });
-        text(ctx, `${role}: ${idkName(st, who)}${isShop(cell) ? `（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}）` : ''}`, 92, 626, { size: 19, maxW: 470 });
+        text(ctx, `${role}: ${idkName(st, who)}（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}）`, 92, 626, { size: 19, maxW: 470 });
         text(ctx, `いま: ${ACTIVITY_NAMES[act]}　機嫌 ${m.level}/${m.max}　休日 ${holidayText(who)}曜`, 92, 654, { size: 15, bold: false, color: '#ffd35c', maxW: 470 });
-        if (isShop(cell) && !production(cell)) {
+        if (!production(cell)) {
           text(ctx, def.effect, 92, 688, { size: 15, bold: false, color: '#bfeaff', maxW: 470 });
-        } else if (isShop(cell)) {
+        } else {
           const p = production(cell);
           const rate = productionRate(st, cell, this.facts);
           const left = cell.stock >= p.cap ? 'いっぱい' : act === 'work' ? `次まで ${Math.ceil((p.time - cell.progress) / rate)}秒` : '勤務時間に作る';
           drawItem(ctx, p.id, 106, 690, 13);
           text(ctx, `${p.name}  ${cell.stock}/${p.cap}　${left}（速さ×${rate.toFixed(2)}）`, 128, 690, { size: 16, color: '#bfeaff', maxW: 430 });
-        } else {
-          const job = jobOf(st, who);
-          text(ctx, job ? `${BUILDING_BY_ID[job.type].name}で働いている` : 'どの店でも働いていない', 92, 688, { size: 15, bold: false, color: '#c9c0da' });
         }
       } else {
-        text(ctx, isHouse(cell) ? '空き家。IDKに与えると、ここに住む。' : def.facility ? `閉店中。店員がいると: ${def.effect}` : '閉店中。店員がいると、勤務している時間だけ品物を作る。', 24, 640, { size: 18, bold: false, color: '#c9c0da', maxW: 540 });
+        text(ctx, def.facility ? `閉店中。店員がいると: ${def.effect}` : '閉店中。店員がいると、勤務している時間だけ品物を作る。', 24, 640, { size: 18, bold: false, color: '#c9c0da', maxW: 540 });
       }
     } else {
       text(ctx, def.kind === 'ground' ? '地面に敷くもの' : 'かざり・施設', 24, 630, { size: 18, bold: false, color: '#c9c0da' });
@@ -538,7 +558,7 @@ export class TownScene {
     const btns = [];
     if (isHouse(cell) || isShop(cell)) {
       btns.push(['中に入る', () => game.go('interior', { uid: cell.uid }), true]);
-      if (isHouse(cell)) btns.push(['持ち主', () => { this.chooser = 'owner'; this.chooserPage = 0; }, true]);
+      if (isHouse(cell)) btns.push(['住人', () => { this.chooser = 'owner'; this.chooserPage = 0; }, true]);
       else btns.push(['店員', () => { this.chooser = 'worker'; this.chooserPage = 0; }, true]);
       if (isShop(cell) && def.products.length > 1) btns.push(['作るもの', () => { this.chooser = 'product'; }, true]);
       if (isShop(cell) && production(cell)) btns.push(['受け取る', () => this.collect(cell), cell.stock > 0]);
@@ -553,7 +573,7 @@ export class TownScene {
     });
   }
 
-  // 家の持ち主・店の店員をえらぶ（IDKが増えてもページで見られる）
+  // 家の住人（3体まで）・店の店員をえらぶ（IDKが増えてもページで見られる）
   drawIdkChooser(ctx) {
     const st = this.game.state;
     const cell = this.selected;
@@ -561,32 +581,37 @@ export class TownScene {
     ui.block(ctx);
     const p = { x: 140, y: 80, w: 1000, h: 570 };
     panel(ctx, p);
-    text(ctx, `${BUILDING_BY_ID[cell.type].name}の${owner ? '持ち主' : '店員'}をえらぶ`, W / 2, p.y + 36, { size: 26, align: 'center' });
-    text(ctx, owner ? '住む家は1体につき1軒。ほかの家に住んでいれば、引っ越します。' : '働く店は1体につき1軒。どの店でも働けますが、相性で速さが変わります（得意1.0・普通0.7・苦手0.4）。', W / 2, p.y + 70, { size: 16, align: 'center', bold: false, color: '#c9c0da' });
+    const left = owner ? vacancy(cell) : 0;
+    text(ctx, `${BUILDING_BY_ID[cell.type].name}の${owner ? '住人' : '店員'}をえらぶ`, W / 2, p.y + 36, { size: 26, align: 'center' });
+    if (owner) text(ctx, left ? `空き あと${left}体（${cell.residents.length} / ${T.houseMax}）` : `満室（${T.houseMax} / ${T.houseMax}）`, p.x + p.w - 30, p.y + 36, { size: 20, align: 'right', color: left ? '#6fd08c' : '#ffd35c' });
+    text(ctx, owner ? `1軒に${T.houseMax}体まで住める。タップで住む／出る。ほかの家に住んでいれば、引っ越します。相性の良い仲間と同居すると機嫌が上がる。` : '働く店は1体につき1軒。どの店でも働けますが、相性で速さが変わります（得意1.0・普通0.7・苦手0.4）。', W / 2, p.y + 70, { size: 16, align: 'center', bold: false, color: '#c9c0da' });
     const ids = ownedIds(st);
     const pages = Math.max(1, Math.ceil(ids.length / CHOOSER_PER_PAGE));
-    const cur = owner ? cell.owner : cell.worker;
+    const cur = cell.worker;
     ids.slice(this.chooserPage * CHOOSER_PER_PAGE, (this.chooserPage + 1) * CHOOSER_PER_PAGE).forEach((id, i) => {
       const y = IDK_BY_ID[id];
       const r = { x: p.x + 30 + (i % 5) * 190, y: p.y + 92 + Math.floor(i / 5) * 178, w: 180, h: 168 };
       const place = owner ? homeOf(st, id) : jobOf(st, id);
-      const here = cur === id;
+      const here = owner ? !!roomOf(cell, id) : cur === id;
+      const full = owner && !here && !left; // 満室で、もう入れない
+      const pal = owner && !here && roomOf(cell, y.friend); // 相性の良い仲間が、この家に住んでいる
       const aff = owner ? null : affinityOf(id, cell.type);
       const good = aff === 'good';
-      panel(ctx, r, { fill: here ? '#3d5048' : '#463c60', stroke: here ? '#ffd35c' : good ? '#6fd08c' : 'rgba(255,255,255,0.25)' });
+      panel(ctx, r, { fill: here ? '#3d5048' : full ? '#2a2438' : '#463c60', stroke: here ? '#ffd35c' : good || pal ? '#6fd08c' : 'rgba(255,255,255,0.25)' });
+      if (pal) text(ctx, '相性◎', r.x + r.w - 8, r.y + 16, { size: 13, align: 'right', color: '#6fd08c' });
       drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: r.x + r.w / 2, y: r.y + 50, r: 34 });
       text(ctx, y.name, r.x + r.w / 2, r.y + 100, { size: 17, align: 'center', maxW: r.w - 8 });
       text(ctx, owner ? `好み: ${y.wish.text}` : `相性: ${AFFINITY_NAMES[aff]}（速さ×${T.affinity[aff]}）`, r.x + r.w / 2, r.y + 124, { size: 12, align: 'center', bold: false, color: good ? '#6fd08c' : aff === 'bad' ? '#ff9a8a' : '#ffd35c', maxW: r.w - 8 });
-      text(ctx, here ? (owner ? 'ここに住んでいる' : 'ここで働いている') : place ? `いまは${BUILDING_BY_ID[place.type].name}` : owner ? '家なし' : '働いていない', r.x + r.w / 2, r.y + 146, { size: 12, align: 'center', bold: false, color: '#c9c0da', maxW: r.w - 8 });
-      ui.hit(r, () => this.assign(cell, id), `${owner ? '持ち主' : '店員'}:${id}`);
+      text(ctx, here ? (owner ? 'ここに住んでいる（タップで出る）' : 'ここで働いている') : place ? `いまは${BUILDING_BY_ID[place.type].name}${owner ? `（${place.residents.length}体）` : ''}` : owner ? '家なし' : '働いていない', r.x + r.w / 2, r.y + 146, { size: 12, align: 'center', bold: false, color: '#c9c0da', maxW: r.w - 8 });
+      if (!full) ui.hit(r, () => this.assign(cell, id), `${owner ? '住人' : '店員'}:${id}`);
     });
     if (pages > 1) {
       ui.button(ctx, { x: p.x + 30, y: p.y + 494, w: 110, h: 56 }, '◀', () => { this.chooserPage = (this.chooserPage + pages - 1) % pages; }, { size: 22 });
       text(ctx, `${this.chooserPage + 1}/${pages}`, p.x + 180, p.y + 522, { size: 18, align: 'center' });
       ui.button(ctx, { x: p.x + 220, y: p.y + 494, w: 110, h: 56 }, '▶', () => { this.chooserPage = (this.chooserPage + 1) % pages; }, { size: 22 });
     }
-    ui.button(ctx, { x: p.x + 420, y: p.y + 494, w: 260, h: 56 }, owner ? '持ち主なしにする' : '店員なしにする', () => this.assign(cell, null), { size: 20, enabled: !!cur, id: 'なしにする' });
-    ui.button(ctx, { x: p.x + 700, y: p.y + 494, w: 260, h: 56 }, 'やめる', () => { this.chooser = null; }, { size: 20 });
+    if (!owner) ui.button(ctx, { x: p.x + 420, y: p.y + 494, w: 260, h: 56 }, '店員なしにする', () => this.assign(cell, null), { size: 20, enabled: !!cur, id: 'なしにする' });
+    ui.button(ctx, { x: p.x + 700, y: p.y + 494, w: 260, h: 56 }, owner ? 'とじる' : 'やめる', () => { this.chooser = null; }, { size: 20 });
   }
 
   drawProductChooser(ctx) {

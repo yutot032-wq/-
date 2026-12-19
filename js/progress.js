@@ -78,8 +78,7 @@ export function refreshRumors(state, rng = Math.random) {
   // 住民が呼ぶ噂は出やすい
   const boost = {};
   for (const c of state.town.cells) {
-    if (!c.owner) continue;
-    for (const id of IDK_BY_ID[c.owner].attracts) boost[id] = (boost[id] || 0) + CONFIG.rumor.residentWeight;
+    for (const r of c.residents) for (const id of IDK_BY_ID[r.id].attracts) boost[id] = (boost[id] || 0) + CONFIG.rumor.residentWeight;
   }
   const pool = rumorPool(state);
   const cands = [];
@@ -218,7 +217,7 @@ function itemHint(state, id, loadoutToo = true) {
   return null;
 }
 export function nextHint(state) {
-  const homeless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.owner === id));
+  const homeless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.residents.some((r) => r.id === id)));
   const jobless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.worker === id));
   const closed = state.town.cells.find((c) => BUILDINGS.find((b) => b.id === c.type)?.kind === 'shop' && !c.worker);
   const target = rumorTarget(state);

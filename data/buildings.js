@@ -1,6 +1,6 @@
 // 街（隠れ里）に置けるもの。数値はすべて仮値。置いたものは、どれも移動・撤去できる。
 // kind: ground=地面に敷くもの / deco=かざり・施設 / house=家 / shop=店
-//   house … IDKが「住む」（1軒につき持ち主1体）。ベッドなど生活の家具がある。
+//   house … IDKが「住む」（1軒に3体まで。部屋は住人ごと）。ベッドなど生活の家具がある。
 //   shop  … IDKが「働く」（1軒につき店員1体）。店員が勤務している時間だけ products のどれか1つを作る。
 //           店員のいない店は閉店。cap は店にためておける数。food: true は食べ物を扱う店（IDKが食事に来る）。
 //           interior は店の中に置かれる設備（data/furniture.js の SHOP_FIXTURES）。
@@ -53,11 +53,11 @@ export const BUILDINGS = [
 ];
 export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
 
-// はじめから街にあるもの（最初の土地は 6×6 マス）。owner は家の持ち主、worker は店の店員、product は作るもの。
+// はじめから街にあるもの（最初の土地は 6×6 マス）。residents は家の住人（1軒に3体まで）、worker は店の店員、product は作るもの。
 export const INITIAL_TOWN = [
   ...[0, 1, 2, 3, 4, 5].map((x) => ({ type: 'road', x, y: 3 })),
-  { type: 'house', x: 0, y: 2, owner: 'kappa' },
-  { type: 'house', x: 1, y: 2, owner: 'jinmenken' },
+  { type: 'house', x: 0, y: 2, residents: ['kappa'] },
+  { type: 'house', x: 1, y: 2, residents: ['jinmenken'] },
   { type: 'candy_shop', x: 2, y: 2, worker: 'kappa', product: 'candy' },
   { type: 'workshop', x: 4, y: 2, worker: 'jinmenken', product: 'flashlight' },
   { type: 'pond', x: 3, y: 1 },
