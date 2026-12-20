@@ -70,6 +70,11 @@ function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost =
 
 // 縁取りつきの画像を、表示する大きさに近い大きさまで縮めたもの（64・128・256…の段階で作り置き）。
 // 500px 四方の絵を毎回小さく描くより速く、縮小もきれいになる。
+// いまの拡大率（回転していても正しく出す。横向きに寝かせたときに絵が粗くならないように）
+function scaleOf(ctx) {
+  const m = ctx.getTransform();
+  return Math.hypot(m.a, m.b);
+}
 function shrunk(o, px) {
   let size = 64;
   while (size < px && size < o.canvas.width) size *= 2;
@@ -239,7 +244,7 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     const o = outlined(img, key, sil, { ghost: !!IDK_BY_ID[id]?.ghost });
     const k = (r * 2.6) / img.width;
     const w = o.canvas.width * k;
-    ctx.drawImage(shrunk(o, w * Math.abs(ctx.getTransform().a)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
+    ctx.drawImage(shrunk(o, w * scaleOf(ctx)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
     ctx.restore();
     return;
   }
@@ -316,7 +321,7 @@ export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = 
     const k = (r * 2.6) / Math.max(img.width, img.height);
     const w = o.canvas.width * k;
     const h = o.canvas.height * k;
-    ctx.drawImage(shrunk(o, w * Math.abs(ctx.getTransform().a)), -w / 2, r * 1.3 - h + o.pad * k, w, h);
+    ctx.drawImage(shrunk(o, w * scaleOf(ctx)), -w / 2, r * 1.3 - h + o.pad * k, w, h);
     ctx.restore();
     return;
   }

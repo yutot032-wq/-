@@ -108,7 +108,8 @@ export class InteriorScene {
       this.facts = townFacts(st);
       this.factsT = this.t;
       const at = new Date();
-      this.guests = def.food ? ownedIds(st).filter((id) => id !== cell.worker && activityAt(id, !!this.facts.jobBy[id], at) === 'lunch' && lunchShopOf(st, id, this.facts) === cell) : [];
+      const free = (id) => ['free', 'holiday'].includes(activityAt(id, !!this.facts.jobBy[id], at));
+      this.guests = def.enter ? ownedIds(st).filter((id) => free(id) && hangoutOf(st, id, this.facts, at) === cell) : def.food ? ownedIds(st).filter((id) => id !== cell.worker && activityAt(id, !!this.facts.jobBy[id], at) === 'lunch' && lunchShopOf(st, id, this.facts) === cell) : [];
     }
     const now = new Date();
     if (this.house && !roomOf(cell, this.sel)) this.sel = cell.residents[0]?.id || null;
@@ -144,6 +145,7 @@ export class InteriorScene {
     const here = act === 'work';
     const guests = this.guests.slice(0, 3);
     const bg = tintedImage(`assets/interior/${cell.type}.png`, this.mode(tod, here || guests.length > 0), 1280);
+    const place = !!def.enter; // 学校・牧場の小屋: 店員はいない。遊びに来た仲間だけが見える
     if (bg) ctx.drawImage(bg, 0, 0, W, H);
     else {
       // 絵が無いときは、壁と床と、種類ごとの設備の仮の絵
@@ -151,7 +153,7 @@ export class InteriorScene {
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#5a5a60';
       ctx.fillRect(0, H * 0.78, W, H * 0.22);
-      def.interior.forEach((id, i) => drawThing(ctx, id, SHOP_FIXTURES[id], W * (0.36 + i * 0.2), H * 0.86, 1.4));
+      (def.interior || []).forEach((id, i) => drawThing(ctx, id, SHOP_FIXTURES[id], W * (0.36 + i * 0.2), H * 0.86, 1.4));
     }
     ctx.fillStyle = `rgba(0,0,0,${DIM})`;
     ctx.fillRect(0, 0, W, H);
@@ -169,12 +171,13 @@ export class InteriorScene {
       else status = '勤務時間外';
       this.states[who] = { act, status };
     }
-    if (!here) text(ctx, who ? '準備中' : '閉店中（店員がいない）', W * 0.5, 110, { size: 30, align: 'center', color: who ? '#f4efe6' : '#ff9a8a', outline: true });
+    if (place) { if (!guests.length) text(ctx, 'いまは誰もいない', W * 0.5, 110, { size: 30, align: 'center', color: '#f4efe6', outline: true }); }
+    else if (!here) text(ctx, who ? '準備中' : '閉店中（店員がいない）', W * 0.5, 110, { size: 30, align: 'center', color: who ? '#f4efe6' : '#ff9a8a', outline: true });
     // 食事に来ている客
     guests.forEach((id, i) => {
       const x = W * GUEST_X[guests.length - 1][i];
       this.person(ctx, id, x, feet - Math.abs(Math.sin(this.t * 3 + i)) * 4, r, -1);
-      text(ctx, 'もぐもぐ', x, feet - r * 2.75, { size: 18, align: 'center', color: '#fff6d8', outline: true });
+      text(ctx, place ? '♪' : 'もぐもぐ', x, feet - r * 2.75, { size: 18, align: 'center', color: '#fff6d8', outline: true });
     });
     // たまっている品物
     const p = production(cell);
@@ -266,6 +269,12 @@ export class InteriorScene {
     const face = (id, x) => drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: STRIP.y + 26, r: 18 });
     const cy = STRIP.y + 27;
     if (!this.house) {
+      if (BUILDING_BY_ID[cell.type].enter) {
+        const g = this.guests.slice(0, 3);
+        g.forEach((id, i) => face(id, 32 + i * 44));
+        text(ctx, g.length ? `遊びに来ている: ${g.map((id) => idkName(st, id)).join('、')}` : 'ここがお気に入りの仲間が、自由時間や休日に遊びに来ます。', 32 + g.length * 44, cy, { size: 20, color: g.length ? '#ffd35c' : '#c9c0da', maxW: 1100 });
+        return;
+      }
       if (!who) { text(ctx, '閉店中。街の画面で「店員」をえらぶと、IDKが働きはじめます。', 16, cy, { size: 20, color: '#ff9a8a' }); return; }
       face(who, 32);
       text(ctx, `店員: ${idkName(st, who)}`, 62, cy, { size: 22, maxW: 250 });

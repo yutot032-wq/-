@@ -605,6 +605,7 @@ export class TownScene {
       text(ctx, def.kind === 'ground' ? '地面に敷くもの（となり合うとつながる）' : `置き物（${def.size}×${def.size}マス）`, 24, 630, { size: 18, bold: false, color: '#c9c0da' });
     }
     const btns = [];
+    if (def.enter) btns.push(['中に入る', () => game.go('interior', { uid: cell.uid }), true]);
     if (isHouse(cell) || isShop(cell)) {
       btns.push(['中に入る', () => game.go('interior', { uid: cell.uid }), true]);
       if (isHouse(cell)) btns.push(['住人', () => { this.chooser = 'owner'; this.chooserPage = 0; }, true]);

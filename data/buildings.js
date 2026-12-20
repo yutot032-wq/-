@@ -26,8 +26,8 @@ export const BUILDINGS = [
   { id: 'park', size: 1, scale: 1.35, name: 'すべり台', kind: 'deco', cost: 40, img: 'obj_slide', color: '#9ad08a' }, // id は以前の「公園」のまま（遊び場として数える）
   { id: 'swing', size: 1, scale: 1.25, name: 'ブランコ', kind: 'deco', cost: 40, img: 'obj_swing', color: '#c0443a' }, // これも遊び場
   { id: 'laundry', size: 2, room: 'room_house_b', name: '物干し場のある家', kind: 'house', cost: 130, img: 'house_laundry', color: '#7a9a7a' }, // id は以前の「物干し場」のまま
-  { id: 'pasture', size: 2, name: '牧場の小屋', kind: 'deco', cost: 60, img: 'barn', color: '#a0483a' },
-  { id: 'school', size: 3, name: '学校', kind: 'deco', cost: 200, img: 'school', color: '#d8c8a8' },
+  { id: 'pasture', size: 2, name: '牧場の小屋', kind: 'deco', enter: true, cost: 60, img: 'barn', color: '#a0483a' },
+  { id: 'school', size: 3, name: '学校', kind: 'deco', enter: true, cost: 200, img: 'school', color: '#d8c8a8' },
   { id: 'house', size: 2, room: 'room_house', name: '家', kind: 'house', cost: 100, img: 'house_normal', color: '#d89a6a' },
   { id: 'old_house', size: 2, room: 'room_old_house', name: '古い家', kind: 'house', cost: 150, img: 'house_old', color: '#8a6a50' },
   { id: 'butcher', size: 2, name: '肉屋', kind: 'shop', cost: 150, img: 'shop_niku', color: '#c97b5a', cap: 12, food: true, products: ['bone_meat'], interior: ['showcase', 'counter', 'shelf'] },
