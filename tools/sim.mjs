@@ -54,7 +54,7 @@ export const SCENARIOS = {
     if (b.bossActive() && b.boss.stun <= 0) b.useItem('bone_meat');
   } },
   kappa: { ids: ['jinmenken', 'zashiki', 'ittan', 'hanako', 'kuchisake'], items: ['cucumber'], play(b, s) {
-    if (b.time < 84) {
+    if (b.time < 88) {
       b.order = 'hold';
       brute(b, { max: 3 });
       if (b.bossActive() && b.boss.x < 520) useOnce(b, s, 'cucumber');
@@ -81,7 +81,7 @@ export const SCENARIOS = {
   } },
   tsuchinoko: { ids: ['kappa', 'zashiki', 'hanako', 'chupacabra', 'bigfoot'], items: ['sake'], play(b) {
     brute(b);
-    if (b.bossActive() && b.boss.stun <= 0 && b.boss.hp < b.boss.maxHp * 0.22) b.useItem('sake');
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.hp < b.boss.maxHp * 0.17) b.useItem('sake');
   } },
   // 壁を保ち、体力が半分を切ったらおとり人形で止めて一気に倒す
   chupacabra: { ids: ['kappa', 'zashiki', 'hanako', 'tsuchinoko', 'kuchisake'], items: ['decoy'], play(b) {
