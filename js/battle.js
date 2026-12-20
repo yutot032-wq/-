@@ -39,6 +39,9 @@ export class Battle {
     this.texts = []; // 浮かぶ文字
     this.sounds = []; // 鳴らしたい音（画面側が取り出す）
     this.cooldowns = {}; // IDKのid → 再出撃までの残り秒
+    this.cooldownMax = {}; // その回の再出撃の長さ（続けて出すと延びる）
+    this.lastDeploy = null;
+    this.streak = 0;
     this.kills = 0;
     this.killed = {}; // 倒した敵の種類 → 数（図鑑用）
     this.allyDeaths = 0;
@@ -194,7 +197,10 @@ export class Battle {
     if (this.deployBlock(id)) return false;
     const def = this.partyById[id];
     this.energy -= def.cost;
-    this.cooldowns[id] = def.redeploy;
+    // 同じIDKを続けて出すと、再出撃までの時間が延びる（ほかのIDKを出すと元に戻る）
+    this.streak = this.lastDeploy === id ? this.streak + 1 : 1;
+    this.lastDeploy = id;
+    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * Math.min(R.repeatMax, 1 + R.repeatAdd * (this.streak - 1));
     const n = def.ability.spawnCount || 1;
     for (let i = 0; i < n; i++) {
       const u = this.makeUnit('ally', def, { defId: id });

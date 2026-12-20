@@ -1,6 +1,7 @@
 // 家・店の中。のぞくと、その時間の行動（寝ている・働いている・食事中・留守）が見える。
-// 店・施設: 内装の絵（assets/interior/{建物のid}.png。1280×720）を画面いっぱいに出す。店員は左、客は右に立つ。
-// 家: 部屋の絵（assets/interior/room_*.png。720×720）を、住人の数だけ横に並べる（最大3部屋）。家具は別の絵として重ねる。
+// 内装の絵の名前は、外観（assets/building）と同じ（data/buildings.js の img。shop_niku・house_normal など）。
+// 店・施設: 内装の絵（1280×720）を画面いっぱいに出す。店員は左、客は右に立つ。
+// 家: 部屋の絵（720×720）を、住人の数だけ横に並べる（最大3部屋）。家具は別の絵として重ねる。
 //     家具は住人それぞれの好みで、自分の部屋に住んだ日数で少しずつ増える。贈った家具は、贈った相手の部屋に置く。
 // 画面下: 家は住人全員、店は店員の顔と名前。
 import { CONFIG } from '../../data/config.js';
@@ -144,7 +145,9 @@ export class InteriorScene {
     const act = who ? activityAt(who, true, now) : null;
     const here = act === 'work';
     const guests = this.guests.slice(0, 3);
-    const bg = tintedImage(`assets/interior/${cell.type}.png`, this.mode(tod, here || guests.length > 0), 1280);
+    const m = this.mode(tod, here || guests.length > 0);
+    // 新しい名前（外観と同じ）の絵が無いあいだだけ、以前の名前（建物のid）の絵を使う
+    const bg = tintedImage(`assets/interior/${def.img}.png`, m, 1280) || tintedImage(`assets/interior/${cell.type}.png`, m, 1280);
     const place = !!def.enter; // 学校・牧場の小屋: 店員はいない。遊びに来た仲間だけが見える
     if (bg) ctx.drawImage(bg, 0, 0, W, H);
     else {
@@ -216,7 +219,7 @@ export class InteriorScene {
       this.states[id] = { act, status };
     }
     const awake = here && act !== 'sleep';
-    const bg = tintedImage(`assets/interior/${def.room}.png`, this.mode(tod, awake), 720);
+    const bg = tintedImage(`assets/interior/${def.img}.png`, this.mode(tod, awake), 720) || tintedImage(`assets/interior/${def.room}.png`, this.mode(tod, awake), 720);
     if (bg) ctx.drawImage(bg, x, y, size, size);
     else {
       ctx.fillStyle = '#8a7c6c';

@@ -465,7 +465,7 @@ export class BattleScene {
         rr(ctx, r.x, r.y, r.w, r.h, 10);
         ctx.clip();
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(r.x, r.y, r.w * (cd / def.redeploy), r.h);
+        ctx.fillRect(r.x, r.y, r.w * (cd / (b.cooldownMax[def.id] || def.redeploy)), r.h);
         ctx.restore();
         text(ctx, `あと${Math.ceil(cd)}秒`, r.x + 42, r.y + r.h / 2, { size: 17, align: 'center', color: '#ffd35c', outline: true });
       } else if (BLOCK_TEXT[block]) {
