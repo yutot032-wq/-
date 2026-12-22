@@ -13,25 +13,36 @@
 //               multiTarget … 射程内の敵をこの数まで同時に攻撃 ／ spawnCount … 1回の出撃で出る数
 //               fullHpHaste … 体力が満タンのとき、攻撃間隔がこの倍率 ／ bonusVsRole {役割: 倍率}
 //               remoteHand, projectile … 演出のみ
+//               rampUp {per, max} … 攻撃するたびに攻撃力が per ずつ上がる（max まで。倒されると元に戻る）
+//               echoHit … 攻撃のあと、この倍率でもう1回当たる（吹き飛ばしは付かない）
+//               altShot {fireMul, sparkMul, stun} … 炎（fireMul 倍）と電気（sparkMul 倍＋stun 秒の足止め）を交互に撃つ
+//               sleepBonus … 自分が眠らせた敵への、自分の攻撃の倍率
+//               lastStrike {mul, stun, knockback} … 倒されるとき、いちばん近い敵に一撃。半々で、足止め（stun 秒）か、吹き飛ばし＋ダメージ（攻撃の mul 倍）
+//   [回復]      secondWind … 体力が尽きたとき、1回の出撃につき一度だけ、最大体力のこの割合で踏みとどまる
+//               revive {delay} … 倒れても delay 秒後に一度だけ全回復して立ち上がる（倒れている間は狙われず、壁にもならない）。回復の上限の例外
 //   [回復]      lifesteal … 与えたダメージのこの割合を回復 ／ regen … 毎秒、最大体力のこの割合を回復
 //               auraHeal {radius, rate} … まわりの味方を毎秒、最大体力の rate ずつ回復（重ならない）
-//   [足止め]    wrap {duration, cooldown, targets} … 敵に巻き付いて止める ／ dashStun … 走り込みの初撃で止める秒数
+//   [足止め]    sleep {duration, cooldown} … cooldown 秒ごとに、いちばん後ろにいる敵を眠らせる（どこにいても届く）
+//               wrap {duration, cooldown, targets} … 敵に巻き付いて止める ／ dashStun … 走り込みの初撃で止める秒数
 //               stunOnHit {duration} … 攻撃が当たると止める
 //   [吹き飛ばし] knockback … 攻撃した敵を後ろへ飛ばす距離(px) ／ knockbackSplash … その範囲
 //   [霊力増加]  energyRegenMul … 場にいる間、霊力の回復が何倍か（同時に1体分だけ有効）／ energyCapAdd … 上限の上乗せ
 //
-// active … 生活の型の名前（図鑑に出すだけ。実際の時間割は life に書く）。day=昼型 / night=夜型 / evening_night=夕方〜夜 / dawn_dusk=夜明けと夕方
+// active … 生活の型の名前（図鑑に出すだけ。実際の時間割は life に書く）。morning=朝型 / day=昼型 / night=夜型 / evening_night=夕方〜夜 / dawn_dusk=夜明けと夕方
 // wish   … 住みたがる場所。type: near（tile が dist マス以内に count 個。diag=斜めも数える）
 //          / building（その種類の建物に住む） / crossroad（道の交差点のとなり） / bigPond（size マス以上つながった池のとなり）
-// shop   … 得意な店（そこで働くと生産が速い）。likes … 好みの家具（住んだ日数に応じて、この順で家に増えていく。data/furniture.js）
+// shop   … 得意な店（そこで働くと生産が速い。2つあるときは並びで書く）。likes … 好みの家具（住んだ日数に応じて、この順で家に増えていく。data/furniture.js）
 // hangout … 自由時間に行くお気に入りの場所（tiles は街に置くものの id。近いほうへ行く）
 // dislike … 苦手な店（そこで働くと生産が遅い）。friend … 相性の良い仲間（街にいると機嫌が少し上がる）
 // life   … 1日の生活。時刻は端末の時刻（0〜23時）。wake=起床 / work=勤務（[開始, 終了] の並び）/ nap=昼寝 / sleep=就寝 / holidays=休日の曜日（0=日…6=土）
 //          勤務時間の途中に食事を1回とる（いちばん長い勤務のまんなかの1時間）。
-// rumorChapter … 侵攻のこの章に入ると噂が出る（0 = 最初からの仲間。1章を越えると腕試しの噂に出る）
-// forms  … [第1, 第2, 第3] 形態。look は見た目の説明（画像を作るときの手がかり）。
+// rumorChapter … 侵攻のこの章に入ると噂が出る（0 = 最初からの仲間。1章を越えると腕試しの噂に出る。6 = 第5章をすべて落としたあと）
+// wide   … 絵の横幅が広い（2匹組）。立体の街の板を絵の幅に合わせる
+// forms  … [第1, 第2, 第3] 形態。look は見た目の説明（画像を作るときの手がかり）。第2形態も ability / abilityText を持てる（無ければ第1形態と同じ）。
 //          第3形態は ability（上書き）、abilityText、statMul（数値の伸び。能力が強いほど小さく）、require を持つ。
 // attracts … 住民になったとき、呼び寄せやすい噂のIDK
+import { TEMP_NAMES } from './names.js';
+
 export const ROLES = {
   wall: { name: '壁', color: '#4a90d9' },
   fast: { name: '速攻', color: '#e8c23a' },
@@ -233,6 +244,103 @@ export const IDKS = [
         ability: { splashRadius: 110 }, statMul: 1.05, require: need('photo', 'recording') },
     ],
   },
+
+  // ================= 追加仕様02（新しい5体） =================
+  {
+    id: 'turbo_baba', name: 'ターボババア', lineage: '都市伝説', role: 'fast',
+    cost: 150, hp: 130, atk: 26, interval: 0.9, range: 'near', speed: 'veryFast', redeploy: 8,
+    size: 'normal', color: '#3a4a8a', tags: [],
+    abilityText: '全IDKで最速。体当たりで敵を少し押し返す',
+    ability: { knockback: 18 },
+    description: '峠道を、車より速く走るおばあさん。追い抜かれるのが何よりきらい。',
+    active: 'morning', food: 'hoshigaki', shop: 'post', rumorChapter: 2, hangout: { tiles: ['road', 'station'], text: '道（走っている）、駅' }, dislike: 'barber', friend: 'jinmenken',
+    life: { wake: 4, work: [[5, 11]], sleep: 20, holidays: [3] },
+    wish: { type: 'near', tile: 'road', dist: 1, count: 1, text: '道路沿い' },
+    likes: ['chabudai', 'yutanpo', 'umeboshi_jar', 'shoe_shelf', 'trophy'],
+    attracts: ['jinmenken', 'kuchisake'],
+    forms: [
+      { name: 'ターボババア', look: '紺のもんぺで走るおばあさん' },
+      { name: 'ジェットババア', look: 'ゴーグルと背中のジェット', abilityText: '全IDKで最速。体当たりがさらに強く押し返す', ability: { knockback: 26 } },
+      { name: '光速ババア', look: '残像を引いて走る、黄色い着物', abilityText: '残像が続いて当たり、体当たりが2回当たる（2回目は威力半分）',
+        ability: { knockback: 26, echoHit: 0.5 }, statMul: 1.05, require: need('photo', 'footprint') },
+    ],
+  },
+  {
+    id: 'suit_gaikotsu', name: TEMP_NAMES.suit_gaikotsu.name, lineage: 'オリジナル', role: 'wall',
+    cost: 220, hp: 380, atk: 18, interval: 1.3, range: 'near', speed: 'slowish', redeploy: 12,
+    size: 'normal', color: '#5a6a8a', tags: [],
+    abilityText: '諦めない。体力が尽きても、一度だけ体力2割で踏みとどまる',
+    ability: { secondWind: 0.2 },
+    description: 'スーツを着た骸骨。定刻どおりに現れ、倒れてもなかなか帰らない。',
+    active: 'day', food: 'can_coffee', shop: 'cityhall', rumorChapter: 2, hangout: { tiles: ['station', 'cityhall'], text: '駅、市役所' }, dislike: 'candy_shop', friend: 'hanako',
+    life: { wake: 6, work: [[8, 20]], sleep: 23, holidays: [0] },
+    wish: { type: 'crossroad', text: '街角（道の交差点）' },
+    likes: ['office_desk', 'file_shelf', 'suit_rack', 'alarm_clock', 'kanyo_plant'],
+    attracts: ['hanako', 'yumeotoko'],
+    forms: [
+      { name: TEMP_NAMES.suit_gaikotsu.name, look: '黒いスーツの骸骨。かばんを持つ' },
+      { name: TEMP_NAMES.suit_gaikotsu.form2, look: '骨が太くなり、目が光る', abilityText: '踏みとどまるときの回復が体力4割になる', ability: { secondWind: 0.4 } },
+      { name: TEMP_NAMES.suit_gaikotsu.form3, look: '緑の肌のゾンビ。紺のスーツに赤いネクタイ', abilityText: '倒れても、10秒後に一度だけ体力を全回復して立ち上がる',
+        ability: { revive: { delay: 10 } }, statMul: 0.85, require: need('photo', 'recording') },
+    ],
+  },
+  {
+    id: 'kinniku_neko', name: TEMP_NAMES.kinniku_neko.name, lineage: 'オリジナル', role: 'power',
+    cost: 300, hp: 300, atk: 46, interval: 1.2, range: 'near', speed: 'normal', redeploy: 12,
+    size: 'normal', color: '#5fc83a', tags: [],
+    abilityText: '攻撃するたびに肩の炎が大きくなり、攻撃力が上がる（最大+50%）',
+    ability: { rampUp: { per: 0.05, max: 0.5 } },
+    description: '筋肉のかたまりのような白ネコ。肩の緑の炎は、気合いで燃えているらしい。',
+    active: 'day', food: 'sasami', shop: 'sawmill', rumorChapter: 3, hangout: { tiles: ['park', 'swing'], text: '遊び場（ブランコで懸垂）' }, dislike: 'craft', friend: 'bigfoot',
+    life: { wake: 6, work: [[9, 17]], sleep: 22, holidays: [0] },
+    wish: { type: 'near', tile: 'park', dist: 2, diag: true, count: 1, text: '遊び場のそば' },
+    likes: ['dumbbell', 'scratch_post', 'sandbag', 'protein_shelf', 'big_mirror'],
+    attracts: ['bigfoot', 'nekoinu'],
+    forms: [
+      { name: TEMP_NAMES.kinniku_neko.name, look: '筋肉質の白ネコ。肩に緑の炎' },
+      { name: TEMP_NAMES.kinniku_neko.form2, look: '緑の炎のボクシンググローブ' },
+      { name: TEMP_NAMES.kinniku_neko.form3, look: '黒い体に緑の炎、炎のバイクに乗る', abilityText: '炎のバイクで足が速くなる。攻撃するたびに攻撃力が上がる（最大+50%）',
+        speed: 'fast', statMul: 1.1, require: need('footprint', 'hair') },
+    ],
+  },
+  {
+    id: 'nekoinu', name: TEMP_NAMES.nekoinu.name, lineage: 'オリジナル', role: 'ranged', wide: true,
+    cost: 320, hp: 150, atk: 50, interval: 1.5, range: 'far', speed: 'slow', redeploy: 14,
+    size: 'normal', color: '#4a9ae8', tags: [],
+    abilityText: '青い炎と電気を交互に飛ばす。炎は強め、電気は弱めで短く足止め',
+    ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 } },
+    description: '白い猫と白い犬の2匹組。2匹で1体ぶん。けんかは、したことがない。',
+    active: 'day', food: 'oyatsu_can', shop: ['fish_shop', 'butcher'], rumorChapter: 4, hangout: { tiles: ['park', 'grass'], text: '遊び場、草むら' }, dislike: 'bathhouse', friend: 'zashiki',
+    life: { wake: 8, work: [[10, 16]], sleep: 21, holidays: [6, 0] },
+    wish: { type: 'near', tile: 'grass', dist: 1, diag: true, count: 1, text: '草むら' },
+    likes: ['bunk_bed', 'kotatsu', 'cat_tower', 'doghouse_shelf', 'twin_bowls'],
+    attracts: ['zashiki', 'kinniku_neko'],
+    forms: [
+      { name: TEMP_NAMES.nekoinu.name, look: '白い猫（青い炎のしっぽ）と白い犬（電気）' },
+      { name: TEMP_NAMES.nekoinu.form2, look: '白い虎と灰色の狼' },
+      { name: TEMP_NAMES.nekoinu.form3, look: '子猫と子犬、その上に炎の虎と電気の狼の精霊', abilityText: '倒されるとき、精霊がいちばん近い敵に最後の一撃（足止めか、吹き飛ばし＋ダメージ）',
+        ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 }, lastStrike: { mul: 2, stun: 2, knockback: 40 } }, statMul: 1.1, require: need('hair', 'recording') },
+    ],
+  },
+  {
+    id: 'yumeotoko', name: '夢の男', lineage: '都市伝説', role: 'ranged',
+    cost: 260, hp: 110, atk: 14, interval: 1.6, range: 'far', speed: 'slow', redeploy: 14,
+    size: 'normal', color: '#7a8ac0', tags: [],
+    abilityText: 'いちばん後ろにいる敵の夢に現れ、眠らせる（足止め）',
+    ability: { projectile: true, sleep: { duration: 3, cooldown: 10 } },
+    description: 'だれの夢にも出てくる、見おぼえのある顔。起きているときに会うと、少し気まずい。',
+    active: 'night', food: 'hot_milk', shop: 'cinema', rumorChapter: 6, hangout: { tiles: ['bench'], text: 'ベンチ（うとうとしている）' }, dislike: 'diner', friend: 'nessie',
+    life: { wake: 20, work: [[22, 5]], sleep: 10, holidays: [0, 1] },
+    wish: { type: 'near', tile: 'bench', dist: 2, diag: true, count: 1, text: 'ベンチのそば' },
+    likes: ['fluffy_bed', 'pillow_pile', 'sheep_plush', 'music_box', 'moon_lamp'],
+    attracts: ['nessie', 'suit_gaikotsu'],
+    forms: [
+      { name: '夢の男', look: 'ナイトキャップとしま模様の寝間着' },
+      { name: '正夢の男', look: '枕を抱え、頭の上に羊', abilityText: '眠らせる間隔が短くなる', ability: { projectile: true, sleep: { duration: 3, cooldown: 8 } } },
+      { name: '獏（ばく）', look: '紺色の獏。星と月が回る', abilityText: '眠っている敵への自分の攻撃が大きくなる（夢を食べる）',
+        ability: { projectile: true, sleep: { duration: 3, cooldown: 8 }, sleepBonus: 2.5 }, statMul: 1.1, require: need('recording', 'photo') },
+    ],
+  },
 ];
 
 export const IDK_BY_ID = Object.fromEntries(IDKS.map((y) => [y.id, y]));
@@ -241,6 +349,6 @@ export const STARTERS = ['jinmenken', 'kappa'];
 // コスト帯（検証機能で、同じ帯どうしの強さを比べる）
 export const COST_BANDS = [
   { name: '低コスト', ids: ['jinmenken', 'kappa', 'zashiki'] },
-  { name: '中コスト', ids: ['kuchisake', 'ittan', 'hanako', 'tsuchinoko', 'chupacabra'] },
-  { name: '高コスト', ids: ['bigfoot', 'nessie'] },
+  { name: '中コスト', ids: ['kuchisake', 'ittan', 'hanako', 'tsuchinoko', 'chupacabra', 'turbo_baba', 'suit_gaikotsu', 'yumeotoko'] },
+  { name: '高コスト', ids: ['bigfoot', 'nessie', 'kinniku_neko', 'nekoinu'] },
 ];

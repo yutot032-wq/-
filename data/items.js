@@ -3,6 +3,8 @@
 // invasion … 侵攻で使ったときの効果。足止めだけ（仕様書14章）。ids=効く人間の種類（省略で全種類）/ radius=先頭の敵からの範囲 / count=先頭から何体 / duration=秒
 // food: true … だれかの好物
 // time … 店で1個作るのにかかる秒数（店員が勤務している時間だけ進む）
+import { TEMP_NAMES } from './names.js';
+
 export const ITEMS = [
   { id: 'bone_meat', name: '骨つき肉', tool: true, invasion: { ids: ['ryoken'], duration: 6, text: '猟犬が骨つき肉に夢中' }, food: true, time: 360, color: '#c97b5a', desc: '人面犬が立ち止まる。人面犬の好物でもある。' },
   { id: 'cucumber', name: 'きゅうり', tool: true, invasion: { ids: ['murabito'], duration: 4, text: '村人がきゅうりに見とれている' }, food: true, time: 360, color: '#6fbf73', desc: '河童の気を引ける。河童の好物でもある。' },
@@ -20,6 +22,12 @@ export const ITEMS = [
   { id: 'tomato_juice', name: 'トマトジュース', food: true, time: 600, color: '#e05a4a', desc: 'チュパカブラの好物。' },
   { id: 'apple', name: 'りんご', food: true, time: 600, color: '#e0404a', desc: 'ビッグフットの好物。' },
   { id: 'salmon', name: '鮭', food: true, time: 840, color: '#f09080', desc: 'ネッシーの好物。' },
+  // 追加仕様02の好物（名前が仮のIDKは data/names.js を見る）
+  { id: 'hoshigaki', name: '干し柿', food: true, time: 600, color: '#e08a3a', desc: 'ターボババアの好物。' },
+  { id: 'can_coffee', name: '缶コーヒー', food: true, time: 600, color: '#8a5a3a', desc: `${TEMP_NAMES.suit_gaikotsu.name}の好物。` },
+  { id: 'sasami', name: 'ささみ', food: true, time: 600, color: '#f0c8b8', desc: `${TEMP_NAMES.kinniku_neko.name}の好物。` },
+  { id: 'oyatsu_can', name: 'おやつ缶', food: true, time: 720, color: '#f0c040', desc: `${TEMP_NAMES.nekoinu.name}の好物。2匹で分ける。` },
+  { id: 'hot_milk', name: 'ホットミルク', food: true, time: 600, color: '#f4efe6', desc: '夢の男の好物。' },
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 

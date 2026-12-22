@@ -151,5 +151,6 @@ export const BUDGET = {
   ability: {
     energyRegenMul: 0.5, energyCapAdd: 0.1, wrap: 0.4, knockback: 0.2, lifesteal: 0.2, splashRadius: 0.35, regen: 0.2,
     flying: 0.1, dash: 0.05, dryAfter: -0.1, stunOnHit: 0.25, dashStun: 0.15, auraHeal: 0.25, multiTarget: 0.4, spawnCount: 0.5, fullHpHaste: 0.1,
+    echoHit: 0.15, rampUp: 0.25, altShot: 0.2, lastStrike: 0.15, sleep: 0.35, sleepBonus: 0.15, secondWind: 0.15, revive: 0.5,
   },
 };

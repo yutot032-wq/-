@@ -41,9 +41,11 @@ function nextStage(state) {
 }
 
 // ---- 噂 ----
+// 噂の出る時期。全部落としたあとは「6」（第5章クリア後に出る噂）
+const rumorChapterNow = (state) => (allCleared(state) ? CHAPTERS.length + 1 : currentChapter(state));
 // 噂に出てくるIDK（いまの章までに解放されたもの。最初の2体は1章を越えると出る）
 function rumorPool(state) {
-  const ch = currentChapter(state);
+  const ch = rumorChapterNow(state);
   return IDKS.filter((y) => (y.rumorChapter >= 1 && y.rumorChapter <= ch) || (y.rumorChapter === 0 && ch >= 2)).map((y) => y.id);
 }
 // まだ仲間になっていない、いちばん早く出会えるIDK（この噂は必ず信憑度最高で1件出る）
@@ -61,7 +63,7 @@ function makeRumor(state, idkId, cred, rng, timed = null) {
     orbs: Math.round(trial.reward.orbs * CONFIG.rumor.rewardMul[cred] * (timed ? timed.rewardMul : 1)),
     text: timed ? timed.text : trial.rumor,
     time: timed ? timed.time : null,
-    chapter: currentChapter(state),
+    chapter: rumorChapterNow(state),
   };
 }
 
@@ -108,7 +110,7 @@ export function refreshRumors(state, rng = Math.random) {
 }
 // 掲示板を開いたとき、噂が無い・時間帯が合わない・章が進んだ、なら作り直す
 export function ensureRumors(state) {
-  const ch = currentChapter(state);
+  const ch = rumorChapterNow(state);
   if (!state.rumors || !state.rumors.length || state.rumors.some((r) => !rumorTimeOk(r.time) || r.chapter !== ch)) refreshRumors(state);
 }
 

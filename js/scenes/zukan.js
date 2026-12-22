@@ -35,13 +35,13 @@ export class ZukanScene {
     IDKS.forEach((y, i) => {
       const z = zukanEntry(st, y.id);
       const o = st.idk[y.id];
-      const r = { x: 30 + (i % 5) * 246, y: 84 + Math.floor(i / 5) * 312, w: 236, h: 300 };
+      const r = { x: 30 + (i % 5) * 246, y: 70 + Math.floor(i / 5) * 215, w: 236, h: 207 }; // 5列×3段（15体）
       panel(ctx, r, { fill: z.seen ? '#2f3a4a' : '#20262e' });
-      drawIdk(ctx, { id: y.id, form: o ? o.form : 1, name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + 104 + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: 66, silhouette: !z.seen });
-      text(ctx, z.seen ? y.name : '？？？', r.x + r.w / 2, r.y + 204, { size: 22, align: 'center', color: z.seen ? '#f4efe6' : '#6a7480' });
+      drawIdk(ctx, { id: y.id, form: o ? o.form : 1, name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + 70 + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: 46, silhouette: !z.seen });
+      text(ctx, z.seen ? y.name : '？？？', r.x + r.w / 2, r.y + 142, { size: 20, align: 'center', color: z.seen ? '#f4efe6' : '#6a7480', maxW: r.w - 12 });
       const pct = zukanPercent(st, y.id);
-      drawBar(ctx, r.x + 30, r.y + 236, r.w - 60, 12, pct / 100, '#6fc3e8');
-      text(ctx, `解明度 ${pct}%`, r.x + r.w / 2, r.y + 270, { size: 17, align: 'center', color: '#bfeaff' });
+      drawBar(ctx, r.x + 30, r.y + 164, r.w - 60, 10, pct / 100, '#6fc3e8');
+      text(ctx, `解明度 ${pct}%`, r.x + r.w / 2, r.y + 188, { size: 16, align: 'center', color: '#bfeaff' });
       if (o) text(ctx, '仲間', r.x + r.w - 12, r.y + 18, { size: 15, align: 'right', color: '#6fd08c' });
       if (z.seen) ui.hit(r, () => { this.open = y.id; }, `図鑑:${y.id}`);
     });

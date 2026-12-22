@@ -62,17 +62,17 @@ export class FormationScene {
     // 仲間の一覧
     text(ctx, '仲間（タップで出撃に入れる／外す）', 30, 262, { size: 20, color: '#ffd35c' });
     IDKS.forEach((d, i) => {
-      const r = { x: 30 + (i % 5) * 150, y: 282 + Math.floor(i / 5) * 130, w: 140, h: 120 };
+      const r = { x: 30 + (i % 8) * 95, y: 282 + Math.floor(i / 8) * 130, w: 89, h: 120 }; // 8列×2段（15体）
       const owned = st.idk[d.id];
       const inParty = st.party.includes(d.id);
       panel(ctx, r, { fill: inParty ? '#3d5048' : '#2a2438', stroke: this.focus === d.id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawIdk(ctx, { id: d.id, form: owned ? owned.form : 1, name: owned ? idkName(st, d.id) : d.name, color: d.color, x: r.x + r.w / 2, y: r.y + 46, r: 32, silhouette: !owned });
+      drawIdk(ctx, { id: d.id, form: owned ? owned.form : 1, name: owned ? idkName(st, d.id) : d.name, color: d.color, x: r.x + r.w / 2, y: r.y + 52, r: 27, silhouette: !owned });
       if (owned) {
-        text(ctx, `Lv${owned.level}`, r.x + 10, r.y + 16, { size: 14, color: '#c9c0da' });
-        drawRoleLabel(ctx, d.role, r.x + 34, r.y + 100, 14);
-        if (inParty) text(ctx, '出撃', r.x + r.w - 10, r.y + 16, { size: 14, align: 'right', color: '#6fd08c' });
+        text(ctx, `Lv${owned.level}`, r.x + 7, r.y + 14, { size: 13, color: '#c9c0da' });
+        drawRoleLabel(ctx, d.role, r.x + 20, r.y + 104, 13);
+        if (inParty) text(ctx, '出撃', r.x + r.w - 6, r.y + 14, { size: 13, align: 'right', color: '#6fd08c' });
         ui.hit(r, () => this.toggleYokai(d.id), `仲間:${d.id}`);
-      } else text(ctx, '？？？', r.x + r.w / 2, r.y + 100, { size: 16, align: 'center', color: '#6a6480' });
+      } else text(ctx, '？？？', r.x + r.w / 2, r.y + 104, { size: 15, align: 'center', color: '#6a6480' });
     });
 
     // 道具

@@ -46,12 +46,12 @@ const TARGETS = [
     goal: s.id === '1-1' ? GOALS.first : GOALS[s.chapter], party: s.id === '1-1' ? STARTERS : null,
   })),
   ...Object.entries(TRIALS).map(([id, t]) => {
-    const chapter = Math.max(1, IDK_BY_ID[id].rumorChapter || 2);
+    const chapter = Math.min(5, Math.max(1, IDK_BY_ID[id].rumorChapter || 2));
     return { kind: 'trial', id, name: `腕試し ${IDK_BY_ID[id].name}`, stage: t, level: t.level, chapter, goal: GOALS.trial, party: null };
   }),
 ];
 // その章までに仲間にできるIDK
-const poolAt = (chapter) => IDKS.filter((y) => y.rumorChapter <= chapter).map((y) => y.id);
+const poolAt = (chapter) => IDKS.filter((y) => Math.min(5, y.rumorChapter) <= chapter).map((y) => y.id); // 第5章のあとに出るIDK（6）は、検証では第5章の仲間として数える
 function unitsOf(ids, level) {
   return ids.map((id) => buildUnit(id, { count: 1, level: Math.min(CONFIG.growth.maxLevel, level), form: formAt(level) }));
 }
@@ -207,6 +207,7 @@ for (const band of COST_BANDS) {
   }
 }
 const allowed = new Set(['dryAfter', 'dryDamageMul', 'dash', 'flying', 'splashRadius', 'hop', 'multiTarget', 'spawnCount', 'fullHpHaste', 'bonusVsRole', 'remoteHand', 'projectile',
+  'rampUp', 'echoHit', 'altShot', 'sleepBonus', 'lastStrike', 'secondWind', 'revive', 'sleep',
   'lifesteal', 'regen', 'auraHeal', 'wrap', 'dashStun', 'stunOnHit', 'knockback', 'energyRegenMul', 'energyCapAdd']);
 for (const y of [...IDKS, ...HUMANS]) {
   for (const ab of [y.ability, ...(y.forms || []).map((f) => f.ability)]) {

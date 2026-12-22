@@ -109,6 +109,38 @@ export const SCENARIOS = {
       b.order = boss.stateTimer > 2.5 ? 'advance' : 'hold';
     }
   } },
+  // ---- 追加仕様02 ----
+  // 一反木綿（速攻役）を出して巻き付かせる。壁を切らさず、朧車に触れさせない
+  turbo_baba: { ids: ['kappa', 'zashiki', 'ittan', 'hanako', 'kuchisake'], require: ['ittan'], items: [], play(b) {
+    if (b.allyCount('kappa') < 2) b.deploy('kappa');
+    if (b.time > 20 && b.allyCount('ittan') < 2) b.deploy('ittan');
+    brute(b);
+  } },
+  // 一度立ち上がらせたら、地酒で止めて30秒以内に倒しきる
+  suit_gaikotsu: { ids: ['kappa', 'zashiki', 'hanako', 'kuchisake', 'ittan'], items: ['sake'], play(b) {
+    brute(b);
+    if (b.bossActive() && b.boss.windUsed && b.boss.stun <= 0) b.useItem('sake');
+  } },
+  // 遠距離なしで60秒以内。あらわれたら、おとり人形で止めて一気に
+  kinniku_neko: { ids: ['kappa', 'kuchisake', 'tsuchinoko', 'chupacabra', 'ittan'], items: ['decoy'], play(b) {
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0 && b.time - b.bossSpawnTime > 4) b.useItem('decoy');
+  } },
+  // 水に関わる仲間なし。同じ種類を2体並べたまま倒す
+  nekoinu: { ids: ['zashiki', 'hanako', 'tsuchinoko', 'chupacabra', 'bigfoot'], items: ['bone_meat'], play(b) {
+    if (b.bossActive() && b.allyCount('hanako') < 2) b.deploy('hanako');
+    if (b.bossActive() && b.allyCount('chupacabra') < 2) b.deploy('chupacabra');
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0) b.useItem('bone_meat');
+  } },
+  // 同時に4体まで。3体眠らされる前に、音波装置で止めて倒す
+  yumeotoko: { ids: ['kappa', 'hanako', 'chupacabra', 'tsuchinoko', 'nekoinu'], items: ['sonic'], play(b) {
+    if (b.allyCount() < 4) {
+      if (!b.allyCount('kappa')) b.deploy('kappa');
+      else if (b.energy > 250 || b.bossActive()) pick(b, ['nekoinu', 'hanako', 'chupacabra', 'tsuchinoko']);
+    }
+    if (b.bossActive() && b.boss.stun <= 0) b.useItem('sonic');
+  } },
 };
 
 function run(id, { levelAdd = 2, seed = 1, ids } = {}) {

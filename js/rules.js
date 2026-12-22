@@ -130,7 +130,45 @@ export const RULE_TYPES = {
       if (r.t > r.seconds) setBroken(r);
     },
   },
+  // ボスが、決まった種類の足止め（巻き付きなど）を受けると達成
+  bossStunBy: {
+    init: 'pending',
+    onBossStun(r, b, kind) { if (kind === r.stunKind) setOk(r); },
+  },
+  // 決まった役割・属性の仲間を1体以上出すと達成
+  needDeploy: {
+    init: 'pending',
+    onDeploy(r, b, def) { if (matches(r, def)) setOk(r); },
+  },
+  // ボスが一度立ち上がってから、時間内にもう一度倒す
+  reviveWindow: {
+    init: 'pending',
+    onBossRevive(r, b) { r.since = b.time; },
+    tick(r, b) { if (r.since != null && b.bossActive() && b.time - r.since > r.seconds) setBroken(r); },
+    onBossDefeated(r) { if (r.since != null) setOk(r); else setBroken(r); },
+    detail: (r, b) => (r.since != null && r.status !== 'broken' ? `あと${Math.max(0, Math.ceil(r.seconds - (b.time - r.since)))}秒` : ''),
+  },
+  // 同じ種類の仲間を count 体、場に並べた状態で倒す
+  pairOnKill: {
+    init: 'pending',
+    onBossDefeated(r, b) { if (hasPair(b, r.count)) setOk(r); else setBroken(r); },
+    detail: (r, b) => (hasPair(b, r.count) ? '並んでいる' : 'まだ並んでいない'),
+  },
+  // ボスに眠らされた仲間が、合計 max 体になると失敗
+  maxSlept: {
+    init: 'ok',
+    onAllySlept(r) {
+      r.count = (r.count || 0) + 1;
+      if (r.count >= r.max) setBroken(r);
+    },
+    detail: (r) => `${r.count || 0}体`,
+  },
 };
+function hasPair(b, count = 2) {
+  const n = {};
+  for (const u of b.units) if (u.alive && u.side === 'ally' && u.down <= 0 && (n[u.defId] = (n[u.defId] || 0) + 1) >= count) return true;
+  return false;
+}
 
 export function initRules(defs) {
   return defs.map((d) => ({ ...d, status: RULE_TYPES[d.type].init }));

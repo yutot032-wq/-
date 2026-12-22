@@ -40,7 +40,7 @@ export const SE_RULES = {
 export const ATTACK_SE_DEFAULT = 'melee_hit';
 export const ATTACK_SE = {
   // 霊力弾
-  hanako: 'ranged_spirit', zashiki: 'ranged_spirit', kagakusha: 'ranged_spirit',
+  hanako: 'ranged_spirit', zashiki: 'ranged_spirit', kagakusha: 'ranged_spirit', nekoinu: 'ranged_spirit', yumeotoko: 'ranged_spirit',
   // 弓矢
   ryoshi: 'ranged_arrow', kisha: 'ranged_arrow',
   // スラッシュ

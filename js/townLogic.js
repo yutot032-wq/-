@@ -2,7 +2,7 @@
 // IDKが増えても重くならないよう、生活は「いまの時刻 → 行動」を時間割から引くだけにしてある（積み上げる数値は持たない）。
 import { CONFIG } from '../data/config.js';
 import { BUILDING_BY_ID } from '../data/buildings.js';
-import { IDK_BY_ID } from '../data/idk.js';
+import { IDKS, IDK_BY_ID } from '../data/idk.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, MATERIAL_FACILITY } from '../data/furniture.js';
 import { LUNCH_HOURS, WEEKDAYS } from '../data/schedule.js';
@@ -186,7 +186,8 @@ export function dutySeconds(id, t0, t1) {
 // 'good'=得意 / 'normal'=普通 / 'bad'=苦手
 export function affinityOf(id, shopType) {
   const def = IDK_BY_ID[id];
-  return def.shop === shopType ? 'good' : def.dislike === shopType ? 'bad' : 'normal';
+  const good = Array.isArray(def.shop) ? def.shop.includes(shopType) : def.shop === shopType; // 得意な店が2つあるIDKもいる
+  return good ? 'good' : def.dislike === shopType ? 'bad' : 'normal';
 }
 // その施設が建っていて、店員がいるか（施設の効果は、これが true のときだけ出る）
 export function facilityOpen(state, type) {
@@ -295,6 +296,13 @@ export function hangoutOf(state, id, facts = townFacts(state), date = new Date()
   return nearest(spots, base);
 }
 
+// 相性の良い仲間。自分が選んだ相手と、自分を選んでいる相手の両方（組み合わせは、おたがいさま）
+const FRIENDS = {};
+for (const y of IDKS) { (FRIENDS[y.id] ||= new Set()).add(y.friend); (FRIENDS[y.friend] ||= new Set()).add(y.id); }
+export const friendsOf = (id) => [...(FRIENDS[id] || [])];
+export const isFriend = (a, b) => !!FRIENDS[a] && FRIENDS[a].has(b);
+const friendNames = (id) => friendsOf(id).map((f) => IDK_BY_ID[f].name).join('か');
+
 // ================= 機嫌 =================
 // 機嫌は、いま満たしている条件の数（10個）。同居で上がるのは「相性の良い組み合わせ」だけで、ほかの組み合わせに効果は無い。
 // 影響するのは仕事（生産）の速さだけ。戦闘には関係しない。
@@ -310,8 +318,8 @@ export function mood(state, id, facts = townFacts(state)) {
     { label: `お気に入りの場所（${def.hangout.text}）`, ok: hang },
     { label: '会話（近くに仲間の家がある）', ok: near },
     { label: '遊び（すべり台かブランコがある）', ok: (facts.byType.park || []).length > 0 },
-    { label: `相性の良い仲間（${IDK_BY_ID[def.friend].name}が街にいる）`, ok: !!facts.homeBy[def.friend] },
-    { label: `同居（${IDK_BY_ID[def.friend].name}と同じ家）`, ok: !!roomOf(home, def.friend) },
+    { label: `相性の良い仲間（${friendNames(id)}が街にいる）`, ok: friendsOf(id).some((f) => !!facts.homeBy[f]) },
+    { label: `同居（${friendNames(id)}と同じ家）`, ok: friendsOf(id).some((f) => !!roomOf(home, f)) },
     { label: '好みの家具を贈られた', ok: liked },
     { label: '銭湯（営業している）', ok: facts.fun.some((c) => c.type === 'bathhouse') },
     { label: '映画館（営業中・2体以上住む）', ok: facts.fun.some((c) => c.type === 'cinema') && facts.residents >= 2 },

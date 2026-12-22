@@ -24,7 +24,7 @@ const PANEL_Y = 528;
 const SLOT = { x: 216, y: 534, w: 204, h: 86, gap: 8 };
 const slotRect = (col, row) => ({ x: SLOT.x + col * (SLOT.w + SLOT.gap), y: SLOT.y + row * (SLOT.h + SLOT.gap), w: SLOT.w, h: SLOT.h });
 const KIND_COLORS = { weak: '#9fe0ff', taboo: '#ff9a8a', manner: '#ffd35c' };
-const STUN_MARKS = { sleep: 'Zzz…', happy: '♪', distract: '夢中', flinch: 'ひるみ', wrap: '' };
+const STUN_MARKS = { sleep: 'Zzz…', dream: 'Zzz…', happy: '♪', distract: '夢中', flinch: 'ひるみ', wrap: '' };
 const BLOCK_TEXT = { same: `場に${R.sameMax}体まで`, full: '場がいっぱい' };
 // 背景の色（画像 assets/bg/{id}.png が無いとき）: [空の上, 空の下, 地面]
 const BG = {
@@ -316,6 +316,18 @@ export class BattleScene {
         continue;
       }
 
+      if (u.down > 0) {
+        // 倒れて、立ち上がるのを待っている（横になって半透明。敵は素通りする）
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.translate(u.x, L.groundY + u.yOff - u.radius * 0.45);
+        ctx.rotate(-facing * Math.PI / 2);
+        drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
+        ctx.restore();
+        text(ctx, `あと${Math.max(1, Math.ceil(u.down))}秒で立ち上がる`, u.x, L.groundY + u.yOff - u.radius * 1.5, { size: 15, align: 'center', color: '#b8f0c8', outline: true });
+        continue;
+      }
+
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.beginPath();
       ctx.ellipse(u.x, L.groundY + u.yOff + 2, u.radius * 0.8, 6, 0, 0, Math.PI * 2);
@@ -325,7 +337,7 @@ export class BattleScene {
       if (u.hitFlash > 0 && Math.floor(this.t * 30) % 2 === 0) ctx.globalAlpha = 0.35; // 被弾時の点滅
       ctx.translate(u.x + facing * atkP * 8, y);
       ctx.rotate(facing * atkP * 0.28); // 攻撃時の前傾
-      if (u.stunKind === 'sleep') ctx.scale(1 + Math.sin(this.t * 2) * 0.04, 1 - Math.sin(this.t * 2) * 0.04); // 睡眠時の伸縮
+      if (u.stunKind === 'sleep' || u.stunKind === 'dream') ctx.scale(1 + Math.sin(this.t * 2) * 0.04, 1 - Math.sin(this.t * 2) * 0.04); // 睡眠時の伸縮
       if (u.dashing && u.moving) {
         ctx.strokeStyle = 'rgba(255,255,255,0.6)';
         ctx.lineWidth = 3;
@@ -357,6 +369,7 @@ export class BattleScene {
       if (u.hp < u.maxHp || u.isBoss) {
         drawBar(ctx, u.x - u.radius + 8, top, u.radius * 2 - 8, 5, u.hp / u.maxHp, u.side === 'ally' ? '#6fd08c' : '#e0607e');
       }
+      if (u.ramp > 0) text(ctx, `炎+${Math.round(u.ramp * 100)}%`, u.x + u.radius, top - 6, { size: 13, align: 'center', color: '#9dff6a', outline: true });
       if (u.dry) text(ctx, '乾', u.x + u.radius, top - 6, { size: 14, align: 'center', color: '#ffd35c', outline: true });
       if (u.isBoss) text(ctx, u.name, u.x, top - 14, { size: 18, align: 'center', color: '#ffb0a0', outline: true });
       if (u.isBoss && u.state === 'surfaced') text(ctx, `あと${Math.max(0, Math.ceil(u.stateTimer))}秒で潜る`, u.x, top - 38, { size: 16, align: 'center', color: '#9fe0ff', outline: true });

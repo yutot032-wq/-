@@ -34,6 +34,11 @@
 //   knockCall        … ちょうど knocks 回たたいて呼ぶと達成
 //   noDoorBreak      … 呼び出す前に扉（ねぐら）を壊すと失敗
 //   noLoneFront      … 前線に仲間が1体だけの状態が seconds 秒続くと失敗
+//   bossStunBy       … ボスが stunKind（wrap=巻き付き など）の足止めを受けると達成
+//   needDeploy       … role か tag に当てはまる仲間を1体以上出すと達成
+//   reviveWindow     … ボスが一度立ち上がってから seconds 秒以内に倒すと達成（ボスは ability.secondWind を持つ）
+//   pairOnKill       … 同じ種類の仲間を count 体、場に並べた状態で倒すと達成
+//   maxSlept         … ボスに眠らされた仲間が合計 max 体になると失敗
 //
 // spawn（手下の出現）: firstDelay 秒後から interval 秒ごと。1体出るたび accel 倍して minInterval まで縮む。
 //   table の weight は出やすさ、from は開戦から何秒後に解禁か。
@@ -253,6 +258,107 @@ export const TRIALS = {
       { kind: 'manner', type: 'itemTiming', item: 'camera', state: 'surfaced', window: 4,
         text: '首を出した瞬間にカメラを使う',
         trace: 'ぶれた写真ばかりのアルバム。首を出した直後の数秒が、唯一のシャッターチャンスだ。' },
+    ],
+  },
+  // ================= 追加仕様02（新しい5体） =================
+  turbo_baba: {
+    level: 10, danger: 3, reward: { orbs: 360 },
+    rumor: '夜の峠道で、車を追い抜いていくおばあさんがいるらしい。',
+    site: { name: '夜の峠道', spots: ['カーブミラー', 'ガードレール', '道ばたの祠', 'トンネルの入口', '自動販売機'] },
+    nestName: 'ねぐら', nestHp: 700,
+    bossTrigger: { type: 'time', seconds: 30 },
+    boss: { hp: 3400, atk: 34, interval: 0.9, range: 'near', speed: 'fast', size: 'normal', ability: { knockback: 18 } },
+    spawn: { firstDelay: 5, interval: 7, minInterval: 4.5, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 40)] },
+    rules: [
+      { kind: 'weak', type: 'bossStunBy', stunKind: 'wrap',
+        text: '一反木綿に巻き付かれると止まる',
+        trace: 'ガードレールに白い布の切れはし。風で飛んできた布にからまって、派手に転んだあとがある。' },
+      { kind: 'taboo', type: 'carHits', max: 2,
+        text: '朧車に2回触れさせない（追い抜かれない）',
+        trace: '道ばたに「追い抜き禁止」の手書きの札。追い抜くと、勝ったと思って帰ってしまうらしい。' },
+      { kind: 'manner', type: 'needDeploy', role: 'fast',
+        text: '速攻役の仲間を1体以上出して、競走に付き合ってから倒す',
+        trace: '路面に、並んで走った2本のすじ。いっしょに走ってくれる相手を、ずっと探しているようだ。' },
+    ],
+  },
+  suit_gaikotsu: {
+    level: 12, danger: 3, reward: { orbs: 430 },
+    rumor: '終電のあとの駅のベンチに、スーツ姿の、やけに白くて細い人が座っているらしい。',
+    site: { name: '終電のあとの駅', spots: ['ベンチ', '改札', '自動販売機', '忘れ物の棚', '時刻表'] },
+    nestName: 'ねぐら', nestHp: 750,
+    bossTrigger: { type: 'time', seconds: 35 },
+    boss: { hp: 3600, atk: 30, interval: 1.3, range: 'near', speed: 'slowish', size: 'normal', ability: { secondWind: 0.35 } },
+    spawn: { firstDelay: 5, interval: 7, minInterval: 4.5, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 35)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'sake', effect: { kind: 'stun', stunKind: 'distract', duration: 14 },
+        text: '地酒で一杯付き合うと動きが鈍る',
+        trace: 'ベンチに、おちょこが2つ。だれかと一杯やるのを、楽しみにしているらしい。' },
+      { kind: 'taboo', type: 'banDeploy', tag: 'large',
+        text: '大型の仲間を出さない（威圧は失礼）',
+        trace: '「威圧的な態度はご遠慮ください」の貼り紙。やけに、ていねいな字だ。' },
+      { kind: 'manner', type: 'reviveWindow', seconds: 30,
+        text: '一度立ち上がらせてから、30秒以内にもう一度倒す',
+        trace: '手帳に「一度であきらめない。ただし残業は30秒まで」とある。' },
+    ],
+  },
+  kinniku_neko: {
+    level: 17, danger: 4, reward: { orbs: 720 },
+    rumor: '夜の公園で、鉄棒がひとりでに曲がるほど懸垂をしている、なにかがいるらしい。',
+    site: { name: '夜の公園', spots: ['鉄棒', 'ブランコ', '砂場', '水飲み場', 'ベンチの下'] },
+    nestName: 'ねぐら', nestHp: 950,
+    bossTrigger: { type: 'time', seconds: 40 },
+    boss: { hp: 5200, atk: 38, interval: 1.2, range: 'near', speed: 'normal', size: 'normal', ability: { rampUp: { per: 0.04, max: 0.5 } } },
+    spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 30), BIG(1, 120)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'decoy', effect: { kind: 'stun', stunKind: 'distract', duration: 16 },
+        text: 'おとり人形にじゃれつく',
+        trace: 'ぼろぼろになるまで遊ばれた人形。動くものを見ると、がまんできないらしい。' },
+      { kind: 'taboo', type: 'banDeploy', role: 'ranged',
+        text: '遠距離の仲間を出さない（正々堂々でないと怒る）',
+        trace: '地面に太い字で「正面から来い」。遠くから手を出されるのが、いちばん嫌いなようだ。' },
+      { kind: 'manner', type: 'timeLimit', seconds: 60,
+        text: '炎が最大になる前に、あらわれてから60秒以内に倒す',
+        trace: '焦げたあとが、だんだん大きくなって続いている。長引くほど、手がつけられなくなるらしい。' },
+    ],
+  },
+  nekoinu: {
+    level: 26, danger: 4, reward: { orbs: 1350 },
+    rumor: '原っぱで、青い火の玉と小さな雷が、追いかけっこをしているらしい。',
+    site: { name: '町はずれの原っぱ', spots: ['土管', '草の輪', '古いボール', '水たまり', '切り株'] },
+    nestName: 'ねぐら', nestHp: 1300,
+    bossTrigger: { type: 'time', seconds: 40 },
+    boss: { hp: 9000, atk: 90, interval: 1.5, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 } } },
+    spawn: { firstDelay: 5, interval: 5.5, minInterval: 3.4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(2), MID(3, 15), BIG(1, 60)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'bone_meat', effect: { kind: 'stun', stunKind: 'distract', duration: 14 },
+        text: '骨つき肉で犬が気を取られ、電気が止まる',
+        trace: '骨が1本、きれいになめてある。片方は、食べ物に目がないらしい。' },
+      { kind: 'taboo', type: 'banDeploy', tag: 'water',
+        text: '水に関わる仲間を出さない',
+        trace: '水たまりを、大きくよけて通ったあと。火も電気も、ぬれるのは困るようだ。' },
+      { kind: 'manner', type: 'pairOnKill', count: 2,
+        text: '同じ種類の仲間を2体、場に並べた状態で倒す（コンビにはコンビで）',
+        trace: '足あとが、いつも2つずつ並んでいる。「ふたりぐみ」が、こだわりらしい。' },
+    ],
+  },
+  yumeotoko: {
+    level: 36, danger: 5, reward: { orbs: 2200 },
+    rumor: '町じゅうの者が、同じ顔の男を夢で見たと言っているらしい。',
+    site: { name: '眠れない町', spots: ['公園のベンチ', '布団屋の店先', '時計台', '路地の猫', '閉まった喫茶店'] },
+    nestName: 'ねぐら', nestHp: 1600,
+    bossTrigger: { type: 'time', seconds: 30 },
+    boss: { hp: 14000, atk: 110, interval: 1.6, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, sleep: { duration: 4, cooldown: 14 } } },
+    spawn: { firstDelay: 5, interval: 5, minInterval: 3.2, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(1), MID(3, 10), BIG(2, 50)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'sonic', effect: { kind: 'stun', stunKind: 'flinch', duration: 12 },
+        text: '音波装置の大きな音で目を覚まし、怯む',
+        trace: '目覚まし時計が、全部止めてある。大きな音が、よほど苦手らしい。' },
+      { kind: 'taboo', type: 'maxOnField', max: 4,
+        text: '仲間を同時に5体以上出さない（夢に大勢は入れない）',
+        trace: 'ベンチに「定員4名」の落書き。夢の中は、あまり広くないようだ。' },
+      { kind: 'manner', type: 'maxSlept', max: 3,
+        text: '眠らされた仲間が合計3体になる前に倒す',
+        trace: '地面に「正」の字の書きかけが、3画で止まっている。3人眠らせたら、満足して帰るらしい。' },
     ],
   },
 };

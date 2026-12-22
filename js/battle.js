@@ -86,7 +86,7 @@ export class Battle {
       speed: CONFIG.speed[src.speed],
       radius: CONFIG.size[src.size],
       ab, flying: !!ab.flying, dashing: !!ab.dash,
-      cd: 0.3, wrapCd: 0, stun: 0, stunKind: null, ccImmune: 0, healPool: hp * R.healCapPerSec,
+      cd: 0.3, wrapCd: 0, sleepCd: ab.sleep ? (side === 'ally' ? 2 : ab.sleep.cooldown) : 0, ramp: 0, shot: 0, down: 0, windUsed: false, revived: false, stun: 0, stunKind: null, ccImmune: 0, healPool: hp * R.healCapPerSec,
       age: 0, dry: false, struck: false,
       alive: true, moving: true, hitFlash: 0, atkAnim: 0,
       isBoss: false, isMinion: false, human: false, state: 'normal', stateAge: 0, stateTimer: 0,
@@ -108,16 +108,17 @@ export class Battle {
   // ================= 特殊効果（4種類） =================
   // 足止め。耐性中は効かない。ボスと大型は時間が半分。受けると、切れてから5秒は足止めも吹き飛ばしも受けない。
   stun(target, duration, kind) {
-    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0) return false;
+    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.down > 0) return false;
     if (target.isBoss || target.large) duration *= R.ccBigMul;
     target.stun = duration;
     target.stunKind = kind;
     target.ccImmune = duration + R.ccImmune;
+    if (target.isBoss && this.trial) this.emit('onBossStun', kind);
     return true;
   }
   // 吹き飛ばし。耐性中は効かない。ボスと大型は距離が半分。
   knock(target, dist, dir) {
-    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.stationary) return false;
+    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.stationary || target.down > 0) return false;
     if (target.isBoss || target.large) dist *= R.ccBigMul;
     target.x = clampX(target.x + dir * dist);
     target.ccImmune = R.ccImmune;
@@ -125,7 +126,7 @@ export class Battle {
   }
   // 回復。1体につき毎秒「最大体力の3%」まで。ボスは半分。
   heal(u, amount) {
-    if (!u.alive || amount <= 0) return 0;
+    if (!u.alive || amount <= 0 || u.down > 0) return 0;
     if (u.isBoss) amount *= R.healBossMul;
     const got = Math.min(amount, u.healPool, u.maxHp - u.hp);
     if (got <= 0) return 0;
@@ -485,6 +486,19 @@ export class Battle {
   }
 
   updateUnit(u, dt) {
+    // 倒れて復活を待っている間は、何もしない（狙われず、壁にもならない）。時間が来たら全回復して立ち上がる
+    if (u.down > 0) {
+      u.down -= dt;
+      u.moving = false;
+      if (u.down <= 0) {
+        u.down = 0;
+        u.hp = u.maxHp; // 回復の上限（毎秒3%）の例外。そのぶん素の体力を低くしてある
+        u.cd = 0.5;
+        this.say('立ち上がった！', u.x, L.groundY - 110);
+        this.sounds.push('ok');
+      }
+      return;
+    }
     u.age += dt;
     if (u.ccImmune > 0) u.ccImmune -= dt;
     if (u.ab.dryAfter && !u.dry && u.age >= u.ab.dryAfter) {
@@ -503,6 +517,22 @@ export class Battle {
     if (u.state === 'submerged') { u.moving = false; return; }
     u.cd -= dt;
     if (u.wrapCd > 0) u.wrapCd -= dt;
+    // 眠らせる（足止め）: いちばん後ろにいる相手を、どこにいても眠らせる。足止めの決まり（耐性5秒、ボスと大型は半分）はそのまま
+    if (u.ab.sleep) {
+      u.sleepCd -= dt;
+      if (u.sleepCd <= 0) {
+        let back = null;
+        for (const t of this.units) {
+          if (!t.alive || t.side === u.side || t.down > 0 || t.ccImmune > 0 || t.stunKind === 'happy') continue;
+          if (!back || (u.side === 'ally' ? t.x > back.x : t.x < back.x)) back = t;
+        }
+        if (back && this.stun(back, u.ab.sleep.duration, 'dream')) {
+          u.sleepCd = u.ab.sleep.cooldown;
+          this.say('すやぁ…', back.x, L.groundY - 100);
+          if (u.isBoss && this.trial) this.emit('onAllySlept', back);
+        } else u.sleepCd = 1;
+      }
+    }
     // ボスの号令（手下を呼ぶ）
     if (u.isBoss && !this.trial && this.bossDef.summon) {
       u.summonT -= dt;
@@ -556,7 +586,7 @@ export class Battle {
 
   // u が狙える相手か
   canTarget(u, t) {
-    if (!t.alive || t.side === u.side) return false;
+    if (!t.alive || t.side === u.side || t.down > 0) return false;
     if (u.side === 'ally') {
       if (t === this.nest) {
         // 侵攻のボス戦では、ボスがいる間は砦に攻撃が通らない
@@ -615,22 +645,50 @@ export class Battle {
     if (u.ab.remoteHand) this.effects.push({ type: 'hand', x: target.x, t: 0.45, max: 0.45 });
     if (u.ab.projectile) this.effects.push({ type: 'ball', x: u.x, x2: target.x, t: 0.3, max: 0.3 });
     let dealt = 0;
+    // 炎と電気を交互に撃つ（炎は強め、電気は弱めで短い足止め）
+    const alt = u.ab.altShot;
+    const spark = alt && u.shot++ % 2 === 1;
     for (const t of hits) {
       let amount = u.atk * (1 - R.damageSpread + this.rng() * R.damageSpread * 2); // 攻撃ごとに少しだけばらつく
       if (u.ab.bonusVsRole && t.kind === 'unit' && u.ab.bonusVsRole[t.role]) amount *= u.ab.bonusVsRole[t.role];
+      if (u.ramp) amount *= 1 + u.ramp; // 攻撃するたびに上がった分
+      if (alt) amount *= spark ? alt.sparkMul : alt.fireMul;
+      if (u.ab.sleepBonus && t.stunKind === 'dream') amount *= u.ab.sleepBonus; // 眠っている相手の夢を食べる
       dealt += this.damage(t, amount, u);
+      if (u.ab.echoHit && t.alive) dealt += this.damage(t, amount * u.ab.echoHit, u); // 残像の2回目（吹き飛ばしは1回分だけ）
+      if (spark && t.alive && t.kind === 'unit') this.stun(t, alt.stun, 'flinch');
       this.effects.push({ type: 'hit', x: t.x - dir * Math.min(t.radius, 30), y: L.groundY - t.radius, t: 0.18, max: 0.18 });
       if (!t.alive || t.kind !== 'unit') continue;
       if (u.ab.knockback) this.knock(t, u.ab.knockback, dir);
       if (u.ab.stunOnHit) this.stun(t, u.ab.stunOnHit.duration, 'flinch');
       if (u.ab.dashStun && first && this.stun(t, u.ab.dashStun, 'flinch')) this.say('ずばっ！', t.x, L.groundY - 110);
     }
+    if (u.ab.rampUp) u.ramp = Math.min(u.ab.rampUp.max, u.ramp + u.ab.rampUp.per);
     if (u.ab.lifesteal && dealt > 0) this.heal(u, dealt * u.ab.lifesteal);
     this.sounds.push(`attack:${u.defId}`); // 攻撃音はキャラごと（data/audio.js の ATTACK_SE）
   }
 
+  // 倒されるときの最後の一撃: いちばん近い敵に、半々で「足止め」か「少し吹き飛ばしてダメージ」。足止め・吹き飛ばしの決まり（耐性5秒など）はそのまま
+  lastStrike(u) {
+    let near = null;
+    for (const t of this.units) {
+      if (t.alive && t.side !== u.side && t.down <= 0 && (!near || Math.abs(t.x - u.x) < Math.abs(near.x - u.x))) near = t;
+    }
+    if (!near) return;
+    const ls = u.ab.lastStrike;
+    this.effects.push({ type: 'ball', x: u.x, x2: near.x, t: 0.3, max: 0.3 });
+    if (this.rng() < 0.5) {
+      this.stun(near, ls.stun, 'flinch');
+      this.say('びりびり！', near.x, L.groundY - 120);
+    } else {
+      this.knock(near, ls.knockback, u.side === 'ally' ? 1 : -1);
+      this.damage(near, u.atk * ls.mul, u);
+      this.say('ぼうっ！', near.x, L.groundY - 120);
+    }
+  }
+
   damage(t, amount, attacker) {
-    if (!t.alive || this.result) return 0;
+    if (!t.alive || this.result || t.down > 0) return 0;
     if (t.dry) amount *= t.ab.dryDamageMul;
     if (t.takenMul) amount *= t.takenMul; // 硬いボス
     if (t.closeWeak && attacker.rangeKey === 'near') amount *= t.closeWeak; // 近づかれると弱いボス
@@ -645,6 +703,26 @@ export class Battle {
     const dealt = Math.min(t.hp, amount);
     t.hp -= amount;
     t.hitFlash = 0.2;
+    if (t.hp <= 0 && t.kind === 'unit') {
+      // 踏みとどまる: 1回の出撃につき一度だけ、体力の一部で立ち続ける
+      if (t.ab.secondWind && !t.windUsed) {
+        t.windUsed = true;
+        t.hp = Math.max(1, Math.round(t.maxHp * t.ab.secondWind));
+        this.say('まだまだ！', t.x, L.groundY - 110);
+        if (t.isBoss && this.trial) this.emit('onBossRevive');
+        return dealt;
+      }
+      // 倒れても、しばらくして一度だけ立ち上がる。倒れた数には数えない（最後に倒れたときだけ数える）
+      if (t.ab.revive && !t.revived) {
+        t.revived = true;
+        t.hp = 0;
+        t.down = t.ab.revive.delay;
+        t.stun = 0;
+        t.stunKind = null;
+        this.say('ばたり…', t.x, L.groundY - 90);
+        return dealt;
+      }
+    }
     if (t.hp <= 0) {
       t.hp = 0;
       t.alive = false;
@@ -666,6 +744,7 @@ export class Battle {
       } else {
         this.allyDeaths++;
         this.emit('onAllyDeath', t, attacker);
+        if (t.ab.lastStrike) this.lastStrike(t);
       }
     }
     return dealt;

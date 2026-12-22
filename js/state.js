@@ -182,8 +182,10 @@ export function buildUnit(id, o) {
     hp: Math.round(def.hp * mul),
     atk: Math.round(def.atk * mul),
     range: (third && f.range) || def.range,
-    ability: third && f.ability ? f.ability : def.ability,
-    abilityText: (third && f.abilityText) || def.abilityText,
+    speed: (o.form >= 2 && f.speed) || def.speed,
+    // 第2・第3形態が自分の能力を持っていれば、それを使う（無ければ第1形態と同じ）
+    ability: (o.form >= 2 && f.ability) || def.ability,
+    abilityText: (o.form >= 2 && f.abilityText) || def.abilityText,
   };
 }
 export function unitDef(state, id) {
@@ -232,7 +234,7 @@ export function timeOfDay(date = new Date()) {
   return 'morning';
 }
 export const TIME_NAMES = { morning: '朝', day: '昼', evening: '夕方', night: '夜' };
-export const ACTIVE_NAMES = { day: '昼', night: '夜', evening_night: '夕方〜夜', dawn_dusk: '夜明けと夕方' };
+export const ACTIVE_NAMES = { morning: '朝', day: '昼', night: '夜', evening_night: '夕方〜夜', dawn_dusk: '夜明けと夕方' };
 // 時間限定の噂が今の時間帯に合うか
 export function rumorTimeOk(time, tod = timeOfDay()) {
   if (!time) return true;

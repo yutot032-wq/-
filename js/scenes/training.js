@@ -69,15 +69,18 @@ export class TrainingScene {
 
     // 仲間の一覧
     const ids = ownedIds(st);
+    // 仲間が増えたら、段の高さを詰めて画面に収める（15体で8段）
+    const rowH = Math.min(104, Math.floor((650 - 72) / Math.ceil(ids.length / 2)));
+    const tight = rowH < 100;
     ids.forEach((id, i) => {
       const d = IDK_BY_ID[id];
       const o = st.idk[id];
-      const r = { x: 24 + (i % 2) * 200, y: 72 + Math.floor(i / 2) * 104, w: 190, h: 98 };
+      const r = { x: 24 + (i % 2) * 200, y: 72 + Math.floor(i / 2) * rowH, w: 190, h: rowH - 6 };
       panel(ctx, r, { fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawIdk(ctx, { id, form: o.form, name: idkName(st, id), color: d.color, x: r.x + 46, y: r.y + 48, r: 30 });
-      text(ctx, d.name, r.x + 88, r.y + 28, { size: 16, maxW: r.w - 92 });
-      text(ctx, `Lv${o.level}`, r.x + 88, r.y + 56, { size: 20, color: '#9fe0ff' });
-      if (o.count > 1) text(ctx, `×${o.count}`, r.x + 88, r.y + 80, { size: 14, color: '#c9c0da', bold: false });
+      drawIdk(ctx, { id, form: o.form, name: idkName(st, id), color: d.color, x: r.x + 46, y: r.y + r.h / 2, r: Math.min(30, r.h * 0.34) });
+      text(ctx, d.name, r.x + 88, r.y + (tight ? 22 : 28), { size: 16, maxW: r.w - 92 });
+      text(ctx, `Lv${o.level}`, r.x + 88, r.y + (tight ? 48 : 56), { size: tight ? 18 : 20, color: '#9fe0ff' });
+      if (o.count > 1) text(ctx, `×${o.count}`, tight ? r.x + 150 : r.x + 88, r.y + (tight ? 48 : 80), { size: 14, color: '#c9c0da', bold: false });
       if (formCheck(st, id).ok) drawBadge(ctx, r.x + r.w - 8, r.y + 8);
       ui.hit(r, () => { this.focus = id; }, `育成:${id}`);
     });
@@ -140,7 +143,7 @@ export class TrainingScene {
     const chk = formCheck(st, id);
     text(ctx, '形態の解放', q.x + 20, q.y + 28, { size: 22, color: '#ffd35c' });
     if (o.form === 1) {
-      text(ctx, `第2形態「${def.forms[1].name}」: レベル${G.form2Level}で解放（体力・攻撃 ×${G.form2Mul}。能力は変わらない）`, q.x + 20, q.y + 64, { size: 17, bold: false, maxW: q.w - 40 });
+      text(ctx, `第2形態「${def.forms[1].name}」: レベル${G.form2Level}で解放（体力・攻撃 ×${G.form2Mul}。${def.forms[1].abilityText || '能力は変わらない'}）`, q.x + 20, q.y + 64, { size: 17, bold: false, maxW: q.w - 40 });
       text(ctx, def.forms[1].look, q.x + 20, q.y + 94, { size: 15, bold: false, color: '#c9c0da', maxW: q.w - 40 });
     } else if (o.form === 2) {
       const f3 = def.forms[2];

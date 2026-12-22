@@ -9,7 +9,7 @@ import { ACTIVITY_NAMES, AFFINITY_NAMES, WEEKDAYS } from '../../data/schedule.js
 import { FRIEND_LINES, IDK_LINES, PLAY_LINES } from '../../data/text.js';
 import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
-  activityAt, activityOf, affinityOf, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
+  activityAt, activityOf, affinityOf, friendsOf, isFriend, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
 import { TINT, drawIdk, drawItem, drawOrb, drawSky, panel, text } from '../draw.js';
@@ -136,7 +136,7 @@ export class TownScene {
         const b = out[j];
         if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > T.chatDistance || Math.random() > 0.4) continue;
         const playing = a.dest && (a.dest.type === 'park' || a.dest.type === 'swing');
-        const friends = a.id && b.id && IDK_BY_ID[a.id].friend === b.id; // 相性の良い仲間は話が弾む
+        const friends = a.id && b.id && isFriend(a.id, b.id); // 相性の良い仲間は話が弾む
         const who = Math.random() < 0.5 ? a : b;
         // ふだんの立ち話は、そのIDKの台詞（data/text.js）。遊んでいるとき・相性の良い仲間どうしは共通の短い言葉
         const lines = playing ? PLAY_LINES : friends ? FRIEND_LINES : IDK_LINES[who.id]?.chat || FRIEND_LINES;
@@ -689,7 +689,7 @@ export class TownScene {
       const place = owner ? homeOf(st, id) : jobOf(st, id);
       const here = owner ? !!roomOf(cell, id) : cur === id;
       const full = owner && !here && !left; // 満室で、もう入れない
-      const pal = owner && !here && roomOf(cell, y.friend); // 相性の良い仲間が、この家に住んでいる
+      const pal = owner && !here && friendsOf(y.id).some((f) => roomOf(cell, f)); // 相性の良い仲間が、この家に住んでいる
       const aff = owner ? null : affinityOf(id, cell.type);
       const good = aff === 'good';
       panel(ctx, r, { fill: here ? '#3d5048' : full ? '#2a2438' : '#463c60', stroke: here ? '#ffd35c' : good || pal ? '#6fd08c' : 'rgba(255,255,255,0.25)' });
