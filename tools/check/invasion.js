@@ -8,7 +8,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog'); g.state.battleTip=true;
   const st=g.state; log('town '+townSize(st)+' chapter '+currentChapter(st));
   tap('人間を攻める'); frames(3); at('chStory'); log('scene '+g.scene.constructor.name+' '+g.scene.id);
-  tap('次へ'); frames(3); at('map');
+  while(g.scene.constructor.name==='StoryScene') tap('次へ'); frames(3); at('map'); // 1回目のタップで残りの行が出て、2回目で次へ
   const auto=(sc)=>{ const b=sc.battle; let n=0; while(!b.result && b.time<480){ sc.update(1/30); if(n++%6===0){ autoPlay(b); for(const it of b.items) b.useItem(it.id); } if(n%900===0) frames(1); if(stop==='battle-'+sc.stage.id && b.time>+(q.get('mid')||40)) at('battle-'+sc.stage.id); } frames(40); return b; };
   for(const s of STAGES){
     // 育てた仲間を用意（その章までに出会える仲間、ステージの目安+4レベル）

@@ -12,7 +12,6 @@ import { ui, drawHeader } from '../ui.js';
 const H = CONFIG.screen.h;
 
 export class MapScene {
-  static layout = 'wide'; // 横幅いっぱいを使う
   constructor(game, args = {}) {
     this.game = game;
     this.t = 0;

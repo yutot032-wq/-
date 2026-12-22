@@ -17,7 +17,7 @@ export default async function({g,ui,frames,tap,at,log,q}){
 
   // 1. 新規開始 → 冒頭の紙芝居 → 案内 → ホーム
   at('title'); tap('はじめる'); frames(3); at('opening'); let pages=0; while(g.scene.constructor.name==='StoryScene'){ tap('次へ'); pages++; }
-  log('冒頭の紙芝居 '+pages+'枚'); at('tutorial'); for(let i=0;i<7;i++) tap('dialog'); frames(2); at('home');
+  log('冒頭の紙芝居 '+pages/2+'枚（1枚につきタップ2回: 残りの行を出す→次へ）'); at('tutorial'); for(let i=0;i<7;i++) tap('dialog'); frames(2); at('home');
   const st=g.state; log('はじめの仲間 '+Object.keys(st.idk).join()+' 霊玉 '+st.orbs);
 
   // 2. 最初の戦闘（1-1。人面犬と河童だけ）

@@ -84,7 +84,7 @@ export function drawOrbs(ctx, n, right, y) {
 // 下に出る会話の窓。タップで act。
 export function drawDialog(ctx, speaker, body, act) {
   ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, act, 'dialog');
-  const r = { x: 140, y: 500, w: 1000, h: 190 };
+  const r = { x: W / 2 - 500, y: 500, w: 1000, h: 190 };
   panel(ctx, r, { fill: 'rgba(20,14,34,0.94)' });
   if (speaker) text(ctx, speaker, r.x + 28, r.y + 30, { size: 22, color: '#ffd35c' });
   wrapText(ctx, body, r.x + 28, r.y + (speaker ? 68 : 40), r.w - 56, 32, { size: 22 });
@@ -94,7 +94,7 @@ export function drawDialog(ctx, speaker, body, act) {
 // 確認の窓（はい／いいえ）
 export function drawConfirm(ctx, message, onYes, onNo, yes = 'はい', no = 'やめる') {
   ui.block(ctx);
-  const r = { x: 340, y: 230, w: 600, h: 250 };
+  const r = { x: W / 2 - 300, y: 230, w: 600, h: 250 };
   panel(ctx, r, { fill: '#2a2438' });
   wrapText(ctx, message, W / 2, r.y + 60, r.w - 60, 34, { size: 24, align: 'center' });
   ui.button(ctx, { x: r.x + 50, y: r.y + 160, w: 230, h: 60 }, yes, onYes, { fill: '#5a4a80' });

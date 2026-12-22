@@ -15,6 +15,8 @@ import { TownScene } from './town.js';
 
 const H = CONFIG.screen.h;
 const HOME = { yaw: 0, pitch: 0.82 };
+// 街の中の場所 → 画面の場所（立体の絵は画面ぜんたいに描いているので、そのぶんずらす）
+const proj = (view, x, y, z) => { const p = view.project(x, y, z, FULL.w, H); if (p) p.x += FULL.x; return p; };
 const MARK = { ok: '#7dff9a', bad: '#ff5a5a', sel: '#ffd35c' };
 
 // この端末で立体の表示（WebGL）が使えるか。一度だけ調べる
@@ -98,7 +100,7 @@ export class Town3DScene extends TownScene {
 
   // ---- 操作 ----
   toGrid(sx, sy) {
-    const p = this.view && this.view.ground(sx, sy, W, H);
+    const p = this.view && this.view.ground(sx - FULL.x, sy, FULL.w, H);
     return p ? { x: Math.floor(p.x), y: Math.floor(p.y) } : { x: -99, y: -99 };
   }
   // マスのまんなか → 画面の場所（建物があれば、その壁の高さあたり）
@@ -107,7 +109,7 @@ export class Town3DScene extends TownScene {
     const c = cellAt(this.game.state, Math.floor(gx), Math.floor(gy));
     const solid = c && BUILDING_BY_ID[c.type].kind !== 'ground';
     const s = c ? sizeOf(c) : 1;
-    return solid ? this.view.project(c.x + s / 2 - n / 2, 0.5, c.y + s / 2 - n / 2, W, H) : this.view.project(gx - n / 2, 0, gy - n / 2, W, H);
+    return solid ? proj(this.view, c.x + s / 2 - n / 2, 0.5, c.y + s / 2 - n / 2) : proj(this.view, gx - n / 2, 0, gy - n / 2);
   }
   onDrag(dx, dy, e = {}) {
     const v = this.view;
@@ -133,7 +135,7 @@ export class Town3DScene extends TownScene {
     const g = this.toGrid(x, y);
     if (this.mode === 'view') {
       // 建物は、屋根や壁をタップしてもえらべる。それ以外は地面のマス
-      this.selected = this.view.pick(x, y, W, H) || cellAt(st, g.x, g.y);
+      this.selected = this.view.pick(x - FULL.x, y, FULL.w, H) || cellAt(st, g.x, g.y);
       if (this.selected) this.game.sfx('tap');
       return;
     }
@@ -206,16 +208,16 @@ export class Town3DScene extends TownScene {
       if (m) marks.push(m);
     }
     v.mark(marks);
-    const dpr = ctx.canvas.width / W;
+    const dpr = ctx.canvas.height / H;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(v.render(Math.round(W * dpr), Math.round(H * dpr)), 0, 0, W, H);
+    ctx.drawImage(v.render(Math.round(FULL.w * dpr), Math.round(H * dpr)), FULL.x, 0, FULL.w, H); // 街は、切り欠きの外側もふくめて画面いっぱいに描く
 
     // ---- 街の上に重ねるもの（吹き出し・Zzz・たまった品物）。どれも常にこちらを向く ----
     for (const w of Object.values(this.walkers)) {
       if (w.inside && !w.moving) continue;
       const zzz = w.act === 'sleep' && !w.moving;
       if (w.sayT <= 0 && !zzz) continue;
-      const p = v.project(w.x - n / 2, 0.78, w.y - n / 2, W, H);
+      const p = proj(v, w.x - n / 2, 0.78, w.y - n / 2);
       if (!p || p.y < 70) continue;
       if (zzz) { text(ctx, 'Zzz', p.x + 10, p.y, { size: 15, color: '#cfe0ff', outline: true }); continue; }
       const bw = Math.max(44, w.say.length * 15 + 16);
@@ -227,7 +229,7 @@ export class Town3DScene extends TownScene {
     for (const b of v.boxes) {
       const c = b.cell;
       if (!(c.stock > 0)) continue;
-      const p = v.project((b.box.min.x + b.box.max.x) / 2, b.box.max.y + 0.35, (b.box.min.z + b.box.max.z) / 2, W, H);
+      const p = proj(v, (b.box.min.x + b.box.max.x) / 2, b.box.max.y + 0.35, (b.box.min.z + b.box.max.z) / 2);
       if (!p || p.y < 80 || p.y > H || p.x < 0 || p.x > W) continue;
       const bob = Math.sin(this.t * 3 + c.uid) * 3;
       const r = 20;

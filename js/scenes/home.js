@@ -3,7 +3,7 @@ import { FULL, W } from '../screen.js';
 import { CONFIG } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { CHAPTERS } from '../../data/stages.js';
-import { TUTORIAL } from '../../data/story.js';
+import { IDK_LINES, TUTORIAL } from '../../data/text.js';
 import { TIME_NAMES, formCheck, idkName, ownedIds, timeOfDay } from '../state.js';
 import { pendingStock, tickTown } from '../townLogic.js';
 import { allCleared, currentChapter, ensureRumors, nextHint } from '../progress.js';
@@ -43,9 +43,9 @@ export class HomeScene {
     const done = allCleared(st);
 
     // 背景: 隠れ里の入口（人間がいなくなると、大都市になっている）
-    drawSky(ctx, tod, 0, 0, W, GROUND);
+    drawSky(ctx, tod, FULL.x, 0, FULL.w, GROUND);
     const night = tod === 'night' || tod === 'evening';
-    const count = done ? 14 : 4 + Object.keys(st.invasion.cleared).length / 3;
+    const count = (done ? 14 : 4 + Object.keys(st.invasion.cleared).length / 3) + Math.floor((W - 1280) / (done ? 30 : 52)); // 横に広い画面では、街なみも右へ延びる
     for (let i = 0; i < count; i++) {
       const h = (done ? 150 : 60) + ((i * 47) % (done ? 190 : 70));
       const x = 430 + i * (done ? 30 : 52);
@@ -63,9 +63,9 @@ export class HomeScene {
     panel(ctx, { x: 430, y: GROUND - 230, w: 334, h: 56 }, { fill: '#e8dcc0', stroke: '#5a4030', radius: 8 });
     text(ctx, st.townName || (done ? CONFIG.title : '隠れ里'), 597, GROUND - 201, { size: 32, align: 'center', color: '#3a2a20', maxW: 320 });
     ctx.fillStyle = '#4a4458';
-    ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillRect(FULL.x, GROUND, FULL.w, H - GROUND);
     ctx.fillStyle = '#5a5468';
-    ctx.fillRect(0, GROUND, W, 10);
+    ctx.fillRect(FULL.x, GROUND, FULL.w, 10);
 
     drawCar(ctx, 230, GROUND + 40, this.t, 1.3);
     // 編成の先頭のIDK
@@ -75,7 +75,7 @@ export class HomeScene {
     const ly = GROUND + 4 + Math.sin(this.t * 2) * 3;
     drawIdk(ctx, { id: leadId, form: st.idk[leadId].form, name: idkName(st, leadId), color: lead.color, x: lx, y: ly, r: 44, facing: 1 });
     ui.hit({ x: lx - 55, y: ly - 60, w: 110, h: 120 }, () => {
-      this.speech = lead.lines[this.lineIndex++ % lead.lines.length];
+      this.speech = IDK_LINES[leadId].home; // ホームでタップしたときの台詞（data/text.js）
       this.speechT = 3.5;
       game.sfx('tap');
     }, '先頭のIDK');
@@ -86,20 +86,20 @@ export class HomeScene {
     if (this.speechT > 0) {
       const r = { x: lx - 60, y: ly - 190, w: 380, h: 96 };
       panel(ctx, r, { fill: '#f4efe6', stroke: '#1d1826' });
-      wrapText(ctx, this.speech, r.x + 18, r.y + 30, r.w - 36, 30, { size: 20, color: '#1d1826' });
+      wrapText(ctx, this.speech, r.x + 18, r.y + 30, r.w - 76, 30, { size: 20, color: '#1d1826' });
     }
 
     // 上部: 現在の章と霊玉
     ctx.fillStyle = 'rgba(15,10,25,0.75)';
-    ctx.fillRect(0, 0, W, 60);
+    ctx.fillRect(FULL.x, 0, FULL.w, 60);
     const ch = currentChapter(st);
     text(ctx, done ? '人間のいなくなった世界' : `第${ch}章　${CHAPTERS[ch - 1].name}`, 20, 31, { size: 24 });
-    text(ctx, `いまは${TIME_NAMES[tod]}`, 640, 31, { size: 20, align: 'center', color: '#c9c0da', bold: false });
+    text(ctx, `いまは${TIME_NAMES[tod]}`, W / 2, 31, { size: 20, align: 'center', color: '#c9c0da', bold: false });
     drawOrbs(ctx, st.orbs, W - 20, 31);
 
     // ボタン
     const { canForm, stock, hint: hintText } = this.info;
-    const bx = 830;
+    const bx = W - 450; // ボタンは画面の右端から
     ui.button(ctx, { x: bx, y: 76, w: 420, h: 96 }, '仲間を探す', () => game.go('rumor'), { size: 38, fill: '#5a7a4a', badge: st.rumorsNew });
     ui.button(ctx, { x: bx, y: 184, w: 420, h: 96 }, '人間を攻める', () => game.go('map'), { size: 38, fill: '#b0503f', enabled: game.hasScene('map') });
     const small = [

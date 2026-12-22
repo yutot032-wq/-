@@ -48,7 +48,7 @@ group('背景（assets/bg/）', '戦闘の背景。下の操作欄をのぞい�
   ...CHAPTERS.map((c) => [`bg/${c.bg}.png`, c.bg, `第${c.n}章「${c.name}」`, '侵攻の戦闘の背景', '1280×528']),
   ...IDKS.map((y) => [`bg/${y.id}.png`, y.id, `${y.name}の現場`, '腕試しの戦闘の背景', '1280×528']),
 ]);
-group('紙芝居（assets/story/）', '文章の上に出る1枚絵。', Object.entries(STORY).flatMap(([key, slides]) => slides.map((s) => [`story/${s.image}.png`, s.image, key === 'opening' ? '冒頭' : key === 'ending' ? '結末' : key.replace('ch', '第').replace('_start', '章のはじめ').replace('_end', '章のおわり'), s.text.slice(0, 36) + '…', '1800×840'])));
+group('紙芝居（assets/story/）', '文章の上に出る1枚絵。', Object.entries(STORY).flatMap(([key, slides]) => slides.map((s) => [`story/${s.image}.png`, s.image, key === 'opening' ? '冒頭' : key === 'ending' ? '結末' : key.replace('ch', '第').replace('_start', '章のはじめ').replace('_end', '章のおわり'), s.lines.join('').slice(0, 36) + '…', '1800×840'])));
 
 const L = ['# 必要な画像の一覧', '', 'このファイルは `node tools/assets.mjs` が自動で書き出す。手で書き換えない。',
   '画像が無いものは仮の絵（色付きの図形＋名前の文字）で表示される。同じ名前のPNGを置けば、いつでも切り替わる（コードは触らなくてよい）。', ''];

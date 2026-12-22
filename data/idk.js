@@ -2,6 +2,7 @@
 //
 // role … 役割。wall=壁 / fast=速攻 / power=火力 / ranged=遠距離 の4種類のみ（増やさない）。
 // tags … ルール判定で使う属性。water=水に関わる / large=大型（足止め・吹き飛ばしが半減）/ blade=刃物
+// 台詞 … data/text.js の IDK_LINES（id ごと）に書く。
 // color … 差し色（第1・第2形態の仮の絵は白黒＋この1色。第3形態は多色＋光）
 //
 // 特殊効果は「回復・足止め・吹き飛ばし・霊力増加」の4種類だけ（仕様書7-1）。
@@ -49,7 +50,6 @@ export const IDKS = [
     abilityText: '足が速く再出撃が早い',
     ability: {},
     description: '顔だけおじさんの犬。話しかけると「ほっといてくれ」と言うが、ついてくる。',
-    lines: ['ほっといてくれ。…で、今日はどこを取り返すんだ。', '骨つき肉？ べ、別に好きじゃないぞ。'],
     active: 'night', food: 'bone_meat', shop: 'butcher', rumorChapter: 0, hangout: { tiles: ['road'], text: '道路沿い、路地' }, dislike: 'barber', friend: 'kuchisake',
     life: { wake: 18, work: [[20, 3]], sleep: 9, holidays: [1, 4] },
     wish: { type: 'near', tile: 'road', dist: 1, count: 1, text: '道路沿い' },
@@ -69,7 +69,6 @@ export const IDKS = [
     abilityText: '出撃20秒後に皿が乾き、防御が下がる',
     ability: { dryAfter: 20, dryDamageMul: 1.5 },
     description: '川に住む。相撲ときゅうりが好き。皿が乾くと急に弱気になる。',
-    lines: ['きゅうり、ある？ ないなら相撲しよう。', '川は、もとはわしらのもんじゃった。'],
     active: 'day', food: 'cucumber', shop: 'greengrocer', rumorChapter: 0, hangout: { tiles: ['pond'], text: '池' }, dislike: 'kimono', friend: 'nessie',
     life: { wake: 6, work: [[9, 17]], sleep: 22, holidays: [3, 0] },
     wish: { type: 'near', tile: 'pond', dist: 1, diag: true, count: 1, text: '池のそば' },
@@ -89,7 +88,6 @@ export const IDKS = [
     abilityText: '場にいる間、霊力の回復+50%（同時1体分のみ）',
     ability: { energyRegenMul: 1.5, projectile: true },
     description: '古い家に住みつく子ども。いると家が栄える。人間の家からは、もう出ていった。',
-    lines: ['あそぼ。お手玉、できる？', '朧車、座布団ないの？'],
     active: 'day', food: 'azuki_rice', shop: 'candy_shop', rumorChapter: 1, hangout: { tiles: ['park', 'old_house'], text: '遊び場、古い家' }, dislike: 'liquor', friend: 'hanako',
     life: { wake: 7, work: [[10, 15]], sleep: 20, holidays: [6, 0] },
     wish: { type: 'building', building: 'old_house', text: '古い家' },
@@ -109,7 +107,6 @@ export const IDKS = [
     abilityText: '出撃直後に前線まで一気に走る',
     ability: { dash: true },
     description: 'マスクの女の人。足がとても速い。質問の答えには、こだわりがある。',
-    lines: ['わたし、きれい？ …あ、いまのは練習。', 'ポマードの話はしないで。'],
     active: 'night', food: 'bekko_ame', shop: 'ame_shop', rumorChapter: 2, hangout: { tiles: ['road', 'school'], text: '街角、通学路' }, dislike: 'barber', friend: 'jinmenken',
     life: { wake: 16, work: [[18, 1]], sleep: 7, holidays: [2, 5] },
     wish: { type: 'crossroad', text: '街角（道の交差点）' },
@@ -129,7 +126,6 @@ export const IDKS = [
     abilityText: '飛行。敵1体に巻き付き3秒足止め',
     ability: { flying: true, wrap: { duration: 3, cooldown: 8, targets: 1 } },
     description: '空を飛ぶ白い布。洗濯物にまぎれていることがある。たたむと怒る。',
-    lines: ['風がいいね。飛ぶ？ 飛ばない？', 'たたまないで。しわになる。'],
     active: 'evening_night', food: 'tanmono', shop: 'kimono', rumorChapter: 1, hangout: { tiles: ['laundry', 'house'], text: '物干し場、屋根の上' }, dislike: 'diner', friend: 'chupacabra',
     life: { wake: 14, work: [[16, 23]], sleep: 5, holidays: [1, 2] },
     wish: { type: 'building', building: 'laundry', text: '物干し場のある家' },
@@ -149,7 +145,6 @@ export const IDKS = [
     abilityText: '離れた敵の足元から手を伸ばす',
     ability: { remoteHand: true },
     description: '学校の三番目の個室にいる。ノックの回数にうるさい。',
-    lines: ['はーい。…って、呼んでないの？', 'ノックは3回。これ常識ね。'],
     active: 'day', food: 'ohajiki', shop: 'diner', rumorChapter: 2, hangout: { tiles: ['school'], text: '学校' }, dislike: 'liquor', friend: 'zashiki',
     life: { wake: 7, work: [[15, 19]], sleep: 21, holidays: [6, 0] },
     wish: { type: 'near', tile: 'school', dist: 2, diag: true, count: 1, text: '学校のそば' },
@@ -169,7 +164,6 @@ export const IDKS = [
     abilityText: '跳ねて着地し周囲を攻撃',
     ability: { splashRadius: 85, hop: true },
     description: '胴の太いヘビのようなもの。酒に弱い。見つけた人間には賞金が出たらしいが、本人は知らない。',
-    lines: ['ぴょーん。…いまの見た？', '地酒の匂いがする。気のせい？'],
     active: 'day', food: 'sake', shop: 'liquor', rumorChapter: 3, hangout: { tiles: ['grass'], text: '草むら' }, dislike: 'craft', friend: 'bigfoot',
     life: { wake: 9, work: [[10, 13], [14, 16]], nap: [[13, 14]], sleep: 21, holidays: [4, 0] },
     wish: { type: 'near', tile: 'grass', dist: 1, diag: true, count: 1, text: '草むら' },
@@ -189,7 +183,6 @@ export const IDKS = [
     abilityText: '与えたダメージの一部を回復',
     ability: { lifesteal: 0.25 },
     description: '牧場に出る吸血の生き物。最近はトマトジュースで手を打っている。',
-    lines: ['トマトジュース、冷えてる？', '牧場のにおい、落ち着く。'],
     active: 'night', food: 'tomato_juice', shop: 'craft', rumorChapter: 3, hangout: { tiles: ['pasture'], text: '牧場のそば' }, dislike: 'greengrocer', friend: 'ittan',
     life: { wake: 19, work: [[21, 4]], sleep: 10, holidays: [3, 6] },
     wish: { type: 'near', tile: 'pasture', dist: 2, diag: true, count: 1, text: '牧場のそば' },
@@ -209,7 +202,6 @@ export const IDKS = [
     abilityText: '敵を後ろへ吹き飛ばす',
     ability: { knockback: 55 },
     description: '山に住む大きな毛むくじゃら。足あとだけ有名で、顔は知られていない。',
-    lines: ['……（りんごを見ている）', '……（山を返してほしいらしい）'],
     active: 'day', food: 'apple', shop: 'barber', rumorChapter: 4, hangout: { tiles: ['forest'], text: '森' }, dislike: 'ame_shop', friend: 'tsuchinoko',
     life: { wake: 5, work: [[8, 16]], sleep: 21, holidays: [6, 0] },
     wish: { type: 'near', tile: 'forest', dist: 1, diag: true, count: 1, text: '森の端' },
@@ -229,7 +221,6 @@ export const IDKS = [
     abilityText: '高体力、長い首で中距離攻撃',
     ability: {},
     description: '湖の首長。写真に写るのが苦手で、いつもぶれる。',
-    lines: ['写真？ 三つ数えてからにして。', '湖の底は、まだだれにも渡していないわ。'],
     active: 'dawn_dusk', food: 'salmon', shop: 'fish_shop', rumorChapter: 5, hangout: { tiles: ['pond'], text: '大きな池' }, dislike: 'craft', friend: 'kappa',
     life: { wake: 4, work: [[5, 9], [16, 19]], nap: [[10, 15]], sleep: 21, holidays: [1, 5] },
     wish: { type: 'bigPond', size: 4, text: '大きな池（4マス以上つながった池）' },

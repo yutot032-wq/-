@@ -3,6 +3,7 @@ import { FULL, W } from '../screen.js';
 import { CONFIG, levelCost } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
+import { SHORT, fill } from '../../data/text.js';
 import { addEvidence, addItem, carInfo, formCheck, formDef, nextCar, ownedIds, unitDef, idkName } from '../state.js';
 import { drawBadge, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
@@ -55,7 +56,7 @@ export class TrainingScene {
     }
     o.form = chk.next;
     this.flash = 1.6;
-    this.game.toast(`${def.name}が「${formDef(def, o.form).name}」になった！`);
+    this.game.toast(fill(o.form >= 3 ? SHORT.form3 : SHORT.form2, { name: def.name })); // 形態変化の文（data/text.js）
     this.game.sfx('win');
     this.game.save();
   }

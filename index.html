@@ -5,15 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="未確認大都市">
+<meta name="theme-color" content="#0b0810">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
 <title>未確認大都市</title>
 <style>
   html, body {
-    margin: 0; height: 100%; background: #0b0810; overflow: hidden;
+    margin: 0; height: 100%; background: #0b0810; overflow: hidden; position: fixed; inset: 0; width: 100%;
     touch-action: none; overscroll-behavior: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
   }
-  body { display: flex; align-items: center; justify-content: center; }
+  /* 上下は端末の安全な範囲の内側に収める（左右の切り欠きは、ゲームの側でボタンをよける） */
+  body { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0; }
+  /* 安全な範囲までの余白を、ゲームが読むための見えない箱 */
+  #safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   canvas { display: block; touch-action: none; }
   #rotate {
     position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
@@ -46,6 +56,7 @@
 </style>
 </head>
 <body>
+<div id="safe"></div>
 <canvas id="game" width="1280" height="720"></canvas>
 <div id="rotate"><div class="icon">↻</div><div>横向きにしてください</div></div>
 <div id="transfer">

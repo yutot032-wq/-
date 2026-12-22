@@ -5,7 +5,8 @@ import { CONFIG } from '../../data/config.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { ACTIVITY_NAMES, AFFINITY_NAMES, CHAT_LINES, FRIEND_LINES, PLAY_LINES, WEEKDAYS } from '../../data/schedule.js';
+import { ACTIVITY_NAMES, AFFINITY_NAMES, WEEKDAYS } from '../../data/schedule.js';
+import { FRIEND_LINES, IDK_LINES, PLAY_LINES } from '../../data/text.js';
 import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
   activityAt, activityOf, affinityOf, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
@@ -136,8 +137,9 @@ export class TownScene {
         if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > T.chatDistance || Math.random() > 0.4) continue;
         const playing = a.dest && (a.dest.type === 'park' || a.dest.type === 'swing');
         const friends = a.id && b.id && IDK_BY_ID[a.id].friend === b.id; // 相性の良い仲間は話が弾む
-        const lines = playing ? PLAY_LINES : friends ? FRIEND_LINES : CHAT_LINES;
         const who = Math.random() < 0.5 ? a : b;
+        // ふだんの立ち話は、そのIDKの台詞（data/text.js）。遊んでいるとき・相性の良い仲間どうしは共通の短い言葉
+        const lines = playing ? PLAY_LINES : friends ? FRIEND_LINES : IDK_LINES[who.id]?.chat || FRIEND_LINES;
         if (who.sayT <= 0) {
           who.say = lines[Math.floor(Math.random() * lines.length)];
           who.sayT = 2.2;
@@ -571,7 +573,7 @@ export class TownScene {
 
   drawPalette(ctx) {
     const st = this.game.state;
-    const bar = { x: 0, y: 590, w: W, h: 130 };
+    const bar = { x: FULL.x, y: 590, w: FULL.w, h: 130 };
     panel(ctx, bar, { fill: 'rgba(15,10,25,0.92)', radius: 0, stroke: null });
     ui.hit(bar, () => {}, '');
     const pages = Math.ceil(BUILDINGS.length / PALETTE_PER_PAGE);
@@ -603,7 +605,7 @@ export class TownScene {
     const game = this.game;
     const st = game.state;
     const def = BUILDING_BY_ID[cell.type];
-    const bar = { x: 0, y: 560, w: W, h: 160 };
+    const bar = { x: FULL.x, y: 560, w: FULL.w, h: 160 };
     panel(ctx, bar, { fill: 'rgba(15,10,25,0.93)', radius: 0, stroke: null });
     ui.hit(bar, () => {}, '');
     text(ctx, def.name, 24, 588, { size: 26 });
@@ -672,7 +674,7 @@ export class TownScene {
     const cell = this.selected;
     const owner = this.chooser === 'owner';
     ui.block(ctx);
-    const p = { x: 140, y: 80, w: 1000, h: 570 };
+    const p = { x: W / 2 - 500, y: 80, w: 1000, h: 570 };
     panel(ctx, p);
     const left = owner ? vacancy(cell) : 0;
     text(ctx, `${BUILDING_BY_ID[cell.type].name}の${owner ? '住人' : '店員'}をえらぶ`, W / 2, p.y + 36, { size: 26, align: 'center' });
@@ -712,7 +714,7 @@ export class TownScene {
     const cell = this.selected;
     const def = BUILDING_BY_ID[cell.type];
     ui.block(ctx);
-    const p = { x: 290, y: 170, w: 700, h: 380 };
+    const p = { x: W / 2 - 350, y: 170, w: 700, h: 380 };
     panel(ctx, p);
     text(ctx, `${def.name}で作るものをえらぶ`, W / 2, p.y + 40, { size: 26, align: 'center' });
     def.products.forEach((id, i) => {

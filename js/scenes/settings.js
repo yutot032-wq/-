@@ -63,7 +63,18 @@ export class SettingsScene {
     text(ctx, 'セーブデータを消して、タイトルに戻ります。元には戻せません。', r.x + 30, r.y + 76, { size: 17, bold: false, color: '#c9c0da' });
     ui.button(ctx, { x: r.x + 560, y: r.y + 32, w: 210, h: 56 }, 'データを消す', () => { this.confirm = true; }, { size: 20, fill: '#7a3a3a' });
 
-    text(ctx, 'ゲームは自動で保存されます。', W / 2, 650, { size: 18, align: 'center', color: '#c9c0da', bold: false });
+    // 画面を広く使うための案内と、全画面のボタン（全画面に切り替えられる端末だけ）
+    text(ctx, 'ゲームは自動で保存されます。', 240, 632, { size: 16, color: '#c9c0da', bold: false });
+    text(ctx, 'スマホでは、ブラウザの「ホーム画面に追加」から開くと画面を広く使えます。', 240, 660, { size: 16, color: '#ffd35c', bold: false, maxW: 560 });
+    const el = document.documentElement;
+    const canFull = !!(document.fullscreenEnabled && el.requestFullscreen);
+    if (canFull) {
+      const on = !!document.fullscreenElement;
+      ui.button(ctx, { x: 820, y: 620, w: 220, h: 60 }, on ? '全画面をやめる' : '全画面にする', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => game.toast('この端末では全画面にできませんでした'));
+      }, { size: 20, fill: '#5a4a80', id: '全画面' });
+    }
 
     if (this.confirm) {
       drawConfirm(ctx, 'セーブデータを消します。\n本当によいですか？', () => {

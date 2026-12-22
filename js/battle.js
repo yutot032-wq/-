@@ -7,6 +7,7 @@ import { ENEMY_BY_ID } from '../data/enemies.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { FIT } from '../data/fit.js';
 import { RULE_TYPES, RULE_KIND_NAMES, initRules } from './rules.js';
+import { SHORT, fill, quote } from '../data/text.js';
 
 const L = CONFIG.lane;
 const R = CONFIG.rules;
@@ -349,7 +350,7 @@ export class Battle {
     this.bossSpawned = true;
     this.bossSpawnTime = this.time;
     this.sounds.push('boss');
-    if (this.time > 0.5) this.say(`${d.name} があらわれた！`, L.nestX - 220, L.groundY - 230, true);
+    if (this.time > 0.5) this.say(fill(SHORT.bossAppear, { name: d.name }), L.nestX - 220, L.groundY - 230, true);
   }
 
   spawnEnemy() {
@@ -657,10 +658,10 @@ export class Battle {
       } else if (t.side === 'enemy') {
         this.killed[t.defId] = (this.killed[t.defId] || 0) + 1;
         if (t.isBoss && this.trial) {
-          this.say('「まいった」', t.x, L.groundY - 150, true);
+          this.say(quote(SHORT.giveUp), t.x, L.groundY - 150, true);
           this.emit('onBossDefeated');
           this.finish('win');
-        } else if (t.isBoss) this.say(`${t.name}は倒れた！`, t.x, L.groundY - 150, true);
+        } else if (t.isBoss) this.say(fill(SHORT.bossFled, { name: t.name }), t.x, L.groundY - 150, true);
         else this.kills++;
       } else {
         this.allyDeaths++;

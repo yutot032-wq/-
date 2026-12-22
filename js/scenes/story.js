@@ -1,14 +1,18 @@
 import { FULL, W } from '../screen.js';
-// 紙芝居（文章＋1枚絵の枠）。タップで次へ。飛ばせる。
+// 紙芝居（文章＋1枚絵の枠）。文章は1行ずつ、間を置いて出る。
+// タップ: 行が出きっていなければ残りを一気に出す。出きっていれば次の場面へ。「とばす」で紙芝居ごと飛ばせる。
 import { CONFIG } from '../../data/config.js';
-import { STORY } from '../../data/story.js';
+import { STORY } from '../../data/text.js';
 import { getImage, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
 const H = CONFIG.screen.h;
+const FIRST = 0.5; // 場面が出てから、1行目が出るまでの秒数
+const GAP = 1.5; // 次の行が出るまでの秒数
+const FADE = 0.5; // 1行がふわっと出るのにかかる秒数
 
 export class StoryScene {
-  // args: { id（data/story.js の STORY のキー）, next: { scene, args } }
+  // args: { id（data/text.js の STORY のキー）, next: { scene, args } }
   constructor(game, { id, next = { scene: 'home' } }) {
     this.game = game;
     this.id = id;
@@ -27,7 +31,13 @@ export class StoryScene {
     }
     game.go(this.next.scene, this.next.args);
   }
+  // いまの場面の行が、ぜんぶ出きったか
+  allShown() {
+    const s = this.slides[this.i];
+    return !s || this.t >= FIRST + (s.lines.length - 1) * GAP + FADE;
+  }
   advance() {
+    if (!this.allShown()) { this.t = 999; return; } // 残りの行を一気に出す
     this.i++;
     this.t = 0;
     if (this.i >= this.slides.length) this.finish();
@@ -65,10 +75,25 @@ export class StoryScene {
     ctx.lineWidth = 6;
     ctx.strokeRect(frame.x, frame.y, frame.w, frame.h);
 
-    const box = { x: 120, y: 490, w: 1040, h: 170 };
+    if (s.title) {
+      // 章の名前の札
+      const tw = s.title.length * 22 + 40;
+      panel(ctx, { x: frame.x + 18, y: frame.y + 18, w: tw, h: 44 }, { fill: 'rgba(20,14,34,0.85)', stroke: '#8a7a58', radius: 6 });
+      text(ctx, s.title, frame.x + 18 + tw / 2, frame.y + 41, { size: 22, align: 'center', color: '#f3e3b0', maxW: tw - 20 });
+    }
+
+    // 文章: 1行ずつ、間を置いて出す（長い行は折り返すので、4行ぶんの高さを取ってある）
+    const box = { x: 120, y: 476, w: 1040, h: 200 };
     panel(ctx, box, { fill: 'rgba(20,14,34,0.95)' });
-    wrapText(ctx, s.text, box.x + 34, box.y + 44, box.w - 68, 36, { size: 24 });
-    text(ctx, `${this.i + 1} / ${this.slides.length}　▼ タップで次へ`, box.x + box.w - 24, box.y + box.h - 22, { size: 16, align: 'right', color: '#9fe0ff', bold: false });
+    let y = box.y + 42;
+    s.lines.forEach((line, k) => {
+      const a = Math.min(1, (this.t - FIRST - k * GAP) / FADE);
+      if (!line) { y += 18; return; } // 空の行は、少しだけ空ける
+      if (a <= 0) return;
+      y = wrapText(ctx, line, box.x + 34, y, box.w - 68, 36, { size: 24, alpha: a });
+    });
+    const done = this.allShown();
+    text(ctx, `${this.i + 1} / ${this.slides.length}　${done ? '▼ タップで次へ' : '▼ タップで全文'}`, box.x + box.w - 24, box.y + box.h - 22, { size: 16, align: 'right', color: '#9fe0ff', bold: false });
     ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => this.advance(), '次へ');
     ui.button(ctx, { x: W - 160, y: 16, w: 140, h: 48 }, 'とばす', () => this.finish(), { size: 20 });
   }

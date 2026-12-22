@@ -4,8 +4,9 @@ import { CONFIG } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { EVIDENCE_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
+import { IDK_LINES, SHORT, fill } from '../../data/text.js';
 import { townSize } from '../townLogic.js';
-import { drawItem, drawOrb, drawIdk, panel, text } from '../draw.js';
+import { drawItem, drawOrb, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -34,19 +35,18 @@ export class ResultScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
 
     if (s.kind === 'nothing') {
-      text(ctx, 'うわさはガセだった', W / 2, 180, { size: 48, align: 'center' });
-      text(ctx, 'なにも出なかった。まあ、そういう日もある。', W / 2, 260, { size: 24, align: 'center', color: '#c9c0da', bold: false });
+      text(ctx, SHORT.rumorFalse, W / 2, 200, { size: 44, align: 'center', maxW: W - 120 });
       this.reward(ctx, s.orbs, 360);
     } else if (s.kind === 'invasion') {
       text(ctx, s.win ? `${s.stageName}を落とした！` : `${s.stageName}: 敗北…`, W / 2, 110, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8', maxW: W - 80 });
       const q = { x: 240, y: 190, w: 800, h: 190 };
       panel(ctx, q, { fill: s.win ? 'rgba(90,140,90,0.4)' : 'rgba(15,10,25,0.6)' });
-      let line = '朧車がぼろぼろだ。今日のところは里へ帰ろう。';
+      let line = SHORT.lose;
       let sub = '失ったのは、使った道具だけ。育成でレベルを上げるか、仲間を増やして、また攻めよう。';
-      if (s.win && s.ambush) { line = '待ち伏せを返り討ちにした。'; sub = 'うわさはガセだったが、霊玉は手に入った。'; }
-      else if (s.win && s.first && s.landGrew) { line = '土地を取り戻した！'; sub = `隠れ里が ${townSize(this.game.state)}×${townSize(this.game.state)} マスに広がった。`; }
-      else if (s.win && s.first) { line = '人間は逃げ出した。'; sub = 'この調子で、次の拠点も取り返そう。'; }
-      else if (s.win) { line = '人間は逃げ出した。'; sub = s.night ? '深夜の侵攻は、何度でも挑める。' : '一度落とした場所も、何度でも攻められる。'; }
+      if (s.win && s.ambush) { line = SHORT.ambushWin; sub = SHORT.ambushWinSub; }
+      else if (s.win && s.first && s.landGrew) { line = SHORT.land; sub = `隠れ里が ${townSize(this.game.state)}×${townSize(this.game.state)} マスに広がった。`; }
+      else if (s.win && s.first) { line = SHORT.humansFled; sub = SHORT.humansFledSub; }
+      else if (s.win) { line = SHORT.humansFled; sub = s.night ? '深夜の侵攻は、何度でも挑める。' : '一度落とした場所も、何度でも攻められる。'; }
       text(ctx, line, q.x + 30, q.y + 56, { size: 32, maxW: q.w - 60 });
       text(ctx, sub, q.x + 30, q.y + 110, { size: 20, bold: false, color: '#d8d0e8', maxW: q.w - 60 });
       if (s.chapterDone) text(ctx, `第${s.chapterDone}章をすべて落とした！ 新しいうわさが届く。`, q.x + 30, q.y + 154, { size: 20, color: '#ffd35c', maxW: q.w - 60 });
@@ -57,6 +57,13 @@ export class ResultScene {
       text(ctx, s.win ? '腕試し: 勝利！' : '腕試し: 敗北…', W / 2, 70, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8' });
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1 });
       text(ctx, y.name, 250, 400, { size: 26, align: 'center' });
+      // 相手のひとこと: ルール3つを守って勝てば「仲間」、ルールを破って勝てば「不合格」の台詞（data/text.js）
+      const say = !s.win ? '' : s.joined ? IDK_LINES[y.id].join : IDK_LINES[y.id].fail;
+      if (say) {
+        const sb = { x: 50, y: 428, w: 400, h: 84 };
+        panel(ctx, sb, { fill: '#f4efe6', stroke: '#1d1826' });
+        wrapText(ctx, say, sb.x + 18, sb.y + 28, sb.w - 76, 30, { size: 20, color: '#1d1826' });
+      }
 
       // 守れたルール
       const p = { x: 470, y: 130, w: 760, h: 190 };
@@ -73,11 +80,11 @@ export class ResultScene {
       // 仲間化
       const q = { x: 470, y: 340, w: 760, h: 100 };
       panel(ctx, q, { fill: s.joined ? 'rgba(90,140,90,0.5)' : 'rgba(15,10,25,0.6)' });
-      let line = `${y.name}は「まいった」と言ったが、まだ信用してくれない…`;
+      let line = fill(SHORT.notJoined, { name: y.name });
       let sub = 'ルールを3つとも守って勝つと、認められてかならず仲間になる。';
-      if (s.joined && s.duplicate) { line = `${y.name}が、もう1体仲間になった！`; sub = '同じIDKが重なると、能力が少し上がる。'; }
-      else if (s.joined) { line = `${y.name}が認めてくれた。仲間になった！`; sub = '街に家を建てて住まわせ、店で働いてもらおう。'; }
-      else if (!s.win) { line = '朧車がぼろぼろだ。今日のところは里へ帰ろう。'; sub = '失ったのは、使った道具だけ。仲間を育てたり道具を用意したりして、また挑もう。'; }
+      if (s.joined && s.duplicate) { line = fill(SHORT.joinedAgain, { name: y.name }); sub = '同じIDKが重なると、能力が少し上がる。'; }
+      else if (s.joined) { line = fill(SHORT.joined, { name: y.name }); sub = '街に家を建てて住まわせ、店で働いてもらおう。'; }
+      else if (!s.win) { line = SHORT.lose; sub = '失ったのは、使った道具だけ。仲間を育てたり道具を用意したりして、また挑もう。'; }
       text(ctx, line, q.x + 24, q.y + 36, { size: 24, color: s.joined ? '#fff6d8' : '#f4efe6', maxW: q.w - 48 });
       text(ctx, sub, q.x + 24, q.y + 72, { size: 18, bold: false, color: '#d8d0e8', maxW: q.w - 48 });
 

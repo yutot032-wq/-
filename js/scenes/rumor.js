@@ -9,6 +9,7 @@ import { ensureRumors, refreshRumors } from '../progress.js';
 import { TIME_NAMES, timeOfDay, idkName, zukanEntry } from '../state.js';
 import { drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
+import { SHORT } from '../../data/text.js';
 
 const H = CONFIG.screen.h;
 
@@ -28,7 +29,7 @@ export class RumorScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     // 掲示板の板
     panel(ctx, { x: 30, y: 76, w: W - 60, h: 540 }, { fill: '#8a6a48', stroke: '#4a3424', radius: 10 });
-    drawHeader(ctx, game, '仲間のうわさ');
+    drawHeader(ctx, game, SHORT.rumorBoard);
     text(ctx, `いまは${TIME_NAMES[timeOfDay()]}`, 760, 31, { size: 18, color: '#c9c0da', bold: false });
 
     const rumors = st.rumors;

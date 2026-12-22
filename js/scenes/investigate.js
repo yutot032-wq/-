@@ -1,7 +1,8 @@
 import { FULL, W } from '../screen.js';
 // 調査: 地図で現場へ移動 → 現場を3か所調べる → 遭遇演出 → 戦闘へ。
 import { CONFIG } from '../../data/config.js';
-import { TRIALS, MISS_TEXTS } from '../../data/trials.js';
+import { TRIALS } from '../../data/trials.js';
+import { MISS_TEXTS, SHORT } from '../../data/text.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { EVIDENCE_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
@@ -14,7 +15,6 @@ const H = CONFIG.screen.h;
 const INV = CONFIG.investigate;
 const TRAVEL_TIME = 2.6;
 const STEP_TIME = 1.5;
-const STEPS = ['…なにかの気配がする。', 'がさっ。物音がした。', '影が、横切った。'];
 
 export class InvestigateScene {
   // args: { rumor }
@@ -214,22 +214,22 @@ export class InvestigateScene {
       else drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
     }
 
-    let msg = STEPS[this.step];
-    if (failed) msg = this.step === 1 ? '…ただの風だったようだ。' : '…近所の猫だったようだ。';
-    if (this.step === 3) msg = ambush ? 'うわさはガセ！ 人間の待ち伏せだ！' : `${y.name}があらわれた！`;
+    let msg = SHORT.encounter[this.step]; // 遭遇の4段階（data/text.js）
+    if (failed) msg = SHORT.encounterMiss;
     text(ctx, msg, W / 2, 130, { size: 40, align: 'center', outline: true, color: this.step === 3 ? '#ffb0a0' : '#f4efe6' });
     ['気配', '物音', '影', '出現'].forEach((label, i) => {
       text(ctx, label, W / 2 - 180 + i * 120, 600, { size: 20, align: 'center', color: i <= this.step ? '#ffd35c' : '#4a4460' });
     });
 
     if (failed) {
-      text(ctx, 'うわさはガセだった。', W / 2, 200, { size: 24, align: 'center', color: '#c9c0da', bold: false });
       ui.button(ctx, { x: W / 2 - 160, y: 640, w: 320, h: 64 }, '帰る', () => {
         const summary = applyNothingResult(game.state, this.rumor);
         game.save();
         game.go('result', summary);
       }, { size: 26, fill: '#5a4a80' });
     } else if (this.step === 3) {
+      // 4段階目: 相手の名前（待ち伏せなら、人間だったこと）を少し遅れて出す
+      if (this.stepT > 0.4) text(ctx, ambush ? SHORT.ambush : y.name, W / 2, 196, { size: 26, align: 'center', color: '#f4efe6', outline: true });
       if (this.stepT > 0.6) {
         ui.button(ctx, { x: W / 2 - 160, y: 640, w: 320, h: 64 }, '戦う', () => {
           if (ambush) { game.go('battle', { mode: 'invasion', stageId: `ambush-${this.rumor.chapter}` }); return; }

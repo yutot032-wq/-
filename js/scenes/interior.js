@@ -11,6 +11,7 @@ import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { FURNITURE, FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, SHOP_FIXTURES } from '../../data/furniture.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES } from '../../data/schedule.js';
+import { IDK_LINES, SHORT } from '../../data/text.js';
 import { timeOfDay, idkName, ownedIds } from '../state.js';
 import { activityAt, affinityOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, lunchShopOf, mood, production, productionRate, roomOf, tickTown, townFacts } from '../townLogic.js';
 import { drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
@@ -18,7 +19,7 @@ import { tintedImage } from '../buildingArt.js';
 import { ui, drawHeader } from '../ui.js';
 
 const H = CONFIG.screen.h;
-const STRIP = { x: 0, y: 668, w: W, h: 52 }; // 画面下の帯（顔と名前）
+const STRIP = { x: 0, y: 668, w: 1280, h: 52 }; // 画面下の帯（顔と名前）
 // 立ち位置と大きさ（絵の大きさに対する割合）
 const FEET = 0.93; // 足元の高さ
 const TALL = 0.3; // IDKの背の高さ
@@ -81,12 +82,14 @@ export class InteriorScene {
     this.game.save();
   }
   // 話しかけられる相手を描く。(x, feet) は足元、r は半径。
-  person(ctx, id, x, feet, r, facing = 1) {
+  // working: 店で働いている店員（タップすると「仕事」の台詞。それ以外は立ち話の台詞のどちらか）
+  person(ctx, id, x, feet, r, facing = 1, working = false) {
     const st = this.game.state;
     const d = IDK_BY_ID[id];
     drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x, y: feet - r * 1.3, r, facing });
     if (!this.gifting && !this.detail) ui.hit({ x: x - r, y: feet - r * 2.6, w: r * 2, h: r * 2.6 }, () => {
-      this.line = d.lines[this.lineIndex++ % d.lines.length];
+      const l = IDK_LINES[id];
+      this.line = working ? l.work : l.chat[Math.floor(Math.random() * l.chat.length)];
       this.speechT = 3.5;
       this.speechX = x;
       this.speechY = feet - r * 2.6;
@@ -125,7 +128,7 @@ export class InteriorScene {
     if (this.speechT > 0) {
       const r = { x: Math.min(W - 420, Math.max(20, this.speechX - 190)), y: Math.max(70, this.speechY - 106), w: 400, h: 96 };
       panel(ctx, r, { fill: '#f4efe6', stroke: '#1d1826' });
-      wrapText(ctx, this.line, r.x + 18, r.y + 30, r.w - 36, 30, { size: 20, color: '#1d1826' });
+      wrapText(ctx, this.line, r.x + 18, r.y + 30, r.w - 76, 30, { size: 20, color: '#1d1826' });
     }
     drawHeader(ctx, game, def.name, { back: { label: '街へ', act: () => game.go('town') } });
     this.drawStrip(ctx, who);
@@ -134,6 +137,15 @@ export class InteriorScene {
     if (this.house && who) ui.button(ctx, { x: W - 176, y: 142, w: 164, h: 62 }, '家具を贈る', () => { this.gifting = true; }, { size: 22, fill: '#5a4a80' });
     if (this.detail && who) this.drawDetail(ctx, who);
     if (this.gifting) this.drawGift(ctx, furnitureOf(roomOf(cell, this.sel)));
+  }
+
+  // 横に広い画面では、絵（16:9）は中央のまま、左右の余りを絵の端の色でなじませる（端の細い帯を引きのばす）
+  blend(ctx, bg, x, y, w, h) {
+    const l = x - FULL.x;
+    const r = FULL.x + FULL.w - (x + w);
+    const k = Math.max(1, Math.round(bg.width / 320));
+    if (l > 0.5) ctx.drawImage(bg, 0, 0, k, bg.height, FULL.x, y, l + 1, h);
+    if (r > 0.5) ctx.drawImage(bg, bg.width - k, 0, k, bg.height, x + w - 1, y, r + 1, h);
   }
 
   // ---- 店・施設: 絵を画面いっぱいに。店員は左、客は右 ----
@@ -149,7 +161,10 @@ export class InteriorScene {
     // 新しい名前（外観と同じ）の絵が無いあいだだけ、以前の名前（建物のid）の絵を使う
     const bg = tintedImage(`assets/interior/${def.img}.png`, m, 1280) || tintedImage(`assets/interior/${cell.type}.png`, m, 1280);
     const place = !!def.enter; // 学校・牧場の小屋: 店員はいない。遊びに来た仲間だけが見える
-    if (bg) ctx.drawImage(bg, 0, 0, W, H);
+    if (bg) {
+      ctx.drawImage(bg, 0, 0, W, H);
+      this.blend(ctx, bg, 0, 0, W, H);
+    }
     else {
       // 絵が無いときは、壁と床と、種類ごとの設備の仮の絵
       ctx.fillStyle = '#7c8088';
@@ -167,15 +182,15 @@ export class InteriorScene {
       if (here) {
         status = '働いている';
         // 働いている間は、小さく動く
-        this.person(ctx, who, W * WORKER_X + Math.sin(this.t * 1.3) * 14, feet - Math.abs(Math.sin(this.t * 5)) * 6, r, 1);
+        this.person(ctx, who, W * WORKER_X + Math.sin(this.t * 1.3) * 14, feet - Math.abs(Math.sin(this.t * 5)) * 6, r, 1, true);
       } else if (act === 'lunch') status = '昼休み（食事に出ている）';
       else if (act === 'holiday') status = `休日（${holidayText(who)}曜は休み）`;
       else if (act === 'sleep') status = '勤務時間外（家で寝ている）';
       else status = '勤務時間外';
       this.states[who] = { act, status };
     }
-    if (place) { if (!guests.length) text(ctx, 'いまは誰もいない', W * 0.5, 110, { size: 30, align: 'center', color: '#f4efe6', outline: true }); }
-    else if (!here) text(ctx, who ? '準備中' : '閉店中（店員がいない）', W * 0.5, 110, { size: 30, align: 'center', color: who ? '#f4efe6' : '#ff9a8a', outline: true });
+    if (place) { if (!guests.length) text(ctx, SHORT.placeEmpty, W * 0.5, 110, { size: 30, align: 'center', color: '#f4efe6', outline: true }); }
+    else if (!here) text(ctx, !who ? SHORT.shopNoWorker : act === 'lunch' ? SHORT.shopLunch : SHORT.shopClosed, W * 0.5, 110, { size: 30, align: 'center', color: who ? '#f4efe6' : '#ff9a8a', outline: true });
     // 食事に来ている客
     guests.forEach((id, i) => {
       const x = W * GUEST_X[guests.length - 1][i];
@@ -220,7 +235,12 @@ export class InteriorScene {
     }
     const awake = here && act !== 'sleep';
     const bg = tintedImage(`assets/interior/${def.img}.png`, this.mode(tod, awake), 720) || tintedImage(`assets/interior/${def.room}.png`, this.mode(tod, awake), 720);
-    if (bg) ctx.drawImage(bg, x, y, size, size);
+    if (bg) {
+      ctx.drawImage(bg, x, y, size, size);
+      // 横に広い画面では、いちばん左と右の部屋の端の色を外へ延ばす
+      const n = Math.max(1, this.cell.residents.length);
+      if (i === 0) this.blend(ctx, bg, x, y, size * n, size);
+    }
     else {
       ctx.fillStyle = '#8a7c6c';
       ctx.fillRect(x, y, size, size);
@@ -268,7 +288,7 @@ export class InteriorScene {
   drawStrip(ctx, who) {
     const st = this.game.state;
     const cell = this.cell;
-    panel(ctx, STRIP, { fill: 'rgba(15,10,25,0.9)', radius: 0, stroke: null });
+    panel(ctx, { ...STRIP, x: FULL.x, w: FULL.w }, { fill: 'rgba(15,10,25,0.9)', radius: 0, stroke: null });
     const face = (id, x) => drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: STRIP.y + 26, r: 18 });
     const cy = STRIP.y + 27;
     if (!this.house) {

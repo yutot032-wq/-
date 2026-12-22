@@ -1,4 +1,4 @@
-import { W } from '../screen.js';
+import { FULL, W } from '../screen.js';
 // タイトル画面。
 import { CONFIG } from '../../data/config.js';
 import { IDKS } from '../../data/idk.js';
@@ -22,10 +22,12 @@ export class TitleScene {
   }
   draw(ctx) {
     const game = this.game;
-    drawSky(ctx, 'night', 0, 0, W, H);
+    drawSky(ctx, 'night', FULL.x, 0, FULL.w, H);
+    ctx.save();
+    ctx.translate(Math.floor(FULL.x / 82) * 82, 0); // 街なみは、画面の左端から右端まで並べる
     // 街の影
     ctx.fillStyle = '#0d0a18';
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < Math.ceil(FULL.w / 82) + 1; i++) {
       const h = 90 + ((i * 53) % 110);
       ctx.fillRect(i * 82, H - 150 - h, 70, h + 150);
       ctx.fillStyle = `rgba(255,211,92,${0.25 + 0.2 * Math.sin(this.t * 0.7 + i)})`;
@@ -33,6 +35,7 @@ export class TitleScene {
       ctx.fillRect(i * 82 + 40, H - 130 - h + 60, 12, 14);
       ctx.fillStyle = '#0d0a18';
     }
+    ctx.restore();
     // IDKの影がのぞく
     IDKS.forEach((y, i) => {
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 90 + i * 122, y: H - 60 + Math.sin(this.t * 1.5 + i) * 6, r: 34, silhouette: true });

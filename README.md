@@ -25,8 +25,8 @@ cd ~/kaii-game && python3 -m http.server 8000
 | 腕試しの強さ、ルール3つ、噂の文、現場の名前、痕跡の文 | `data/trials.js` |
 | 人間の敵とボス、腕試しの手下 | `data/enemies.js` |
 | 侵攻の章とステージ（出てくる敵、目安のレベル） | `data/stages.js` |
-| 紙芝居、はじめの案内、最初の戦闘の説明の文章 | `data/story.js` |
-| 1日の時間割、休日、立ち話のせりふ | `data/schedule.js` |
+| 文章（紙芝居、IDKの台詞、人間のボスの台詞、口裂け女の問いかけ、短い文、はじめの案内、最初の戦闘の説明）。元の原稿は `文章_未確認大都市.md` | `data/text.js` |
+| 1日の時間割、休日（立ち話のせりふは `data/text.js`） | `data/schedule.js` |
 | 道具・好物・証拠（名前、説明、作る時間、侵攻での効果） | `data/items.js` |
 | 建物（値段、作るもの）、最初の街 | `data/buildings.js` |
 | 家具（名前、値段） | `data/furniture.js` |
@@ -146,7 +146,7 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 
 - 勝率の目標は `tools/balance.mjs` の `GOALS`。1-1は人面犬と河童だけで85〜90%、第1章70〜80%、第2〜3章60〜70%、第4〜5章50〜65%、腕試し65〜75%。
 - 採用時勝率は、戦いごとに目標が違うので「目標との差」で比べる。
-- 最初の戦闘だけ、出撃ボタン・霊力・再出撃・勝ち負けの説明を4枚出す（`data/story.js` の `BATTLE_TIPS`）。
+- 最初の戦闘だけ、出撃ボタン・霊力・再出撃・勝ち負けの説明を4枚出す（`data/text.js` の `BATTLE_TIPS`）。
 
 ## 立体の街
 
@@ -157,3 +157,12 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - 住民は建物をよけて歩き、道を優先する（`js/townPath.js`。行き先ごとの近さの表を使い回す）。平面の街でも同じ。
 - 確認: `CHROME_GL="--use-angle=metal" tools/check.sh town3d.js full.js` / 全景の画像: `tools/shots3d.sh` / 建物の一覧: `tools/catalog3d.sh` / 1棟だけ見る: `tools/check/model3d.js` / 速さ: `tools/perf3d.sh`
 - 家具・背景・紙芝居の絵は `tools/art/*.mjs` がSVGから作る（元のSVGは `art_src/`）。
+
+## 画面の形と文章
+
+- 画面は高さ720を基準に、横幅を端末の形に合わせて広げる（1280〜1680。`js/screen.js`）。各画面のクラスの `static layout = 'wide'` は横幅いっぱいを使う画面（街・ホーム）、それ以外は中身を中央に置いて背景だけ広げる。端に寄せる物は `EDGE`、画面ぜんたいを塗るときは `FULL` を使う。
+- 切り欠きなどの安全な範囲は CSS の `env(safe-area-inset-*)` から読む。確認用に、住所へ `?safe=47` を付けると切り欠きがあるものとして動く。
+- 指で操作する端末では、ボタンの押せる範囲を実機で約7ミリ四方まで広げる（`js/ui.js` の `tap`）。
+- 「ホーム画面に追加」で全画面のアプリとして開ける（`manifest.json`、`icons/`）。
+- 確認: `tools/shots_fit.sh`（全部の画面を5つの大きさで `screenshots/fit/` に保存）。
+- ゲーム内の文章は `data/text.js` に集めてある（紙芝居・IDKの台詞・ボスの台詞・短い文）。元の原稿は `文章_未確認大都市.md`。

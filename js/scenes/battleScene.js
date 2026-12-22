@@ -5,7 +5,7 @@ import { TRIALS } from '../../data/trials.js';
 import { stageById } from '../../data/stages.js';
 import { IDK_BY_ID, ROLES } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { BATTLE_TIPS } from '../../data/story.js';
+import { BATTLE_TIPS, BOSS_LINES, IDK_LINES, SHORT, quote } from '../../data/text.js';
 import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
@@ -58,6 +58,11 @@ export class BattleScene {
     this.tip = st.battleTip ? null : 0; // 最初の戦闘だけ、出撃ボタンと霊力の説明を出す（その間は止まる）
     this.t = 0;
     this.resultDelay = 0;
+    // 台詞の帯（画面の上のほうに短く出る。戦闘は止めない）: 腕試しの相手の「登場」、問いかけへの返事、人間のボスの登場・敗北
+    this.speech = null; // { id, name, color, human, text, t }
+    this.bossSeen = false;
+    this.bossGone = false;
+    if (mode === 'trial' && !this.battle.choice) this.speak(IDK_BY_ID[bossId], IDK_LINES[bossId]?.enter);
     this.stars = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: 60 + Math.random() * 220, s: Math.random() * 1.6 + 0.4 }));
   }
 
@@ -68,6 +73,20 @@ export class BattleScene {
     for (let i = 0; i < this.speed; i++) b.update(dt);
     for (const s of b.sounds.splice(0)) this.game.sfx(s);
     if (b.result) this.resultDelay += dt;
+    // 人間のボスが現れたとき・倒したときの台詞（data/text.js の BOSS_LINES）
+    if (!this.bossSeen && b.bossSpawned) {
+      this.bossSeen = true;
+      if (!b.trial) this.speak(b.bossDef, BOSS_LINES[b.bossDef.id]?.enter, true);
+    }
+    if (this.bossSeen && !this.bossGone && b.boss && !b.boss.alive) {
+      this.bossGone = true;
+      if (!b.trial) this.speak(b.bossDef, BOSS_LINES[b.bossDef.id]?.defeat, true);
+    }
+    if (this.speech && !b.choice && (this.speech.t -= dt) <= 0) this.speech = null;
+  }
+  // 台詞の帯を出す。who は data/idk.js か data/enemies.js の1体ぶん
+  speak(who, line, human = false) {
+    if (line) this.speech = { id: who.id, name: who.name, color: who.color, human, text: line, t: 4.5 };
   }
 
   // 撤退してホームへ（1タップで戻れる。失うのは使った道具だけ。報酬は出ない）
@@ -100,7 +119,21 @@ export class BattleScene {
     this.drawTopBar(ctx);
     if (b.trial) this.drawRules(ctx);
     this.drawPanel(ctx);
+    if (this.speech && !b.choice && this.tip == null) this.drawSpeech(ctx);
     this.drawOverlay(ctx);
+  }
+
+  // 台詞の帯: 顔・名前・台詞。腕試しでは左上のルールの表をよけて右へ寄せる
+  drawSpeech(ctx) {
+    const s = this.speech;
+    const r = this.battle.trial ? { x: 472, y: 106, w: 796, h: 52 } : { x: W / 2 - 400, y: 106, w: 800, h: 52 };
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.t * 2, (4.5 - s.t) * 4));
+    panel(ctx, r, { fill: 'rgba(244,239,230,0.96)', stroke: '#1d1826', radius: 26 });
+    const face = { id: s.id, name: s.name, color: s.color, x: r.x + 30, y: r.y + r.h / 2, r: 19, facing: 1 };
+    if (s.human) drawHuman(ctx, face); else drawIdk(ctx, face);
+    text(ctx, `${s.name}${quote(s.text)}`, r.x + 60, r.y + r.h / 2 + 1, { size: 22, color: '#1d1826', maxW: r.w - 80 });
+    ctx.restore();
   }
 
   drawBackground(ctx) {
@@ -108,6 +141,16 @@ export class BattleScene {
     const bg = getImage(`assets/bg/${key}.png`);
     if (bg) {
       ctx.drawImage(bg, 0, 0, W, PANEL_Y);
+      // 横に広い画面では、戦場は中央のまま、背景だけを左右へ延ばす（絵を裏返してつなぐと、つなぎ目が目立たない）
+      const pad = -FULL.x;
+      if (pad > 0) {
+        const sw = Math.min(bg.width, (pad / W) * bg.width);
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.drawImage(bg, 0, 0, sw, bg.height, 0, 0, pad, PANEL_Y); // 左側（左端を裏返す）
+        ctx.drawImage(bg, bg.width - sw, 0, sw, bg.height, -W - pad, 0, pad, PANEL_Y); // 右側（右端を裏返す）
+        ctx.restore();
+      }
       return;
     }
     const c = BG[this.mode === 'trial' ? 'trial' : this.stage.bg] || BG.trial;
@@ -115,7 +158,7 @@ export class BattleScene {
     g.addColorStop(0, c[0]);
     g.addColorStop(1, c[1]);
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, L.groundY);
+    ctx.fillRect(FULL.x, 0, FULL.w, L.groundY);
     ctx.fillStyle = '#f4efe6';
     for (const s of this.stars) {
       ctx.globalAlpha = 0.3 + 0.25 * Math.sin(this.t * 1.5 + s.x);
@@ -133,9 +176,9 @@ export class BattleScene {
     ctx.lineTo(W, L.groundY);
     ctx.fill();
     ctx.fillStyle = c[2];
-    ctx.fillRect(0, L.groundY, W, PANEL_Y - L.groundY);
+    ctx.fillRect(FULL.x, L.groundY, FULL.w, PANEL_Y - L.groundY);
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(0, L.groundY, W, 8);
+    ctx.fillRect(FULL.x, L.groundY, FULL.w, 8);
   }
 
   drawBases(ctx) {
@@ -396,7 +439,7 @@ export class BattleScene {
   drawTopBar(ctx) {
     const b = this.battle;
     ctx.fillStyle = 'rgba(15,10,25,0.7)';
-    ctx.fillRect(0, 0, W, 58);
+    ctx.fillRect(FULL.x, 0, FULL.w, 58);
     text(ctx, this.title, 18, 22, { size: 20, maxW: 300 });
     const sec = Math.floor(b.time);
     const left = Math.max(0, R.enrageAfter - sec);
@@ -433,7 +476,7 @@ export class BattleScene {
   drawPanel(ctx) {
     const b = this.battle;
     ctx.fillStyle = '#17121f';
-    ctx.fillRect(0, PANEL_Y, W, H - PANEL_Y);
+    ctx.fillRect(FULL.x, PANEL_Y, FULL.w, H - PANEL_Y);
 
     // 霊力
     const cap = b.energyCap;
@@ -515,7 +558,7 @@ export class BattleScene {
     ctx.save();
     ctx.fillStyle = 'rgba(10,6,18,0.72)';
     ctx.beginPath();
-    ctx.rect(0, 0, W, H);
+    ctx.rect(FULL.x, 0, FULL.w, H);
     ctx.rect(area.x, area.y, area.w, area.h);
     ctx.fill('evenodd');
     ctx.strokeStyle = `rgba(255,211,92,${0.7 + 0.3 * Math.sin(this.t * 5)})`;
@@ -546,9 +589,13 @@ export class BattleScene {
       ui.block(ctx, 0.6);
       const boss = IDK_BY_ID[this.bossId];
       drawIdk(ctx, { id: boss.id, name: boss.name, color: boss.color, x: W / 2, y: 190, r: 70, facing: -1 });
-      text(ctx, b.choice.question, W / 2, 310, { size: 40, align: 'center', outline: true });
+      text(ctx, quote(b.choice.question), W / 2, 310, { size: 40, align: 'center', outline: true });
       b.choice.options.forEach((opt, i) => {
-        ui.button(ctx, { x: W / 2 - 480 + i * 330, y: 380, w: 300, h: 80 }, opt, () => b.answerChoice(i), { size: 24, fill: '#5a4a80' });
+        ui.button(ctx, { x: W / 2 - 480 + i * 330, y: 380, w: 300, h: 80 }, opt, () => {
+          const reply = b.choice.replies?.[i]; // えらんだ答えごとの返事（戦闘の中身は変わらない）
+          b.answerChoice(i);
+          this.speak(boss, reply);
+        }, { size: 26, fill: '#5a4a80' });
       });
       return;
     }
@@ -559,7 +606,10 @@ export class BattleScene {
       ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {}, '');
       const win = b.result === 'win';
       text(ctx, win ? '勝利！' : '敗北…', W / 2, 250, { size: 72, align: 'center', color: win ? '#ffd35c' : '#9fb0d8', outline: true });
-      if (!win) text(ctx, '失ったのは、使った道具だけ。仲間も霊玉も減らない。', W / 2, 330, { size: 20, align: 'center', bold: false, color: '#c9c0da' });
+      if (!win) {
+        text(ctx, SHORT.lose, W / 2, 318, { size: 26, align: 'center', outline: true });
+        text(ctx, '失ったのは、使った道具だけ。仲間も霊玉も減らない。', W / 2, 358, { size: 18, align: 'center', bold: false, color: '#c9c0da' });
+      }
       ui.button(ctx, { x: W / 2 - 150, y: 400, w: 300, h: 76 }, '結果を見る', () => this.finish(), { size: 26, fill: '#5a4a80' });
       return;
     }

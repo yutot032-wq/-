@@ -37,6 +37,8 @@
 //
 // spawn（手下の出現）: firstDelay 秒後から interval 秒ごと。1体出るたび accel 倍して minInterval まで縮む。
 //   table の weight は出やすさ、from は開戦から何秒後に解禁か。
+import { OPENING_CHOICE } from './text.js';
+
 const SMALL = (w, from = 0) => ({ id: 'kage_small', weight: w, from });
 const MID = (w, from = 0) => ({ id: 'kage_mid', weight: w, from });
 const BIG = (w, from = 0) => ({ id: 'kage_big', weight: w, from });
@@ -155,11 +157,8 @@ export const TRIALS = {
     nestName: 'ねぐら', nestHp: 750,
     bossTrigger: { type: 'nestHp', ratio: 0.6, failsafeSeconds: 120 },
     special: {
-      openingChoice: {
-        question: '「わたし、きれい？」',
-        options: ['きれいです', 'きれいじゃないです', 'まあまあです'],
-        correct: 2,
-      },
+      // 問い・選択肢・返事の文は data/text.js の OPENING_CHOICE。correct は正解の番号（0から。「ふつう」）
+      openingChoice: { ...OPENING_CHOICE.kuchisake, correct: 2 },
     },
     boss: { hp: 4200, atk: 55, interval: 0.9, range: 'near', speed: 'normal', size: 'normal', ability: { dash: true } },
     spawn: { firstDelay: 5, interval: 7, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 40), BIG(1, 150)] },
@@ -172,7 +171,7 @@ export const TRIALS = {
         trace: '朧車の戸に、指のあとが2つ。3つ目がついたら、何かが起きそうだ。' },
       { kind: 'manner', type: 'openingChoice',
         text: '開戦時の問いかけに正しく答える',
-        trace: '壁の落書き。「きれい、もだめ。きれいじゃない、もだめ。まあまあ、がいいらしい」' },
+        trace: OPENING_CHOICE.kuchisake.trace },
     ],
   },
   tsuchinoko: {
@@ -269,12 +268,5 @@ export const TIMED_RUMORS = [
   { id: 'day_bigfoot', idkId: 'bigfoot', time: 'day', rewardMul: 1.5, text: '【昼だけ】昼の山小屋から、りんごの箱ごと消えていたらしい。' },
 ];
 
-// 調査で「外れ」の場所を調べたときの文
-export const MISS_TEXTS = [
-  'ただの空き缶だった。',
-  '猫が寝ているだけだった。起こしてごめん。',
-  'だれかの忘れ物の傘。IDKとは関係なさそうだ。',
-  'なにか光った。…10円玉だった。',
-  '風で看板が揺れているだけだった。',
-  'あやしい影の正体は、自分の影だった。',
-];
+// 調査で「外れ」の場所を調べたときの文は data/text.js
+export { MISS_TEXTS } from './text.js';
