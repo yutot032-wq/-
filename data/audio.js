@@ -4,8 +4,9 @@
 // ---- 音楽 ----
 // loopEnd: 曲の終わりの無音の手前。ここまで来たら最初に戻す（秒）。gain: 曲ごとの大きさ（効果音より小さくなるようにそろえた値）
 export const BGM = {
-  town: { file: 'assets/audio/bgm/bgm_town.mp3', loopEnd: 203.4, gain: 0.26 },
-  battle: { file: 'assets/audio/bgm/bgm_battle.mp3', loopEnd: 204.3, gain: 0.31 },
+  // ファイルの名前と中身が逆だったので、入れ替えて使う（bgm_battle.mp3 が街の曲、bgm_town.mp3 が戦闘の曲）
+  town: { file: 'assets/audio/bgm/bgm_battle.mp3', loopEnd: 204.3, gain: 0.31 },
+  battle: { file: 'assets/audio/bgm/bgm_town.mp3', loopEnd: 203.4, gain: 0.26 },
 };
 // 画面（js/scenes/index.js の名前）ごとの曲。[曲, 大きさの倍率]。書いていない画面は音楽なし。
 // 紙芝居と調査は、街の曲をごく小さく流す。
