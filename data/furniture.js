@@ -27,6 +27,12 @@ export const FURNITURE = [
   f('lake_painting', '湖の絵', 'wall', 'basic', 110, 70, '#4f8fa8', 60),
   f('float_ring', '浮き輪', 'floor', 'basic', 60, 24, '#e8a040', 30),
   f('shell_decor', '貝がらの飾り', 'wall', 'basic', 60, 40, '#f0d8d0', 40),
+  f('yutanpo', '湯たんぽ', 'floor', 'basic', 50, 30, '#c3c9c4', 30),
+  f('umeboshi_jar', '梅干しの壺', 'floor', 'basic', 46, 50, '#8a5a48', 40),
+  f('trophy', '優勝トロフィー', 'floor', 'basic', 40, 60, '#e2c263', 80),
+  f('kanyo_plant', '観葉植物', 'floor', 'basic', 50, 110, '#6f9a62', 50),
+  f('big_mirror', '大きな姿見', 'wall', 'basic', 70, 120, '#a9cddc', 90),
+  f('twin_bowls', '2つ並んだ食器', 'floor', 'basic', 70, 20, '#d99aa6', 30),
   // ---- 木の家具（製材所） ----
   f('chair', 'いす', 'floor', 'wood', 44, 60, '#a87858', 40),
   f('shelf_w', '棚', 'wall', 'wood', 100, 60, '#a8875f', 50),
@@ -48,6 +54,13 @@ export const FURNITURE = [
   f('sake_shelf', '一升瓶の棚', 'floor', 'wood', 80, 90, '#a8894f', 70),
   f('log_chair', '丸太の椅子', 'floor', 'wood', 70, 50, '#8a6648', 40),
   f('giant_bed', '特大のベッド', 'floor', 'wood', 150, 36, '#7a6a9a', 100),
+  f('shoe_shelf', '運動ぐつの棚', 'floor', 'wood', 80, 70, '#a87c55', 60),
+  f('office_desk', '事務机', 'floor', 'wood', 110, 60, '#a87c55', 70),
+  f('file_shelf', '書類棚', 'floor', 'wood', 70, 110, '#9a8468', 70),
+  f('scratch_post', '爪とぎの柱', 'floor', 'wood', 40, 90, '#d6bf72', 50),
+  f('protein_shelf', 'プロテインの棚', 'floor', 'wood', 80, 90, '#a87c55', 70),
+  f('bunk_bed', '二段ベッド', 'floor', 'wood', 130, 100, '#7a5638', 110),
+  f('doghouse_shelf', '犬小屋の形の棚', 'floor', 'wood', 80, 80, '#c9a070', 70),
   // ---- 布の家具（仕立て屋） ----
   f('curtain', 'カーテン', 'wall', 'cloth', 100, 90, '#e0a0b0', 50),
   f('carpet', 'じゅうたん', 'floor', 'cloth', 140, 12, '#b04a6a', 60),
@@ -61,6 +74,12 @@ export const FURNITURE = [
   f('goat_plush', 'ヤギのぬいぐるみ', 'floor', 'cloth', 50, 50, '#f0e8d8', 50),
   f('hammock', 'ハンモック', 'wall', 'cloth', 150, 40, '#7d8f5a', 70),
   f('fur_rug', '毛皮の敷物', 'floor', 'cloth', 130, 12, '#8a6648', 60),
+  f('suit_rack', 'スーツ掛け', 'floor', 'cloth', 70, 110, '#454c68', 70),
+  f('sandbag', 'サンドバッグ', 'floor', 'cloth', 60, 120, '#b8483e', 90),
+  f('cat_tower', '猫タワー', 'floor', 'cloth', 70, 120, '#d8c8a8', 90),
+  f('fluffy_bed', 'ふかふかの大きなベッド', 'floor', 'cloth', 150, 60, '#aab4dc', 120),
+  f('pillow_pile', '枕の山', 'floor', 'cloth', 80, 50, '#b8a8e0', 50),
+  f('sheep_plush', '羊のぬいぐるみ', 'floor', 'cloth', 56, 50, '#f2efe6', 50),
   // ---- 機械の家具（工場） ----
   f('fridge', '冷蔵庫', 'floor', 'machine', 60, 110, '#e8e8f0', 120),
   f('tv', 'テレビ', 'floor', 'machine', 80, 70, '#5a5a6a', 100),
@@ -70,6 +89,10 @@ export const FURNITURE = [
   f('mini_fridge', '小さな冷蔵庫', 'floor', 'machine', 56, 70, '#e8e8f0', 90),
   f('star_model', '星の模型', 'floor', 'machine', 50, 60, '#2a2a5a', 80),
   f('mini_lighthouse', '小さな灯台', 'floor', 'machine', 40, 100, '#f0f0e8', 100),
+  f('alarm_clock', '目覚まし時計', 'floor', 'machine', 36, 40, '#b8483e', 50),
+  f('dumbbell', 'ダンベル', 'floor', 'machine', 60, 26, '#55556a', 50),
+  f('music_box', 'オルゴール', 'floor', 'machine', 46, 40, '#8672a0', 80),
+  f('moon_lamp', '月の形の明かり', 'wall', 'machine', 50, 50, '#e2c263', 70),
 ];
 export const FURNITURE_BY_ID = Object.fromEntries(FURNITURE.map((x) => [x.id, x]));
 export const FLOOR_SLOTS = 8; // 部屋の床に置ける数（好みの家具＋贈り物）

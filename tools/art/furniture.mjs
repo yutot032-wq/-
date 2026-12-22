@@ -841,7 +841,7 @@ const want = { bed: [500, 124], pillow: [124, 56], blanket: [340, 100] };
 for (const f of FURNITURE) want[f.id] = [Math.round(f.w * 2.6), Math.round(f.h * 2.6)];
 for (const [id, f] of Object.entries(SHOP_FIXTURES)) want[id] = [f.w * 2, f.h * 2];
 for (const [id, [w, h]] of Object.entries(want)) {
-  if (!D[id]) throw new Error(`絵の定義が無い: ${id}`);
+  if (!D[id]) continue; // 追加仕様02の家具は tools/art/furniture2.mjs で描く
   if (D[id].w !== w || D[id].h !== h) throw new Error(`大きさが data と違う: ${id} ${D[id].w}×${D[id].h} → ${w}×${h}`);
 }
 
