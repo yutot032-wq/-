@@ -49,15 +49,24 @@ export class Town3DScene extends TownScene {
       this.view = new TownView({ quality: game.state.settings.quality3d });
       this.rebuild();
       this.resetView(true);
-    }).catch(() => this.fallback());
+    }).catch((e) => { console.error(e); this.fallback(String(e && e.message || e).slice(0, 80)); });
+  }
+  // 描いている途中で失敗したら、真っ暗のままにせず、平面の街に切り替えて理由を出す
+  draw(ctx) {
+    if (this.view && this.view.lost) { this.fallback('表示が途中で止まった'); return; }
+    try { super.draw(ctx); } catch (e) { console.error(e); this.fallback(String(e && e.message || e).slice(0, 80)); }
   }
   // 立体の表示が動かない端末では、自動で平面に切り替える
-  fallback() {
+  fallback(why) {
+    if (this.left) return;
+    this.left = true;
     const st = this.game.state;
     st.settings.townView = '2d';
     st.settings.townViewAuto = true; // 自動で切り替えたしるし（設定の画面で知らせる）
     this.game.save();
-    this.game.toast('この端末では立体の表示が使えないため、平面の街に切り替えました');
+    this.game.toast(why ? `立体の街でエラーが出たため、平面に切り替えました（${why}）` : 'この端末では立体の表示が使えないため、平面の街に切り替えました', why ? 12 : 2.4);
+    if (this.view) { try { this.view.dispose(); } catch { /* 片づけの失敗は無視 */ } }
+    this.view = null;
     this.game.go('town');
   }
   rebuild() {

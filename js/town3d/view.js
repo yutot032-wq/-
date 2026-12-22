@@ -95,6 +95,7 @@ export class TownView {
     this.q = QUALITY[quality] || QUALITY.normal;
     this.canvas = document.createElement('canvas');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.aa, powerPreference: 'high-performance' });
+    this.canvas.addEventListener('webglcontextlost', () => { this.lost = true; }); // 端末が立体の表示を止めたとき（メモリ不足など）
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0xffffff, 50, 120);
     this.camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.8, 520);

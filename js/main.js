@@ -69,8 +69,8 @@ const game = {
     // 画面ごとの音楽（同じ曲が続く画面では、最初からやり直さない）
     if (mine === this.goCount) { const m = SCENE_BGM[name]; setMusic(m ? m[0] : null, m ? m[1] : 1); } // 立体の街は、離れるときに描画用のメモリを返す
   },
-  toast(msg) {
-    this.toasts.push({ msg, t: 2.4 });
+  toast(msg, t = 2.4) {
+    this.toasts.push({ msg, t });
     if (this.toasts.length > 3) this.toasts.shift();
   },
   save() { saveState(this.state); },

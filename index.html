@@ -73,5 +73,9 @@
   </div>
 </div>
 <script type="module" src="js/main.js"></script>
+<script>
+// 更新のあとに古いファイルと新しいファイルが混ざらないよう、毎回サーバーに新しいかを確かめて読む（sw.js）
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
 </body>
 </html>
