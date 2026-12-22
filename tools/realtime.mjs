@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 const [url, ...flags] = process.argv.slice(2);
 const port = 9300 + Math.floor(Math.random() * 500);
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, '--window-size=1280,720', `--user-data-dir=/tmp/kaii-realtime-${port}`, ...flags, 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=/tmp/kaii-realtime-${port}`, ...flags, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   let target = null;

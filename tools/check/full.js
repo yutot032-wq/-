@@ -11,6 +11,8 @@ export default async function({g,ui,frames,tap,at,log,q}){
   globalThis.Date=class extends Real{ constructor(...a){ if(a.length) super(...a); else super(fake); } static now(){ return fake; } };
   const setTime=(d,h,m=0)=>{ fake=new Real(2026,11,d,h,m,0).getTime(); };
   const auto=(play)=>{ const sc=g.scene,b=sc.battle,s={}; let n=0; while(!b.result && b.time<480){ sc.update(1/30); if(n++%6===0) play(b,s); if(n%900===0) frames(1); if(b.time>30) at('battle'); } frames(40); return b; };
+  // 立体の街は用意に少し時間がかかるので、開いたら待つ（平面なら何もしない）
+  const ready=async()=>{ for(let i=0;i<300&&g.scene.constructor.name==='Town3DScene'&&!g.scene.view;i++) await new Promise(r=>setTimeout(r,20)); frames(5); };
   const tapCell=(x,y)=>{ const sc=g.scene; const p=sc.toScreen(x+0.5,y+0.5); frames(1); if(!ui.tap(p.x,p.y)) sc.onTap(p.x,p.y); frames(1); };
 
   // 1. 新規開始 → 冒頭の紙芝居 → 案内 → ホーム
@@ -39,13 +41,13 @@ export default async function({g,ui,frames,tap,at,log,q}){
 
   // 4. 街 → 家と店の割り当て → 生産
   for(const c of st.town.cells) c.last=fake;
-  tap('街'); frames(40); at('town');
+  tap('街'); await ready(); frames(40); at('town');
   tapCell(1,5); tap('住人'); frames(1); at('houseChooser'); tap('住人:zashiki'); frames(1); tap('とじる');
   tapCell(6,5); tap('店員'); frames(1); at('workerChooser'); tap('店員:zashiki'); tap('とじる');
   log('家 '+homeOf(st,'zashiki').type+'（'+homeOf(st,'zashiki').residents.map(r=>r.id).join('・')+'）店 '+jobOf(st,'zashiki').type+' 機嫌 '+mood(st,'zashiki').level);
   const shop=cellAt(st,5,4); shop.stock=0; shop.progress=0; shop.last=fake;
   setTime(15,10,30); tickTown(st); log('勤務中の30分で '+production(shop).name+' '+shop.stock+'個'); frames(3); at('townStock');
-  tapCell(6,5); tap('中に入る'); frames(3); at('shop'); tap('街へ'); frames(3); tapCell(1,5); tap('中に入る'); frames(3); at('house'); tap('くわしく'); frames(2); at('houseDetail'); tap('とじる'); tap('街へ'); frames(3);
+  tapCell(6,5); tap('中に入る'); frames(3); at('shop'); tap('街へ'); await ready(); frames(3); tapCell(1,5); tap('中に入る'); frames(3); at('house'); tap('くわしく'); frames(2); at('houseDetail'); tap('とじる'); tap('街へ'); await ready(); frames(3);
   tap('まとめて受け取る'); log('受け取ったあとのお菓子 '+(st.items.candy||0)); tap('建てる'); frames(2); at('build'); tap('おわる'); tap('ホーム'); frames(2);
 
   // 5. 育成 → 形態変化（霊玉は確認のために足す）
@@ -68,6 +70,6 @@ export default async function({g,ui,frames,tap,at,log,q}){
   // 9. 閉じて24時間後に開いた場合の生産（火曜10時 → 水曜10時。座敷わらしの勤務は1日4時間）
   setTime(15,10); for(const c of st.town.cells){ c.last=fake; c.stock=0; c.progress=0; } g.save();
   setTime(16,10); const re=loadState(); tickTown(re); const sh=re.town.cells.find(c=>c.type==='candy_shop'); log('24時間後に開くと '+production(sh).name+' '+sh.stock+'個（上限 '+production(sh).cap+'）');
-  setTime(Number(q.get('d')||15),Number(q.get('h')||10)); g.go('home'); frames(3); at('homeEnd'); tap('街'); frames(90); at('townEnd');
+  setTime(Number(q.get('d')||15),Number(q.get('h')||10)); g.go('home'); frames(3); at('homeEnd'); tap('街'); await ready(); frames(90); at('townEnd');
   log('仲間 '+IDKS.filter(y=>st.idk[y.id]).map(y=>y.name+'Lv'+st.idk[y.id].level).join(' ')+' 霊玉 '+st.orbs);
 }

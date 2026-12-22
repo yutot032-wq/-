@@ -101,6 +101,14 @@ export class Town3DScene extends TownScene {
     const p = this.view && this.view.ground(sx, sy, W, H);
     return p ? { x: Math.floor(p.x), y: Math.floor(p.y) } : { x: -99, y: -99 };
   }
+  // マスのまんなか → 画面の場所（建物があれば、その壁の高さあたり）
+  toScreen(gx, gy) {
+    const n = townSize(this.game.state);
+    const c = cellAt(this.game.state, Math.floor(gx), Math.floor(gy));
+    const solid = c && BUILDING_BY_ID[c.type].kind !== 'ground';
+    const s = c ? sizeOf(c) : 1;
+    return solid ? this.view.project(c.x + s / 2 - n / 2, 0.5, c.y + s / 2 - n / 2, W, H) : this.view.project(gx - n / 2, 0, gy - n / 2, W, H);
+  }
   onDrag(dx, dy, e = {}) {
     const v = this.view;
     if (!v) return;
