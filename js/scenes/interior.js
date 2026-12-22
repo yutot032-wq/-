@@ -171,7 +171,19 @@ export class InteriorScene {
       ctx.fillRect(FULL.x, 0, FULL.w, H);
       ctx.fillStyle = '#5a5a60';
       ctx.fillRect(0, H * 0.78, W, H * 0.22);
-      (def.interior || []).forEach((id, i) => drawThing(ctx, id, SHOP_FIXTURES[id], W * (0.36 + i * 0.2), H * 0.86, 1.4));
+    }
+    // 設備（カウンターや棚など）は、背景の絵の上に別の絵として重ねる。奥のもの → 右手のもの → 手前のカウンター の順
+    const fx = (def.interior || []).filter((id) => SHOP_FIXTURES[id]);
+    const spot = { back: [0.6, 0.8, 1.25], side: [0.87, 0.9, 1.15], mid: [0.45, 0.925, 1.3] };
+    for (const where of ['back', 'side', 'mid']) for (const id of fx) {
+      const f = SHOP_FIXTURES[id];
+      if (f.place !== where) continue;
+      const [px, py, sc] = spot[where];
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; // 足元の影
+      ctx.beginPath();
+      ctx.ellipse(W * px, H * py - 4, f.w * sc * 0.52, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawThing(ctx, id, f, W * px, H * py, sc);
     }
     ctx.fillStyle = `rgba(0,0,0,${DIM})`;
     ctx.fillRect(FULL.x, 0, FULL.w, H);
@@ -264,7 +276,8 @@ export class InteriorScene {
     const id = room.id;
     const furn = furnitureOf(room);
     furn.wall.forEach((it, j) => drawThing(ctx, it.id, FURNITURE_BY_ID[it.id], x + size * WALL_X[j], y + size * WALL_Y, k * 1.3));
-    furn.floor.forEach((it, j) => drawThing(ctx, it.id, FURNITURE_BY_ID[it.id], x + size * (FLOOR_X0 + j * FLOOR_STEP), feet, k * 1.3));
+    // 床の家具は、1つおきに少し奥へずらして、重なって隠れないようにする（奥の列を先に描く）
+    for (const back of [1, 0]) furn.floor.forEach((it, j) => { if (j % 2 === back) drawThing(ctx, it.id, FURNITURE_BY_ID[it.id], x + size * (FLOOR_X0 + j * FLOOR_STEP), feet - back * 44 * k, k * 1.3); });
     // 部屋をタップすると、その住人をえらぶ
     if (!this.gifting && !this.detail) ui.hit({ x, y, w: size, h: size }, () => { this.sel = id; }, `部屋:${id}`);
     if (act === 'sleep') {

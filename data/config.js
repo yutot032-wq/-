@@ -116,6 +116,7 @@ export const CONFIG = {
     moodSpeed: 0.08, // 機嫌1つごとの、仕事（生産）の速さの上乗せ
     friendDistance: 8, // この距離（マス）以内にほかの住民の家があると「話し相手がいる」
     refundRatio: 0.5, // 撤去で戻る霊玉
+    furnitureStart: 3, // 住みはじめた日から置いてある、好みの家具の数
     furnitureDays: 2, // 住んで何日ごとに、好みの家具が1つ増えるか
     walkSpeed: 1.8, // 住民が歩く速さ（マス/秒）
     farDistance: 16, // 駅が営業しているとき、これより遠い行き先へは速く移動する（電車に乗ったことにする）

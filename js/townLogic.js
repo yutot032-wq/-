@@ -379,7 +379,7 @@ export function daysLived(room, now = Date.now()) {
   return room ? Math.floor((now - room.movedIn) / 86400000) : 0;
 }
 export function furnitureOf(room, now = Date.now()) {
-  const own = IDK_BY_ID[room.id].likes.slice(0, Math.floor(daysLived(room, now) / T.furnitureDays));
+  const own = IDK_BY_ID[room.id].likes.slice(0, T.furnitureStart + Math.floor(daysLived(room, now) / T.furnitureDays));
   const all = [...own.map((id) => ({ id, gift: false })), ...room.gifts.map((id) => ({ id, gift: true }))];
   const floor = [];
   const wall = [];
