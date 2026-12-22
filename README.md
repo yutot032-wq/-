@@ -166,3 +166,9 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - 「ホーム画面に追加」で全画面のアプリとして開ける（`manifest.json`、`icons/`）。
 - 確認: `tools/shots_fit.sh`（全部の画面を5つの大きさで `screenshots/fit/` に保存）。
 - ゲーム内の文章は `data/text.js` に集めてある（紙芝居・IDKの台詞・ボスの台詞・短い文）。元の原稿は `文章_未確認大都市.md`。
+
+## 音
+
+- 音楽と効果音のファイルは `assets/audio`。どの画面でどの曲か、どのキャラがどの攻撃音か、音ごとの大きさ、繰り返しの位置は `data/audio.js`。鳴らす仕組みは `js/sfx.js`。
+- 音量は設定の「音楽の音量」「効果音の音量」（`state.settings.music`・`volume`、消音は `musicMute`・`sfxMute`）。
+- 確認: `node tools/realtime.mjs "http://localhost:8000/tools/check/index.html?script=audio.js" --autoplay-policy=no-user-gesture-required`（曲の進み・切り替え・効果音の読み込みを数字で見る。耳での確認は別に要る）

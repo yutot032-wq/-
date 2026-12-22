@@ -626,7 +626,7 @@ export class Battle {
       if (u.ab.dashStun && first && this.stun(t, u.ab.dashStun, 'flinch')) this.say('ずばっ！', t.x, L.groundY - 110);
     }
     if (u.ab.lifesteal && dealt > 0) this.heal(u, dealt * u.ab.lifesteal);
-    this.sounds.push('hit');
+    this.sounds.push(`attack:${u.defId}`); // 攻撃音はキャラごと（data/audio.js の ATTACK_SE）
   }
 
   damage(t, amount, attacker) {

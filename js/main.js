@@ -2,7 +2,8 @@ import { H, PAD, SCREEN, W, BASE_W, MAX_W, setLayout, setScreen } from './screen
 // 入口。画面の拡大縮小、入力、画面の切り替え、自動保存を受け持つ。
 import { CONFIG } from '../data/config.js';
 import { exportCode, importCode, saveState } from './state.js';
-import { playSfx, sfxUnlock } from './sfx.js';
+import { pauseAudio, playSfx, setMusic, setMusicVolume, sfxUnlock, tickMusic } from './sfx.js';
+import { SCENE_BGM } from '../data/audio.js';
 import { panel, text } from './draw.js';
 import { ui } from './ui.js';
 import { SCENES } from './scenes/index.js';
@@ -64,14 +65,16 @@ const game = {
     setLayout(SCENES[name].layout || 'center'); // 画面を作る前に、その画面の横幅の使い方に切り替える
     const scene = new SCENES[name](this, args || {});
     if (mine === this.goCount) this.scene = scene;
-    if (old && old !== this.scene) old.leave?.(); // 立体の街は、離れるときに描画用のメモリを返す
+    if (old && old !== this.scene) old.leave?.();
+    // 画面ごとの音楽（同じ曲が続く画面では、最初からやり直さない）
+    if (mine === this.goCount) { const m = SCENE_BGM[name]; setMusic(m ? m[0] : null, m ? m[1] : 1); } // 立体の街は、離れるときに描画用のメモリを返す
   },
   toast(msg) {
     this.toasts.push({ msg, t: 2.4 });
     if (this.toasts.length > 3) this.toasts.shift();
   },
   save() { saveState(this.state); },
-  sfx(name) { playSfx(name, this.state ? this.state.settings.volume : 0.5); },
+  sfx(name) { const s = this.state ? this.state.settings : null; playSfx(name, s ? (s.sfxMute ? 0 : s.volume) : 0.5); },
   openTransfer() { openTransfer(); },
 };
 window.__game = game;
@@ -202,7 +205,7 @@ document.getElementById('transfer-close').addEventListener('click', () => { tr.b
 
 // ---- 自動保存 ----
 setInterval(() => game.save(), 10000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) game.save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.save(); pauseAudio(document.hidden); });
 window.addEventListener('pagehide', () => game.save());
 
 // ---- 毎フレーム ----
@@ -215,6 +218,7 @@ function frame(now) {
 }
 function step(dt) {
   if (!blocked) game.scene.update(dt);
+  { const s = game.state ? game.state.settings : null; setMusicVolume(s ? (s.musicMute ? 0 : s.music) : 0.5); tickMusic(); }
   setLayout(game.scene.constructor.layout || 'center');
   ctx.setTransform(canvas.width / SCREEN.w, 0, 0, canvas.height / H, 0, 0);
   ctx.fillStyle = '#17121f';

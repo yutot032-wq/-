@@ -16,7 +16,8 @@ export class ResultScene {
     this.game = game;
     this.s = summary;
     this.t = 0;
-    if (summary.joined || (summary.kind === 'invasion' && summary.first)) game.sfx('get');
+    if (summary.joined) game.sfx('recruit');
+    else if (summary.kind === 'invasion' && summary.first) game.sfx('get');
   }
   update(dt) { this.t += dt; }
   // 章の終わりや結末では、紙芝居をはさんでからホームへ

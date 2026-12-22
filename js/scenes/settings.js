@@ -26,14 +26,23 @@ export class SettingsScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '設定');
 
-    const p = { x: 240, y: 74, w: 800, h: 118 };
+    // 音量: 音楽と効果音を別々に。消音もそれぞれ別
+    const p = { x: 240, y: 68, w: 800, h: 128 };
     panel(ctx, p);
-    const v = st.settings.volume;
-    text(ctx, '効果音の音量', p.x + 30, p.y + 36, { size: 24 });
-    text(ctx, v > 0 ? `${Math.round(v * 100)}%` : '消音', p.x + 30, p.y + 80, { size: 22, color: '#9fe0ff' });
-    ui.button(ctx, { x: p.x + 300, y: p.y + 28, w: 80, h: 64 }, '−', () => this.setVolume(v - 0.1), { size: 34, id: '音量−' });
-    drawBar(ctx, p.x + 400, p.y + 50, 260, 20, v, '#6fc3e8');
-    ui.button(ctx, { x: p.x + 680, y: p.y + 28, w: 80, h: 64 }, '＋', () => this.setVolume(v + 0.1), { size: 34, id: '音量＋' });
+    const S = st.settings;
+    const row = (label, y, key, muteKey, id) => {
+      const v = S[key];
+      const mute = !!S[muteKey];
+      const set = (to) => { S[key] = Math.max(0, Math.min(1, Math.round(to * 10) / 10)); S[muteKey] = false; game.save(); game.sfx('ok'); };
+      text(ctx, label, p.x + 24, y + 27, { size: 21 });
+      text(ctx, mute || v <= 0 ? '消音' : `${Math.round(v * 100)}%`, p.x + 232, y + 27, { size: 19, align: 'right', color: mute || v <= 0 ? '#ff9a8a' : '#9fe0ff' });
+      ui.button(ctx, { x: p.x + 250, y: y + 2, w: 70, h: 50 }, '−', () => set(v - 0.1), { size: 30, id: `${id}−` });
+      drawBar(ctx, p.x + 334, y + 18, 220, 18, mute ? 0 : v, '#6fc3e8');
+      ui.button(ctx, { x: p.x + 568, y: y + 2, w: 70, h: 50 }, '＋', () => set(v + 0.1), { size: 30, id: `${id}＋` });
+      ui.button(ctx, { x: p.x + 654, y: y + 2, w: 126, h: 50 }, mute ? '消音を解く' : '消音', () => { S[muteKey] = !mute; game.save(); game.sfx('ok'); }, { size: 18, fill: mute ? '#7a3a3a' : '#3d3552', id: `${id}消音` });
+    };
+    row('音楽の音量', p.y + 8, 'music', 'musicMute', '音楽');
+    row('効果音の音量', p.y + 68, 'volume', 'sfxMute', '音量');
 
     // 街の表示: 平面（これまでの街）／立体（試作）。いつでも切り替えられる
     const m = { x: 240, y: 202, w: 800, h: 118 };

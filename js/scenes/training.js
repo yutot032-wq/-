@@ -29,7 +29,7 @@ export class TrainingScene {
     if (o.level >= G.maxLevel || st.orbs < cost) return;
     st.orbs -= cost;
     o.level++;
-    this.game.sfx('ok');
+    this.game.sfx('level_up');
     this.game.save();
   }
   feed(id) {
@@ -40,7 +40,7 @@ export class TrainingScene {
     addItem(st, food, -G.foodPerLevel);
     o.level++;
     this.game.toast(`${idkName(st, id)}は ${ITEM_BY_ID[food].name} に大よろこび。レベルが上がった！`);
-    this.game.sfx('get');
+    this.game.sfx('level_up');
     this.game.save();
   }
   changeForm(id) {
@@ -57,7 +57,7 @@ export class TrainingScene {
     o.form = chk.next;
     this.flash = 1.6;
     this.game.toast(fill(o.form >= 3 ? SHORT.form3 : SHORT.form2, { name: def.name })); // 形態変化の文（data/text.js）
-    this.game.sfx('win');
+    this.game.sfx('level_up');
     this.game.save();
   }
   draw(ctx) {

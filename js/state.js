@@ -24,7 +24,7 @@ export function newState() {
     rumors: null,
     rumorsNew: true,
     town: { nextUid: 1, bought: 0, cells: [] }, // bought = 霊玉で買った土地の回数
-    settings: { volume: 0.5, townView: '3d', quality3d: 'normal' }, // townView: 街の表示（3d=立体 / 2d=平面）、quality3d: 立体の画質（normal / light）
+    settings: { volume: 0.5, music: 0.5, sfxMute: false, musicMute: false, townView: '3d', quality3d: 'normal' }, // volume: 効果音の音量、music: 音楽の音量（0〜1）、消音はそれぞれ別 // townView: 街の表示（3d=立体 / 2d=平面）、quality3d: 立体の画質（normal / light）
     tutorial: 0,
     battleTip: false, // 最初の戦闘の説明を見たか
     townName: null, // 市役所で付けた街の名前
