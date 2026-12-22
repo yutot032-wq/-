@@ -148,9 +148,12 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - 採用時勝率は、戦いごとに目標が違うので「目標との差」で比べる。
 - 最初の戦闘だけ、出撃ボタン・霊力・再出撃・勝ち負けの説明を4枚出す（`data/story.js` の `BATTLE_TIPS`）。
 
-## 立体の街（試作）
+## 立体の街
 
-- 設定の「街の表示」で「平面／立体」を切り替える（`state.settings.townView`）。立体は Three.js（`vendor/three.module.min.js`）で描く。ビルドは不要。
-- 模型は `data/models3d.js`（建物1つ＝部品の並び）。描く仕組みは `js/town3d/`、画面は `js/scenes/town3d.js`。くわしくは `REPORT_3D.md`。
-- 確認: `CHROME_GL="--use-angle=metal" tools/check.sh town3d.js` / 画像: `tools/shots3d.sh` / 速さ: `tools/perf3d.sh`
+- 街は立体で表示する（最初の設定）。設定の「街の表示」で「平面／立体」、「立体の画質」で「軽い／ふつう」を切り替える（`state.settings.townView`・`quality3d`）。立体が使えない端末では自動で平面になる。
+- 立体は Three.js（`vendor/three.module.min.js`）で描く。ビルドは不要。Three.js は街を開いたときにだけ読み込む。
+- 模型は `data/models3d/`（建物1つ＝部品の並び。書き方は `base.js` の先頭）。光・地面の色は `data/models3d.js`。描く仕組みは `js/town3d/`、画面は `js/scenes/town3d.js`（平面の街 `town.js` の仕組みと画面をそのまま使い、街の描き方と視点だけを置き換えている）。
+- 建物は90度ずつ回せる（`cell.rot`。0=手前 1=右 2=奥 3=左。入口の向きが変わる）。古いセーブは手前向きのまま読める。
+- 住民は建物をよけて歩き、道を優先する（`js/townPath.js`。行き先ごとの近さの表を使い回す）。平面の街でも同じ。
+- 確認: `CHROME_GL="--use-angle=metal" tools/check.sh town3d.js full.js` / 全景の画像: `tools/shots3d.sh` / 建物の一覧: `tools/catalog3d.sh` / 1棟だけ見る: `tools/check/model3d.js` / 速さ: `tools/perf3d.sh`
 - 家具・背景・紙芝居の絵は `tools/art/*.mjs` がSVGから作る（元のSVGは `art_src/`）。

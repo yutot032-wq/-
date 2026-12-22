@@ -102,6 +102,7 @@ const SHAPES = {
       if (top > 0) {
         quad(g, p(a0, r, 0), p(a1, r, 0), p(a1, top, h), p(a0, top, h), c, 0, nf);
         tri(g, [0, h, 0], p(a0, top, h), p(a1, top, h), c);
+        if (arguments[2].rx || arguments[2].rz) tri(g, [0, 0, 0], p(a0, r, 0), p(a1, r, 0), c); // 寝かせた円柱は底も見えるので、ふさぐ
       } else {
         const am = (a0 + a1) / 2;
         const tipN = norm([Math.cos(am), slope, Math.sin(am)]);
