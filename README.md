@@ -147,3 +147,10 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - 勝率の目標は `tools/balance.mjs` の `GOALS`。1-1は人面犬と河童だけで85〜90%、第1章70〜80%、第2〜3章60〜70%、第4〜5章50〜65%、腕試し65〜75%。
 - 採用時勝率は、戦いごとに目標が違うので「目標との差」で比べる。
 - 最初の戦闘だけ、出撃ボタン・霊力・再出撃・勝ち負けの説明を4枚出す（`data/story.js` の `BATTLE_TIPS`）。
+
+## 立体の街（試作）
+
+- 設定の「街の表示」で「平面／立体」を切り替える（`state.settings.townView`）。立体は Three.js（`vendor/three.module.min.js`）で描く。ビルドは不要。
+- 模型は `data/models3d.js`（建物1つ＝部品の並び）。描く仕組みは `js/town3d/`、画面は `js/scenes/town3d.js`。くわしくは `REPORT_3D.md`。
+- 確認: `CHROME_GL="--use-angle=metal" tools/check.sh town3d.js` / 画像: `tools/shots3d.sh` / 速さ: `tools/perf3d.sh`
+- 家具・背景・紙芝居の絵は `tools/art/*.mjs` がSVGから作る（元のSVGは `art_src/`）。
