@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 侵攻の地図: 章とステージの選択。
 import { CONFIG } from '../../data/config.js';
 import { CHAPTERS, STAGES, nightStage } from '../../data/stages.js';
@@ -8,10 +9,10 @@ import { idkName } from '../state.js';
 import { drawHuman, drawIdk, drawOrb, drawRole, panel, text } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class MapScene {
+  static layout = 'wide'; // 横幅いっぱいを使う
   constructor(game, args = {}) {
     this.game = game;
     this.t = 0;
@@ -30,7 +31,7 @@ export class MapScene {
     const cur = currentChapter(st);
     const done = allCleared(st);
     ctx.fillStyle = this.night ? '#101020' : '#26352e';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, this.night ? '深夜の侵攻' : '人間を攻める');
 
     // 章の選択

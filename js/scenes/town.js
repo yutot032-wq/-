@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 街（まっすぐな四角のマス目。奥が上・手前が下）。設置・移動・撤去、家の住人（1軒に3体まで）と店の店員の割り当て、品物の受け取り、土地の購入。
 // 住民は時間割どおりに、家・店・食事の店・お気に入りの場所のあいだを歩く。下にあるものほど後から描く（住民も同じ順序に入れる）。
 import { CONFIG } from '../../data/config.js';
@@ -15,7 +16,6 @@ import { LAND_COLORS, buildingImage, drawBuilding, drawGround } from '../buildin
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const T = CONFIG.town;
 const PALETTE_PER_PAGE = 7;
@@ -23,6 +23,7 @@ const CHOOSER_PER_PAGE = 10;
 const IDK_R = 0.3; // 住民の大きさ（マスに対する半径）。建物の扉とほぼ同じ高さになる
 
 export class TownScene {
+  static layout = 'wide'; // 横幅いっぱいを使う
   constructor(game) {
     this.game = game;
     this.draggable = true;
@@ -389,7 +390,7 @@ export class TownScene {
     const o = this.origin();
     if (this.facts.rev !== this.rev) { this.facts = townFacts(st); this.facts.rev = this.rev; } // 設置物が動いたら、すぐ数え直す
 
-    drawSky(ctx, tod, 0, 0, W, H);
+    drawSky(ctx, tod, FULL.x, 0, FULL.w, H);
     this.drawLand(ctx, n);
     // 建てる・動かすときは、マスの線を出す（大きい建物の置き場を数えやすいように）
     if (this.mode !== 'view' && ts >= 14) {
@@ -405,7 +406,7 @@ export class TownScene {
     // 夕方と夜は、地面を先に暗くする（建物は、窓の明かりを残した絵を上に描く）
     if (TINT[tod]) {
       ctx.fillStyle = TINT[tod];
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(FULL.x, 0, FULL.w, H);
     }
 
     // 建物・置き物と住民を、奥（上）から手前（下）へ描く

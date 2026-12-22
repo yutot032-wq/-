@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // ホーム画面（拠点）。隠れ里の入口に朧車が停まっている。
 import { CONFIG } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
@@ -9,11 +10,11 @@ import { allCleared, currentChapter, ensureRumors, nextHint } from '../progress.
 import { TINT, drawCar, drawIdk, drawSky, panel, text, wrapText } from '../draw.js';
 import { ui, drawDialog, drawOrbs } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const GROUND = 560;
 
 export class HomeScene {
+  static layout = 'wide'; // 横幅いっぱいを使う
   constructor(game) {
     this.game = game;
     this.t = 0;
@@ -80,7 +81,7 @@ export class HomeScene {
     }, '先頭のIDK');
     if (TINT[tod]) {
       ctx.fillStyle = TINT[tod];
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(FULL.x, 0, FULL.w, H);
     }
     if (this.speechT > 0) {
       const r = { x: lx - 60, y: ly - 190, w: 380, h: 96 };

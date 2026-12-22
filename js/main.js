@@ -1,3 +1,4 @@
+import { H, PAD, SCREEN, W, BASE_W, MAX_W, setLayout, setScreen } from './screen.js';
 // 入口。画面の拡大縮小、入力、画面の切り替え、自動保存を受け持つ。
 import { CONFIG } from '../data/config.js';
 import { exportCode, importCode, saveState } from './state.js';
@@ -6,29 +7,46 @@ import { panel, text } from './draw.js';
 import { ui } from './ui.js';
 import { SCENES } from './scenes/index.js';
 
-const W = CONFIG.screen.w;
-const H = CONFIG.screen.h;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const rotateNotice = document.getElementById('rotate');
 
 let blocked = false; // 縦持ちの間は止める
 
+// 端末の安全な範囲（カメラの切り欠きや角の丸みを避けた内側）までの余白。CSS の env() を、見えない箱の余白から読む。
+// 確認用: 住所に ?safe=44 を付けると、左右に44ピクセルの切り欠きがあるものとして動く。
+const safeBox = document.getElementById('safe');
+const safeTest = Number(new URLSearchParams(location.search).get('safe') || 0);
+function safeInsets() {
+  const cs = safeBox ? getComputedStyle(safeBox) : null;
+  const px = (v) => (cs ? parseFloat(cs[v]) || 0 : 0);
+  return { l: Math.max(px('paddingLeft'), safeTest), r: Math.max(px('paddingRight'), safeTest), t: px('paddingTop'), b: px('paddingBottom') };
+}
+// 画面の大きさを決める。高さ720を基準に、横幅を画面の形に合わせて広げる（1280〜1680）。
+// 16:9 より縦長の画面では、今までどおり全体が収まるように縮める。
 function resize() {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
+  const vv = window.visualViewport;
+  const vw = Math.round(vv ? vv.width : window.innerWidth);
+  const vh = Math.round(vv ? vv.height : window.innerHeight);
   const touch = window.matchMedia('(pointer: coarse)').matches;
   blocked = touch && vh > vw;
   rotateNotice.style.display = blocked ? 'flex' : 'none';
-  const scale = Math.min(vw / W, vh / H);
+  const s = safeInsets();
+  const ah = Math.max(1, vh - s.t - s.b); // 上下の安全な範囲の内側の高さ
+  const w = Math.max(BASE_W, Math.min(MAX_W, Math.round((H * vw) / ah)));
+  const scale = Math.min(vw / w, ah / H);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.style.width = `${Math.floor(W * scale)}px`;
+  canvas.style.width = `${Math.floor(w * scale)}px`;
   canvas.style.height = `${Math.floor(H * scale)}px`;
-  canvas.width = Math.floor(W * scale * dpr);
+  canvas.width = Math.floor(w * scale * dpr);
   canvas.height = Math.floor(H * scale * dpr);
+  setScreen(w, { l: s.l / scale, r: s.r / scale }, scale, touch);
+  window.scrollTo(0, 0); // ブラウザの帯が出入りしても、画面がずれたままにならないようにする
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', resize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+document.addEventListener('fullscreenchange', resize);
 resize();
 
 const game = {
@@ -43,6 +61,7 @@ const game = {
     // 街は、設定の「街の表示」が立体なら立体の画面を開く
     if (name === 'town' && this.state && this.state.settings.townView === '3d') name = 'town3d';
     const old = this.scene;
+    setLayout(SCENES[name].layout || 'center'); // 画面を作る前に、その画面の横幅の使い方に切り替える
     const scene = new SCENES[name](this, args || {});
     if (mine === this.goCount) this.scene = scene;
     if (old && old !== this.scene) old.leave?.(); // 立体の街は、離れるときに描画用のメモリを返す
@@ -70,7 +89,7 @@ let pinchY = 0;
 
 function toLogical(e) {
   const rect = canvas.getBoundingClientRect();
-  return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  return { x: ((e.clientX - rect.left) / rect.width) * SCREEN.w - PAD.l, y: ((e.clientY - rect.top) / rect.height) * H };
 }
 function doTap(p) {
   if (!ui.tap(p.x, p.y)) game.scene.onTap?.(p.x, p.y);
@@ -196,7 +215,11 @@ function frame(now) {
 }
 function step(dt) {
   if (!blocked) game.scene.update(dt);
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  setLayout(game.scene.constructor.layout || 'center');
+  ctx.setTransform(canvas.width / SCREEN.w, 0, 0, canvas.height / H, 0, 0);
+  ctx.fillStyle = '#17121f';
+  ctx.fillRect(0, 0, SCREEN.w, H);
+  ctx.translate(PAD.l, 0); // (0, 0) を「中身の左上」にする
   ui.begin();
   game.scene.draw(ctx);
   // 画面上に出る短いお知らせ

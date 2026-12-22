@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 結果画面。腕試しでは守れたルールと仲間化の成否、侵攻では取り戻したものを出す。
 import { CONFIG } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
@@ -7,7 +8,6 @@ import { townSize } from '../townLogic.js';
 import { drawItem, drawOrb, drawIdk, panel, text } from '../draw.js';
 import { ui } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class ResultScene {
@@ -31,7 +31,7 @@ export class ResultScene {
     g.addColorStop(0, '#1b1530');
     g.addColorStop(1, '#4a2f55');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
 
     if (s.kind === 'nothing') {
       text(ctx, 'うわさはガセだった', W / 2, 180, { size: 48, align: 'center' });

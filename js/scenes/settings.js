@@ -1,10 +1,10 @@
+import { FULL, W } from '../screen.js';
 // 設定: 音量、街の表示（平面／立体）、引き継ぎコード、データの消去。
 import { CONFIG } from '../../data/config.js';
 import { deleteSave } from '../state.js';
 import { drawBar, panel, text } from '../draw.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class SettingsScene {
@@ -23,7 +23,7 @@ export class SettingsScene {
     const game = this.game;
     const st = game.state;
     ctx.fillStyle = '#221c30';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '設定');
 
     const p = { x: 240, y: 74, w: 800, h: 118 };

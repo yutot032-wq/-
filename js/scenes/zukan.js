@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 図鑑: IDKと人間の記録。未発見は黒いシルエット。
 import { CONFIG } from '../../data/config.js';
 import { TRIALS } from '../../data/trials.js';
@@ -9,7 +10,6 @@ import { HUMANS } from '../../data/enemies.js';
 import { drawBar, drawHuman, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class ZukanScene {
@@ -24,7 +24,7 @@ export class ZukanScene {
     const game = this.game;
     const st = game.state;
     ctx.fillStyle = '#1d2430';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '図鑑');
     const total = Math.round(IDKS.reduce((s, y) => s + zukanPercent(st, y.id), 0) / IDKS.length);
     text(ctx, `全体の解明度 ${total}%`, 300, 31, { size: 20, color: '#ffd35c' });

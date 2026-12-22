@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 育成: 霊玉でレベルを上げる、好物をあげる、形態の解放、朧車の強化。
 import { CONFIG, levelCost } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
@@ -6,7 +7,6 @@ import { addEvidence, addItem, carInfo, formCheck, formDef, nextCar, ownedIds, u
 import { drawBadge, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const G = CONFIG.growth;
 
@@ -63,7 +63,7 @@ export class TrainingScene {
     const game = this.game;
     const st = game.state;
     ctx.fillStyle = '#221c30';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '育成');
 
     // 仲間の一覧

@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 編成: 出撃するIDK（最大5体）と、朧車に積む道具（最大3種）。
 import { CONFIG } from '../../data/config.js';
 import { IDKS, IDK_BY_ID } from '../../data/idk.js';
@@ -6,7 +7,6 @@ import { unitDef, idkName } from '../state.js';
 import { drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class FormationScene {
@@ -42,7 +42,7 @@ export class FormationScene {
     const game = this.game;
     const st = game.state;
     ctx.fillStyle = '#221c30';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '編成', this.returnTo === 'home' ? {} : { back: { label: 'もどる', act: () => game.go(this.returnTo) } });
 
     // 出撃メンバー

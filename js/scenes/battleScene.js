@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 戦闘画面（描画と操作）。腕試しと侵攻の両方で使う。
 import { CONFIG } from '../../data/config.js';
 import { TRIALS } from '../../data/trials.js';
@@ -12,7 +13,6 @@ import { carInfo, unitDef, zukanEntry } from '../state.js';
 import { drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const L = CONFIG.lane;
 const R = CONFIG.rules;
@@ -527,7 +527,7 @@ export class BattleScene {
     text(ctx, `戦いの説明 ${this.tip + 1}/${BATTLE_TIPS.length}`, r.x + 26, r.y + 30, { size: 18, color: '#ffd35c' });
     wrapText(ctx, tip.text, r.x + 26, r.y + 68, r.w - 52, 32, { size: 22 });
     text(ctx, '▼ タップで次へ', r.x + r.w - 24, r.y + r.h - 22, { size: 16, align: 'right', color: '#9fe0ff', bold: false });
-    ui.hit({ x: 0, y: 0, w: W, h: H }, () => {
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {
       this.tip++;
       this.game.sfx('tap');
       if (this.tip >= BATTLE_TIPS.length) {
@@ -554,9 +554,9 @@ export class BattleScene {
     }
     if (b.result) {
       ctx.fillStyle = `rgba(10,6,18,${Math.min(0.72, this.resultDelay)})`;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(FULL.x, 0, FULL.w, H);
       if (this.resultDelay < 0.8) return;
-      ui.hit({ x: 0, y: 0, w: W, h: H }, () => {}, '');
+      ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {}, '');
       const win = b.result === 'win';
       text(ctx, win ? '勝利！' : '敗北…', W / 2, 250, { size: 72, align: 'center', color: win ? '#ffd35c' : '#9fb0d8', outline: true });
       if (!win) text(ctx, '失ったのは、使った道具だけ。仲間も霊玉も減らない。', W / 2, 330, { size: 20, align: 'center', bold: false, color: '#c9c0da' });

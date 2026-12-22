@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 立体の街。設定の「街の表示」が立体のとき、ホームの「街」でこちらが開く。
 // 建てる・動かす・撤去・住人や店員の割り当て・受け取り・土地の購入は、平面の街（town.js）と同じ仕組みと画面をそのまま使う。
 // ここで変えているのは「街そのものの描き方」と「視点の操作」だけ。
@@ -12,7 +13,6 @@ import { drawItem, panel, text } from '../draw.js';
 import { ui } from '../ui.js';
 import { TownScene } from './town.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const HOME = { yaw: 0, pitch: 0.82 };
 const MARK = { ok: '#7dff9a', bad: '#ff5a5a', sel: '#ffd35c' };
@@ -161,7 +161,7 @@ export class Town3DScene extends TownScene {
     const tod = timeOfDay();
     if (!v) {
       ctx.fillStyle = '#17121f';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(FULL.x, 0, FULL.w, H);
       text(ctx, '立体の街を用意しています…', W / 2, H / 2, { size: 24, align: 'center' });
       return;
     }

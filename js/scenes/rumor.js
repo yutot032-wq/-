@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 仲間のうわさの掲示板。
 import { CONFIG } from '../../data/config.js';
 import { TRIALS } from '../../data/trials.js';
@@ -9,7 +10,6 @@ import { TIME_NAMES, timeOfDay, idkName, zukanEntry } from '../state.js';
 import { drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class RumorScene {
@@ -25,7 +25,7 @@ export class RumorScene {
     const game = this.game;
     const st = game.state;
     ctx.fillStyle = '#3a2f28';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     // 掲示板の板
     panel(ctx, { x: 30, y: 76, w: W - 60, h: 540 }, { fill: '#8a6a48', stroke: '#4a3424', radius: 10 });
     drawHeader(ctx, game, '仲間のうわさ');

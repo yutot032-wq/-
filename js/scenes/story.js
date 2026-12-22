@@ -1,10 +1,10 @@
+import { FULL, W } from '../screen.js';
 // 紙芝居（文章＋1枚絵の枠）。タップで次へ。飛ばせる。
 import { CONFIG } from '../../data/config.js';
 import { STORY } from '../../data/story.js';
 import { getImage, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class StoryScene {
@@ -36,7 +36,7 @@ export class StoryScene {
     const s = this.slides[Math.min(this.i, this.slides.length - 1)];
     if (!s) return;
     ctx.fillStyle = '#0b0810';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     // 1枚絵の枠
     const frame = { x: 190, y: 40, w: 900, h: 420 };
     const img = getImage(`assets/story/${s.image}.png`);
@@ -69,7 +69,7 @@ export class StoryScene {
     panel(ctx, box, { fill: 'rgba(20,14,34,0.95)' });
     wrapText(ctx, s.text, box.x + 34, box.y + 44, box.w - 68, 36, { size: 24 });
     text(ctx, `${this.i + 1} / ${this.slides.length}　▼ タップで次へ`, box.x + box.w - 24, box.y + box.h - 22, { size: 16, align: 'right', color: '#9fe0ff', bold: false });
-    ui.hit({ x: 0, y: 0, w: W, h: H }, () => this.advance(), '次へ');
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => this.advance(), '次へ');
     ui.button(ctx, { x: W - 160, y: 16, w: 140, h: 48 }, 'とばす', () => this.finish(), { size: 20 });
   }
 }

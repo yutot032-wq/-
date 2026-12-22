@@ -1,3 +1,4 @@
+import { W } from '../screen.js';
 // タイトル画面。
 import { CONFIG } from '../../data/config.js';
 import { IDKS } from '../../data/idk.js';
@@ -5,7 +6,6 @@ import { hasSave, loadState, newState } from '../state.js';
 import { drawSky, drawIdk, text } from '../draw.js';
 import { ui, drawConfirm } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 
 export class TitleScene {

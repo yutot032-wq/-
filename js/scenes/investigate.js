@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 調査: 地図で現場へ移動 → 現場を3か所調べる → 遭遇演出 → 戦闘へ。
 import { CONFIG } from '../../data/config.js';
 import { TRIALS, MISS_TEXTS } from '../../data/trials.js';
@@ -9,7 +10,6 @@ import { addEvidence, zukanEntry } from '../state.js';
 import { drawCar, drawHuman, drawIdk, drawItem, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const INV = CONFIG.investigate;
 const TRAVEL_TIME = 2.6;
@@ -93,7 +93,7 @@ export class InvestigateScene {
 
   drawTravel(ctx) {
     ctx.fillStyle = '#26352e';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     // 地図
     ctx.strokeStyle = 'rgba(255,255,255,0.06)';
     ctx.lineWidth = 1;
@@ -125,7 +125,7 @@ export class InvestigateScene {
     drawCar(ctx, cx, cy + 14 + Math.sin(this.t * 20) * 1.5, this.t, 0.5);
     text(ctx, `${this.site.name}へ向かっています…`, W / 2, 80, { size: 30, align: 'center', outline: true });
     text(ctx, 'タップで先へ', W / 2, H - 40, { size: 18, align: 'center', color: '#c9c0da', bold: false });
-    ui.hit({ x: 0, y: 0, w: W, h: H }, () => this.toSite(), 'スキップ');
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => this.toSite(), 'スキップ');
   }
 
   drawSite(ctx) {
@@ -133,7 +133,7 @@ export class InvestigateScene {
     g.addColorStop(0, '#1b1530');
     g.addColorStop(1, '#3a2f45');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     text(ctx, `現場: ${this.site.name}`, 40, 44, { size: 30 });
     text(ctx, this.picksLeft > 0 ? `あやしい場所が5か所。あと${this.picksLeft}か所だけ調べられる。` : '調べ終わった。', 40, 90, { size: 20, color: '#c9c0da', bold: false });
 
@@ -180,7 +180,7 @@ export class InvestigateScene {
   drawEncounter(ctx) {
     const game = this.game;
     ctx.fillStyle = '#0b0810';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     const p = this.stepT / STEP_TIME;
     const failed = this.step === this.failAt && this.stepT >= STEP_TIME;
     // 霧
@@ -238,7 +238,7 @@ export class InvestigateScene {
         }, { size: 28, fill: '#b0503f' });
       }
     } else {
-      ui.hit({ x: 0, y: 0, w: W, h: H }, () => { if (this.step !== this.failAt) this.nextStep(); else this.stepT = STEP_TIME; }, 'スキップ');
+      ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => { if (this.step !== this.failAt) this.nextStep(); else this.stepT = STEP_TIME; }, 'スキップ');
     }
   }
 }

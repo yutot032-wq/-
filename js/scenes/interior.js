@@ -1,3 +1,4 @@
+import { FULL, W } from '../screen.js';
 // 家・店の中。のぞくと、その時間の行動（寝ている・働いている・食事中・留守）が見える。
 // 内装の絵の名前は、外観（assets/building）と同じ（data/buildings.js の img。shop_niku・house_normal など）。
 // 店・施設: 内装の絵（1280×720）を画面いっぱいに出す。店員は左、客は右に立つ。
@@ -16,7 +17,6 @@ import { drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from 
 import { tintedImage } from '../buildingArt.js';
 import { ui, drawHeader } from '../ui.js';
 
-const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
 const STRIP = { x: 0, y: 668, w: W, h: 52 }; // 画面下の帯（顔と名前）
 // 立ち位置と大きさ（絵の大きさに対する割合）
@@ -117,7 +117,7 @@ export class InteriorScene {
     const who = this.house ? this.sel : cell.worker;
 
     ctx.fillStyle = '#17121f';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     this.states = {};
     if (this.house) this.drawHouse(ctx, tod, now);
     else this.drawShop(ctx, tod, now);
@@ -153,13 +153,13 @@ export class InteriorScene {
     else {
       // 絵が無いときは、壁と床と、種類ごとの設備の仮の絵
       ctx.fillStyle = '#7c8088';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(FULL.x, 0, FULL.w, H);
       ctx.fillStyle = '#5a5a60';
       ctx.fillRect(0, H * 0.78, W, H * 0.22);
       (def.interior || []).forEach((id, i) => drawThing(ctx, id, SHOP_FIXTURES[id], W * (0.36 + i * 0.2), H * 0.86, 1.4));
     }
     ctx.fillStyle = `rgba(0,0,0,${DIM})`;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
     const r = (H * TALL) / 2.6;
     const feet = H * FEET;
     let status = '閉店中（店員がいない）';
