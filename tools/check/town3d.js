@@ -11,7 +11,7 @@ export default async function({g,frames,tap,at,q,log}){
   frames(90); await new Promise(r=>setTimeout(r,300)); frames(30);
   log('描画 '+JSON.stringify(g.scene.view.info())+' 歩いている住民 '+g.scene.view.sprites.size);
   at('view');
-  tap('90度回す'); frames(40); g.scene.onTap(640,400); frames(2); log('タップ '+(g.scene.picked?g.scene.picked.type:'なし')); at('pick');
+  tap('90度回す'); frames(40); { const sc=g.scene, n=12, c=sc.game.state.town.cells.find(c=>c.type==='bathhouse'); const p=sc.view.project(c.x+1.5-n/2,0.6,c.y+1.5-n/2,1280,720); sc.onTap(p.x,p.y); frames(2); log('タップ '+(sc.picked?sc.picked.type:'なし')); if(!sc.picked||sc.picked.type!=='bathhouse') throw new Error('銭湯をタップしても名前が出ない'); } at('pick');
   tap('視点を戻す'); frames(40); tap('平面にもどす'); frames(3); if(g.scene.constructor.name!=='TownScene') throw new Error('平面にもどらない');
   log('OK end');
 }

@@ -130,7 +130,7 @@ export function fallbackModel(def) {
 export const LIGHTS = {
   morning: { amb: ['#fff0dc', 0.66], sun: ['#ffe6c0', 0.4], sky: '#cfe3e6', sprite: '#fff6ea', dir: [-0.6, 0.7, 0.5] },
   day: { amb: ['#ffffff', 0.68], sun: ['#ffffff', 0.4], sky: '#a9d3e6', sprite: '#ffffff', dir: [0.4, 1, 0.6] },
-  evening: { amb: ['#ffd2b0', 0.6], sun: ['#ff9c5c', 0.42], sky: '#e8ad80', sprite: '#ffe0c8', dir: [0.8, 0.5, 0.4] },
+  evening: { amb: ['#ffe6d4', 0.64], sun: ['#ffb888', 0.34], sky: '#e6b896', sprite: '#ffeadc', dir: [0.8, 0.5, 0.4] },
   night: { amb: ['#7080c8', 0.3], sun: ['#8494d8', 0.12], sky: '#141a33', sprite: '#7e88b8', dir: [0.4, 1, 0.6] },
 };
 export const WINDOW = { lit: '#ffd84a', day: '#c4e6f2', dark: '#2b3350', lampOff: '#d8d4c0' };
