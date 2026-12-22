@@ -168,11 +168,28 @@ export class TownView {
       if (!name.startsWith('tex:')) continue;
       const g = geo(b, { col: false });
       g.setAttribute('uv', attr(b.uv, 2));
-      const tex = new THREE.TextureLoader().load(name.slice(4));
+      const tex = name === 'tex:@barber' ? this.barberTexture() : new THREE.TextureLoader().load(name.slice(4));
       tex.colorSpace = THREE.SRGBColorSpace;
       add(new THREE.Mesh(g, new THREE.MeshToonMaterial({ map: tex, gradientMap: this.steps, transparent: true, alphaTest: 0.5 })));
     }
     this.tod = null;
+  }
+
+  // 床屋のポールのしま模様（赤・白・青のななめの帯。描くたびに少しずつ上へ流して、回って見せる）
+  barberTexture() {
+    if (this.barber) return this.barber;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f2efe6';
+    g.fillRect(0, 0, 64, 64);
+    for (const [col, off] of [['#c0443a', 0], ['#3f5f9a', 32]]) {
+      g.fillStyle = col;
+      for (let k = -1; k < 2; k++) { g.beginPath(); g.moveTo(0, off + k * 64); g.lineTo(64, off + 64 + k * 64); g.lineTo(64, off + 80 + k * 64); g.lineTo(0, off + 16 + k * 64); g.fill(); }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return (this.barber = t);
   }
 
   // ---- 時間帯の光と、窓の明かり ----
@@ -302,6 +319,7 @@ export class TownView {
       this.camera.updateProjectionMatrix();
     }
     this.placeCamera();
+    if (this.barber) this.barber.offset.y = -(performance.now() / 1600) % 1;
     this.renderer.render(this.scene, this.camera);
     return this.canvas;
   }

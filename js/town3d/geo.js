@@ -24,6 +24,7 @@ function tri(g, a, b, c, ctr, slot = 0, nf = null) {
     const m = nf ? nf(v) : n;
     g.nor.push(m[0], m[1], m[2]);
     g.slot.push(slot);
+    if (g.uvf) g.uv.push(...g.uvf(v));
   }
 }
 function quad(g, a, b, c, d, ctr, slot, nf) {
@@ -60,14 +61,44 @@ const SHAPES = {
     tri(g, [x, 0, -z], [x, 0, z], [r, h, 0], c);
     quad(g, [-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], c);
   },
+  // 角の丸い箱（上から見て角が丸い。r = 丸みの半径）
+  rbox(g, [w, h, d], { r = 0.08, seg = 3 }) {
+    const c = [0, h / 2, 0];
+    const rr = Math.min(r, w / 2 - 0.001, d / 2 - 0.001);
+    const pts = [];
+    for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, Math.PI / 2], [-1, -1, Math.PI], [1, -1, Math.PI * 1.5]]) {
+      for (let i = 0; i <= seg; i++) {
+        const a = a0 + (i / seg) * (Math.PI / 2);
+        pts.push({ x: sx * (w / 2 - rr) + Math.cos(a) * rr, z: sz * (d / 2 - rr) + Math.sin(a) * rr, n: [Math.cos(a), 0, Math.sin(a)] });
+      }
+    }
+    const find = (v) => pts.find((q) => Math.abs(q.x - v[0]) < 1e-6 && Math.abs(q.z - v[2]) < 1e-6).n;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      quad(g, [a.x, 0, a.z], [b.x, 0, b.z], [b.x, h, b.z], [a.x, h, a.z], c, 0, find);
+      tri(g, [0, h, 0], [a.x, h, a.z], [b.x, h, b.z], c);
+    }
+  },
+  // 片流れ屋根・くさび形（奥が高く、手前が低い。のこぎり屋根にも使う）
+  wedge(g, [w, h, d]) {
+    const x = w / 2, z = d / 2, c = [0, h * 0.3, -z * 0.3];
+    quad(g, [-x, 0, z], [x, 0, z], [x, h, -z], [-x, h, -z], c);
+    quad(g, [-x, 0, -z], [x, 0, -z], [x, h, -z], [-x, h, -z], c, 1);
+    tri(g, [-x, 0, z], [-x, 0, -z], [-x, h, -z], c, 1);
+    tri(g, [x, 0, z], [x, 0, -z], [x, h, -z], c, 1);
+    quad(g, [-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], c);
+  },
   // 円柱（top で上の太さを変えると、すぼまった形や円すいになる）。d = [下の半径, 高さ]
   cyl(g, [r, h], { top = r, seg = 10 }) {
     const c = [0, h / 2, 0];
     const slope = (r - top) / h;
     const nf = (v) => norm([v[0], Math.hypot(v[0], v[2]) * slope || (top === 0 && v[1] === h ? 1 : 0), v[2]]);
+    const textured = !!arguments[2].bucket && arguments[2].bucket.startsWith('tex:');
     for (let i = 0; i < seg; i++) {
       const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
       const p = (a, rad, y) => [Math.cos(a) * rad, y, Math.sin(a) * rad];
+      // 画像を巻く円柱（床屋のポールなど）: 横は一周で1、縦は高さ1マスで4回くり返す
+      if (textured) g.uvf = (v) => [Math.abs(v[0] - Math.cos(a0) * (v[1] ? top : r)) < 1e-6 && Math.abs(v[2] - Math.sin(a0) * (v[1] ? top : r)) < 1e-6 ? i / seg : (i + 1) / seg, v[1] * 4];
       if (top > 0) {
         quad(g, p(a0, r, 0), p(a1, r, 0), p(a1, top, h), p(a0, top, h), c, 0, nf);
         tri(g, [0, h, 0], p(a0, top, h), p(a1, top, h), c);
@@ -106,10 +137,11 @@ const SHAPES = {
     }
   },
   // 手前を向いた板（画像を貼る）。d = [幅, 高さ]
-  plate(g, [w, h]) {
+  plate(g, [w, h], opts) {
     const x = w / 2;
     const vs = [[-x, 0, 0], [x, 0, 0], [x, h, 0], [-x, h, 0]];
-    const uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const [u0, v0, u1, v1] = opts.uv || [0, 0, 1, 1];
+    const uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
     for (const i of [0, 1, 2, 0, 2, 3]) {
       g.pos.push(...vs[i]);
       g.nor.push(0, 0, 1);
@@ -165,6 +197,14 @@ function expand(part) {
     // 看板: 板（立体）と、その手前に貼るアイコン
     const [w, h] = part.d;
     const ry = part.ry || 0;
+    if (part.img) {
+      // 建物の絵から切り出した看板（crop = [左, 上, 幅, 高さ]。絵の大きさを1とした割合）
+      const [cx, cy, cw, ch] = part.crop;
+      return [
+        { s: 'box', p: part.p, d: [w + 0.06, h + 0.06, 0.06], c: part.c || '#5a4c48', ry, py: -0.03 },
+        { s: 'plate', p: [part.p[0] + Math.sin(ry) * 0.035, part.p[1], part.p[2] + Math.cos(ry) * 0.035], d: [w, h], ry, uv: [cx, 1 - cy - ch, cx + cw, 1 - cy], bucket: `tex:assets/building/${part.img}.png` },
+      ];
+    }
     const k = Math.min(w, h) * 0.86;
     return [
       { s: 'box', p: part.p, d: [w, h, 0.07], c: part.c || '#c9a184', ry },
@@ -192,15 +232,20 @@ export function compileModel(parts) {
     for (const part of expand(raw)) {
       const g = shape();
       SHAPES[part.s](g, part.d, part);
+      // 回す順番: rx（前後に倒す）→ rz（左右に倒す）→ ry（上から見て回す）。どれも部品の底のまんなかが中心
       const ry = part.ry || 0;
       const cs = Math.cos(ry), sn = Math.sin(ry);
+      const cx = Math.cos(part.rx || 0), sx = Math.sin(part.rx || 0);
+      const cz = Math.cos(part.rz || 0), sz = Math.sin(part.rz || 0);
       const [px, py, pz] = part.p;
       const y0 = py + (part.py || 0);
       const rot = (arr, move) => {
         for (let i = 0; i < arr.length; i += 3) {
-          const x = arr[i], z = arr[i + 2];
+          let x = arr[i], y = arr[i + 1], z = arr[i + 2];
+          [y, z] = [y * cx - z * sx, y * sx + z * cx];
+          [x, y] = [x * cz - y * sz, x * sz + y * cz];
           arr[i] = x * cs + z * sn + (move ? px : 0);
-          arr[i + 1] += move ? y0 : 0;
+          arr[i + 1] = y + (move ? y0 : 0);
           arr[i + 2] = -x * sn + z * cs + (move ? pz : 0);
         }
       };
