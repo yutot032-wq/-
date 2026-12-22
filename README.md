@@ -26,6 +26,7 @@ cd ~/kaii-game && python3 -m http.server 8000
 | 人間の敵とボス、腕試しの手下 | `data/enemies.js` |
 | 侵攻の章とステージ（出てくる敵、目安のレベル） | `data/stages.js` |
 | 文章（紙芝居、IDKの台詞、人間のボスの台詞、口裂け女の問いかけ、短い文、はじめの案内、最初の戦闘の説明）。元の原稿は `文章_未確認大都市.md` | `data/text.js` |
+| 仮の名前のIDK3体の名前（形態の名前をふくむ）。ここだけを書き換えれば、図鑑・噂・ルール・好物の説明まで全部変わる | `data/names.js` |
 | 1日の時間割、休日（立ち話のせりふは `data/text.js`） | `data/schedule.js` |
 | 道具・好物・証拠（名前、説明、作る時間、侵攻での効果） | `data/items.js` |
 | 建物（値段、作るもの）、最初の街 | `data/buildings.js` |
@@ -61,6 +62,7 @@ node tools/sim.mjs                     # 腕試しを「ルールを3つ守る�
 
 ```
 tools/check.sh                # 画面を自動操作して、腕試し・侵攻・街・育成の流れを確かめる（要: 上の http.server と Chrome）
+tools/check.sh new5.js        # 追加の5体が、図鑑・編成・育成・ホーム・家の中・街・腕試しに出るかを確かめる
 tools/check.sh full.js        # 新規開始から侵攻までの通し確認（冒頭→最初の戦闘→噂→調査→腕試し→街→生産→育成→形態変化→侵攻→セーブ）
 tools/shots.sh                # 主な画面を、PC（1280×720）とスマホ横持ち（844×390）の大きさで screenshots/ に保存する
 tools/shot.sh 出力先 trial.js home   # 途中の画面を画像にする
@@ -172,3 +174,11 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - 音楽と効果音のファイルは `assets/audio`。どの画面でどの曲か、どのキャラがどの攻撃音か、音ごとの大きさ、繰り返しの位置は `data/audio.js`。鳴らす仕組みは `js/sfx.js`。
 - 音量は設定の「音楽の音量」「効果音の音量」（`state.settings.music`・`volume`、消音は `musicMute`・`sfxMute`）。
 - 確認: `node tools/realtime.mjs "http://localhost:8000/tools/check/index.html?script=audio.js" --autoplay-policy=no-user-gesture-required`（曲の進み・切り替え・効果音の読み込みを数字で見る。耳での確認は別に要る）
+
+## 追加の5体（追加仕様02）
+
+- ターボババア、スーツの骸骨（仮）、筋肉ネコ（仮）、猫と犬のコンビ（仮）、夢の男。内容は SPEC の 12-5。
+- 絵は `assets/idk/{id}_1〜3.png`。同じ名前のファイルを置きかえれば差し替わる。
+- 新しい能力（踏みとどまり、復活、攻撃のたびに強くなる、交互の弾、最後の一撃、眠り）は `js/battle.js`、新しいルールの種類5つは `js/rules.js`。
+- 好物5つのアイコンは `node tools/art/items.mjs`、家具23個の絵は `node tools/art/furniture2.mjs` で作り直せる。
+- 確認: `tools/check.sh new5.js` / `node tools/sim.mjs`（腕試し15種を、ルールを3つ守る遊び方で）/ `node tools/balance.mjs`。
