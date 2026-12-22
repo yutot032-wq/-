@@ -327,7 +327,7 @@ export const TRIALS = {
     site: { name: '町はずれの原っぱ', spots: ['土管', '草の輪', '古いボール', '水たまり', '切り株'] },
     nestName: 'ねぐら', nestHp: 1300,
     bossTrigger: { type: 'time', seconds: 40 },
-    boss: { hp: 9000, atk: 90, interval: 1.5, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 } } },
+    boss: { hp: 8000, atk: 125, interval: 1.5, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 }, bonusVsRole: { wall: 1.8 } } }, // 壁役には炎と電気がよく通る（壁1種類だけで押し切れないように）
     spawn: { firstDelay: 5, interval: 5.5, minInterval: 3.4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(2), MID(3, 15), BIG(1, 60)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'bone_meat', effect: { kind: 'stun', stunKind: 'distract', duration: 14 },
@@ -347,7 +347,7 @@ export const TRIALS = {
     site: { name: '眠れない町', spots: ['公園のベンチ', '布団屋の店先', '時計台', '路地の猫', '閉まった喫茶店'] },
     nestName: 'ねぐら', nestHp: 1600,
     bossTrigger: { type: 'time', seconds: 30 },
-    boss: { hp: 14000, atk: 110, interval: 1.6, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, sleep: { duration: 4, cooldown: 14 } } },
+    boss: { hp: 12500, atk: 155, interval: 1.6, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, sleep: { duration: 4, cooldown: 16 }, bonusVsRole: { wall: 2.5 } } }, // 壁役は夢に落ちやすい（壁1種類だけで押し切れないように）
     spawn: { firstDelay: 5, interval: 5, minInterval: 3.2, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(1), MID(3, 10), BIG(2, 50)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'sonic', effect: { kind: 'stun', stunKind: 'flinch', duration: 12 },

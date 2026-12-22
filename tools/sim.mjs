@@ -54,9 +54,9 @@ export const SCENARIOS = {
     if (b.bossActive() && b.boss.stun <= 0) b.useItem('bone_meat');
   } },
   kappa: { ids: ['jinmenken', 'zashiki', 'ittan', 'hanako', 'kuchisake'], items: ['cucumber'], play(b, s) {
-    if (b.time < 88) {
+    if (b.time < 92) {
       b.order = 'hold';
-      brute(b, { max: 3 });
+      brute(b, { max: b.bossActive() && b.boss.hp < b.boss.maxHp * 0.5 ? 1 : 3 }); // 早く倒しすぎないよう、ボスが弱ってきたら壁だけで待つ
       if (b.bossActive() && b.boss.x < 520) useOnce(b, s, 'cucumber');
     } else { b.order = 'advance'; brute(b); useOnce(b, s, 'cucumber'); }
   } },

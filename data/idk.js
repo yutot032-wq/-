@@ -286,7 +286,7 @@ export const IDKS = [
   },
   {
     id: 'kinniku_neko', name: TEMP_NAMES.kinniku_neko.name, lineage: 'オリジナル', role: 'power',
-    cost: 300, hp: 300, atk: 46, interval: 1.2, range: 'near', speed: 'normal', redeploy: 12,
+    cost: 300, hp: 150, atk: 58, interval: 1.2, range: 'near', speed: 'normal', redeploy: 19,
     size: 'normal', color: '#5fc83a', tags: [],
     abilityText: '攻撃するたびに肩の炎が大きくなり、攻撃力が上がる（最大+50%）',
     ability: { rampUp: { per: 0.05, max: 0.5 } },
@@ -305,7 +305,7 @@ export const IDKS = [
   },
   {
     id: 'nekoinu', name: TEMP_NAMES.nekoinu.name, lineage: 'オリジナル', role: 'ranged', wide: true,
-    cost: 320, hp: 150, atk: 50, interval: 1.5, range: 'far', speed: 'slow', redeploy: 14,
+    cost: 320, hp: 140, atk: 44, interval: 1.5, range: 'far', speed: 'slow', redeploy: 19,
     size: 'normal', color: '#4a9ae8', tags: [],
     abilityText: '青い炎と電気を交互に飛ばす。炎は強め、電気は弱めで短く足止め',
     ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 } },
