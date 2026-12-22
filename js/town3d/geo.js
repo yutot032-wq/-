@@ -225,10 +225,12 @@ function bucket(out, name) {
 }
 
 // 模型（部品の並び）を、置き場ごとの頂点の並びにする。まんなかが原点。
-export function compileModel(parts) {
+// detail=false で、細かい飾り（detail: true の部品）を省く
+export function compileModel(parts, { detail = true } = {}) {
   const out = {};
   let top = 0;
   for (const raw of parts) {
+    if (!detail && raw.detail) continue;
     for (const part of expand(raw)) {
       const g = shape();
       SHAPES[part.s](g, part.d, part);
@@ -271,14 +273,18 @@ export function compileModel(parts) {
   return { buckets: out, top };
 }
 
-// 模型を街の中の場所（x, z）へ置いて、全体の入れ物 all に足す。足した範囲を返す（窓の色を後で変えるため）。
-export function place(all, model, x, z) {
+// 模型を街の中の場所（x, z）へ置いて、全体の入れ物 all に足す。rot は90度ずつ回す回数（1 で入口が右を向く）。
+// 足した範囲を返す（窓の色を後で変えるため）。
+const TURN = [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]]; // [x←x, x←z, z←x, z←z]
+export function place(all, model, x, z, rot = 0) {
   const ranges = {};
-  for (const [name, b] of Object.entries(model.buckets)) {
+  const [a, b, c, d] = TURN[rot % 4];
+  for (const [name, m] of Object.entries(model.buckets)) {
     const t = bucket(all, name);
-    ranges[name] = [t.pos.length / 3, b.pos.length / 3];
-    for (let i = 0; i < b.pos.length; i += 3) t.pos.push(b.pos[i] + x, b.pos[i + 1], b.pos[i + 2] + z);
-    for (const k of ['nor', 'col', 'uv', 'line', 'glow']) for (let i = 0; i < b[k].length; i++) t[k].push(b[k][i]);
+    ranges[name] = [t.pos.length / 3, m.pos.length / 3];
+    for (let i = 0; i < m.pos.length; i += 3) t.pos.push(m.pos[i] * a + m.pos[i + 2] * b + x, m.pos[i + 1], m.pos[i] * c + m.pos[i + 2] * d + z);
+    for (const k of ['nor', 'line']) for (let i = 0; i < m[k].length; i += 3) t[k].push(m[k][i] * a + m[k][i + 2] * b, m[k][i + 1], m[k][i] * c + m[k][i + 2] * d);
+    for (const k of ['col', 'uv', 'glow']) for (let i = 0; i < m[k].length; i++) t[k].push(m[k][i]);
   }
   return ranges;
 }

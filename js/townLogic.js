@@ -77,7 +77,16 @@ export function gapOf(a, b, diag = false) {
   return diag ? Math.max(dx, dy) : dx + dy;
 }
 // 入口（手前の辺のまんなか）。住民はここへ歩いてくる。
-export const doorOf = (c) => (c.type ? { x: c.x + sizeOf(c) / 2, y: c.y + sizeOf(c) } : { x: c.x + 0.5, y: c.y + 0.5 });
+// 建物の向き: rot = 0 手前（下）/ 1 右 / 2 奥（上）/ 3 左。入口のある側。古いセーブ（rot なし）は手前向き。
+const DIRS = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: 0 }];
+export const dirOf = (c) => DIRS[(c.rot || 0) % 4];
+// 入口（向いている側の辺のまんなか）
+export const doorOf = (c) => {
+  if (!c.type) return { x: c.x + 0.5, y: c.y + 0.5 };
+  const s = sizeOf(c);
+  const d = dirOf(c);
+  return { x: c.x + s / 2 + (d.x * s) / 2, y: c.y + s / 2 + (d.y * s) / 2 };
+};
 // 住んでいる家 / 働いている店
 export function homeOf(state, id) {
   return state.town.cells.find((c) => c.residents.some((r) => r.id === id)) || null;

@@ -1,17 +1,52 @@
-// 立体の街の確認。?h=時刻（既定12） ?yaw=向き（度） ?pitch=傾き（度） ?dist=距離 ?real=1 で自分の街
+// 立体の街の確認。全部の建物を並べた街を作り、視点・建てる・回す・動かす・撤去・受け取り・土地の購入を確かめる。
+// ?h=時刻（既定12） ?yaw=向き（度） ?pitch=傾き（度） ?dist=距離 ?q=light で画質「軽い」
+import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
+import { newCell } from '../../js/state.js';
+import { canPlace, moveIn, townSize } from '../../js/townLogic.js';
 export default async function({g,frames,tap,at,q,log}){
   const Real=Date; const fake=new Real(2026,11,15,Number(q.get('h')||12),0,0).getTime(); globalThis.Date=class extends Real{ constructor(...a){ if(a.length) super(...a); else super(fake); } static now(){ return fake; } };
   tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog');
-  const st=g.state; for(const id of ['zashiki','ittan','hanako','kuchisake','tsuchinoko','chupacabra','bigfoot','nessie']) st.idk[id]={count:1,level:5,form:1};
-  g.go('settings'); frames(2); tap('街の表示:立体'); if(q.get('real')) st.settings.town3dReal=true;
+  const st=g.state; st.orbs=99999; for(const id of ['zashiki','ittan','hanako','kuchisake','tsuchinoko','chupacabra','bigfoot','nessie']) st.idk[id]={count:1,level:5,form:1};
+  if(st.settings.townView!=='3d') throw new Error('最初の設定が立体になっていない');
+  if(q.get('q')) st.settings.quality3d=q.get('q');
+  // 全部の建物を並べた街（24×24マス）
+  st.town.bought=6; st.town.cells=[]; const n=townSize(st);
+  const put=(type,x,y,extra)=>{ if(!canPlace(st,BUILDING_BY_ID[type],x,y)) return null; const c=newCell(st,type,x,y,extra); st.town.cells.push(c); return c; };
+  for(let x=0;x<n;x++){ put('road',x,5); put('road',x,11); put('road',x,17); if(x>1&&x<n-2) put('rail',x,22); }
+  for(let y=0;y<22;y++) put('road',11,y);
+  for(const [x,y] of [[19,18],[20,18],[21,18],[19,19],[20,19],[21,19],[20,20]]) put('pond',x,y);
+  for(const [x,y] of [[14,18],[15,18],[14,19],[15,19]]) put('soil',x,y);
+  const rows=[2,8,14,19]; let ri=0, cx=0;
+  for(const b of BUILDINGS){ if(b.kind==='ground') continue; const s=b.size||1; let placed=null;
+    for(let tries=0;tries<60&&!placed;tries++){ const y=rows[ri]+ (s===1?2:3-s) + (s===4?-1:0); if(cx+s>n){ cx=0; ri++; continue; } if(cx<=11&&cx+s>11){ cx=12; continue; } placed=put(b.id,cx,Math.max(0,y),{product:b.products?b.products[0]:null}); cx+=s+(s===1?0:1); }
+    if(!placed) log('置けなかった: '+b.id); }
+  const ids=Object.keys(st.idk); let k=0;
+  for(const c of st.town.cells){ const d=BUILDING_BY_ID[c.type]; if(d.kind==='house') for(let i=0;i<2&&k<ids.length;i++) moveIn(st,c,ids[k++]); }
+  k=0; for(const c of st.town.cells){ const d=BUILDING_BY_ID[c.type]; if(d.kind==='shop'&&k<ids.length){ c.worker=ids[k++]; if(d.products&&d.products.length) c.stock=3; } }
   g.go('town'); if(g.scene.constructor.name!=='Town3DScene') throw new Error('立体の街が開かない');
-  for(let i=0;i<200 && !g.scene.view && !g.scene.error;i++) await new Promise(r=>setTimeout(r,20));
-  if(g.scene.error) throw new Error(g.scene.error);
-  const c=g.scene.view.cam; if(q.get('yaw')) c.yaw=Number(q.get('yaw'))*Math.PI/180; if(q.get('pitch')) c.pitch=Number(q.get('pitch'))*Math.PI/180; if(q.get('dist')) c.dist=Number(q.get('dist'));
-  frames(90); await new Promise(r=>setTimeout(r,300)); frames(30);
-  log('描画 '+JSON.stringify(g.scene.view.info())+' 歩いている住民 '+g.scene.view.sprites.size);
+  const sc=g.scene; for(let i=0;i<200 && !sc.view;i++) await new Promise(r=>setTimeout(r,20));
+  if(!sc.view) throw new Error('立体の表示が始まらない');
+  const c=sc.view.cam; c.dist=Number(q.get('dist')||46); if(q.get('yaw')) c.yaw=Number(q.get('yaw'))*Math.PI/180; if(q.get('pitch')) c.pitch=Number(q.get('pitch'))*Math.PI/180; if(q.get('x')) c.x=Number(q.get('x')); if(q.get('z')) c.z=Number(q.get('z'));
+  frames(120); await new Promise(r=>setTimeout(r,500)); frames(30);
+  log('描画 '+JSON.stringify(sc.view.info())+' 見えている住民 '+sc.view.sprites.size+' 電車 '+(sc.train&&sc.train.path?'走っている':'なし'));
   at('view');
-  tap('90度回す'); frames(40); { const sc=g.scene, n=12, c=sc.game.state.town.cells.find(c=>c.type==='bathhouse'); const p=sc.view.project(c.x+1.5-n/2,0.6,c.y+1.5-n/2,1280,720); sc.onTap(p.x,p.y); frames(2); log('タップ '+(sc.picked?sc.picked.type:'なし')); if(!sc.picked||sc.picked.type!=='bathhouse') throw new Error('銭湯をタップしても名前が出ない'); } at('pick');
-  tap('視点を戻す'); frames(40); tap('平面にもどす'); frames(3); if(g.scene.constructor.name!=='TownScene') throw new Error('平面にもどらない');
+  // タップでえらぶ → 回す → 移動 → 撤去
+  const scr=(gx,gy,h=0.3)=>sc.view.project(gx-n/2,h,gy-n/2,1280,720);
+  const house=st.town.cells.find(c=>c.type==='house'); let p=scr(house.x+1,house.y+1,0.6); sc.onTap(p.x,p.y); frames(2);
+  if(sc.selected!==house) throw new Error('家をタップしてもえらべない: '+(sc.selected&&sc.selected.type));
+  tap('回す'); if(house.rot!==1) throw new Error('回せない'); frames(3); at('rotated');
+  tap('移動'); p=scr(16.5,20.5,0); sc.onTap(p.x,p.y); frames(3); if(house.x!==16||house.y!==20) throw new Error('移動できない '+house.x+','+house.y); log('移動 OK');
+  p=scr(house.x+1,house.y+1,0.6); sc.onTap(p.x,p.y); frames(2); tap('撤去'); frames(1); if(sc.confirmRemove) tap('撤去する'); if(st.town.cells.includes(house)) throw new Error('撤去できない'); log('撤去 OK');
+  // 建てる: 置けない場所（道の上）は赤、置ける場所は緑で置ける
+  tap('建てる'); sc.buildType='tree'; frames(2); p=scr(11.5,5.5,0); sc.onTap(p.x,p.y); frames(2); const before=st.town.cells.length;
+  p=scr(16.5,20.5,0); sc.onHover(p.x,p.y); frames(2); at('build'); sc.onTap(p.x,p.y); frames(2); if(st.town.cells.length!==before+1) throw new Error('建てられない'); tap('おわる'); log('建てる OK');
+  // たまった品物を受け取る、土地を買う
+  const shop=st.town.cells.find(c=>c.stock>0); frames(2); const lab='受け取る:'+shop.type; if(!window.__ui.tapLabel(lab)) throw new Error('品物のアイコンが無い'); frames(1); if(shop.stock) throw new Error('受け取れない'); log('受け取り OK');
+  tap('土地を買う'); frames(5); if(townSize(st)!==n+2) throw new Error('土地が広がらない'); log('土地 '+townSize(st)+' OK');
+  // 中に入る → 街へ戻る
+  const any=st.town.cells.find(c=>c.type==='greengrocer'); p=scr(any.x+1,any.y+1,0.6); sc.onTap(p.x,p.y); frames(2); tap('中に入る'); frames(3); if(g.scene.constructor.name!=='InteriorScene') throw new Error('中に入れない'); tap('街へ'); frames(3);
+  if(g.scene.constructor.name!=='Town3DScene') throw new Error('立体の街へ戻らない');
+  // 平面への切り替え
+  g.go('settings'); frames(2); tap('街の表示:平面'); g.go('town'); frames(3); if(g.scene.constructor.name!=='TownScene') throw new Error('平面にならない');
   log('OK end');
 }

@@ -7,12 +7,13 @@ import { ITEM_BY_ID } from '../../data/items.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES, CHAT_LINES, FRIEND_LINES, PLAY_LINES, WEEKDAYS } from '../../data/schedule.js';
 import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
-  activityAt, activityOf, affinityOf, assignWorker, baseOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
+  activityAt, activityOf, affinityOf, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
 import { TINT, drawIdk, drawItem, drawOrb, drawSky, panel, text } from '../draw.js';
 import { LAND_COLORS, buildingImage, drawBuilding, drawGround } from '../buildingArt.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
+import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 
 const W = CONFIG.screen.w;
 const H = CONFIG.screen.h;
@@ -57,15 +58,22 @@ export class TownScene {
     // 毎フレームは、行き先へまっすぐ歩かせるだけ
     for (const w of Object.values(this.walkers)) {
       if (w.sayT > 0) w.sayT -= dt;
-      const dx = w.tx - w.x;
-      const dy = w.ty - w.y;
-      const d = Math.hypot(dx, dy);
+      const d = Math.hypot(w.tx - w.x, w.ty - w.y);
       w.moving = d > 0.03;
       if (!w.moving) continue;
       w.fast = this.station && d > T.farDistance ? true : w.fast && d > 1; // 駅があれば、遠くへは速く着く
-      const step = Math.min(d, (w.fast ? T.farSpeed : T.walkSpeed) * dt);
-      w.x += (dx / d) * step;
-      w.y += (dy / d) * step;
+      // 建物をよけて歩く: 行き先の前のマスまでは道さがしの表に沿って進み、着いたら行き先へまっすぐ
+      const via = w.goal && w.field ? nextPoint(this.nav, w.field, w.goal, w.x, w.y) : null;
+      const px = via ? via.x : w.tx;
+      const py = via ? via.y : w.ty;
+      const dx = px - w.x;
+      const dy = py - w.y;
+      const dd = Math.hypot(dx, dy) || 1;
+      const step = Math.min(dd, (w.fast ? T.farSpeed : T.walkSpeed) * dt);
+      w.x += (dx / dd) * step;
+      w.y += (dy / dd) * step;
+      w.dx = dx / dd;
+      w.dy = dy / dd;
       if (Math.abs(dx) > 0.01) w.face = dx > 0 ? 1 : -1;
     }
     this.runTrain(dt);
@@ -78,6 +86,12 @@ export class TownScene {
     const now = new Date();
     const seen = {};
     this.station = facilityOpen(st, 'station');
+    if (!this.nav || this.nav.rev !== this.rev || this.nav.count !== st.town.cells.length || this.nav.n !== townSize(st)) {
+      this.nav = makeNav(st);
+      this.nav.rev = this.rev;
+      this.nav.count = st.town.cells.length;
+      for (const w of Object.values(this.walkers)) w.dest = null;
+    }
     for (const id of ownedIds(st)) {
       const home = facts.homeBy[id];
       const job = facts.jobBy[id];
@@ -96,10 +110,17 @@ export class TownScene {
       // 入口（手前の辺のまんなか）へ向かう。外で過ごすときは、重ならないよう少しずらして手前に立つ
       const k = id.length * 7 + id.charCodeAt(0);
       const door = doorOf(dest);
-      const tx = door.x + (inside ? 0 : ((k % 5) - 2) * 0.28);
-      const ty = door.y + (inside ? -0.1 : 0.3 + (k % 3) * 0.22);
+      const dir = dest.type ? dirOf(dest) : { x: 0, y: 1 };
+      const side = inside ? 0 : ((k % 5) - 2) * 0.28; // 入口の左右へのずれ
+      const front = inside ? -0.1 : 0.3 + (k % 3) * 0.22; // 入口から外へ出る長さ
+      const tx = door.x + dir.y * side + dir.x * front;
+      const ty = door.y + dir.x * side + dir.y * front;
       let w = this.walkers[id];
       if (!w) w = this.walkers[id] = { x: tx, y: ty, face: 1, sayT: 0, say: '' };
+      if (w.dest !== dest) {
+        w.goal = goalTile(this.nav, dest);
+        w.field = w.goal ? fieldTo(this.nav, w.goal) : null;
+      }
       Object.assign(w, { id, tx, ty, inside, act, dest });
     }
     for (const id of Object.keys(this.walkers)) if (!seen[id]) delete this.walkers[id];
@@ -247,6 +268,14 @@ export class TownScene {
       this.game.save();
     }
   }
+  // 建物を90度回す（入口の向きが変わる）
+  rotate(cell) {
+    cell.rot = ((cell.rot || 0) + 1) % 4;
+    this.rev++;
+    this.tick = 1;
+    this.game.sfx('tap');
+    this.game.save();
+  }
   // 撤去。住人や店員のいる建物は、確認してから。
   askRemove(cell) {
     if (cell.residents.length || cell.worker) this.confirmRemove = true;
@@ -343,6 +372,11 @@ export class TownScene {
   }
 
   draw(ctx) {
+    this.drawWorld(ctx);
+    this.drawUI(ctx);
+  }
+  // 街そのもの（地面・建物・住民）。立体の街は、ここだけを置き換える
+  drawWorld(ctx) {
     const game = this.game;
     const st = game.state;
     const tod = timeOfDay();
@@ -482,9 +516,16 @@ export class TownScene {
       const big = d && d.size > 1 ? `（${d.name}は ${d.size}×${d.size}マス。タップした所がまんなかになります）` : '';
       text(ctx, (this.mode === 'build' ? '置きたいマスをタップ（つづけて置けます）' : '移動先のマスをタップ') + big, W / 2, 86, { size: 20, align: 'center', outline: true, maxW: 1000 });
     }
-
-    drawHeader(ctx, game, '街');
-    text(ctx, `土地 ${n}×${n}マス　いまは${TIME_NAMES[tod]}（${WEEKDAYS[now.getDay()]}曜）　ドラッグで移動・ピンチ（ホイール）で拡大縮小`, 230, 31, { size: 16, color: '#c9c0da', bold: false, maxW: 760 });
+  }
+  // 上に重ねる文字・ボタン・窓（平面でも立体でも同じ）
+  drawUI(ctx) {
+    const game = this.game;
+    const st = game.state;
+    const tod = timeOfDay();
+    const n = townSize(st);
+    const now = new Date();
+    drawHeader(ctx, game, this.title || '街');
+    text(ctx, `土地 ${n}×${n}マス　いまは${TIME_NAMES[tod]}（${WEEKDAYS[now.getDay()]}曜）　${this.help || 'ドラッグで移動・ピンチ（ホイール）で拡大縮小'}`, 230, 31, { size: 16, color: '#c9c0da', bold: false, maxW: 760 });
 
     if (this.mode === 'view') this.drawSideButtons(ctx);
     if (this.mode === 'build') this.drawPalette(ctx);
@@ -614,10 +655,11 @@ export class TownScene {
       if (isShop(cell) && production(cell)) btns.push(['受け取る', () => this.collect(cell), cell.stock > 0]);
       if (cell.type === 'cityhall' && cell.worker) btns.push(['街の名前', () => this.nameTown(), true]);
     }
+    if (def.kind !== 'ground' && def.size > 1) btns.push(['回す', () => this.rotate(cell), true]);
     btns.push(['移動', () => { this.mode = 'move'; }, true]);
     btns.push(['撤去', () => this.askRemove(cell), true]);
     btns.push(['とじる', () => { this.selected = null; }, true]);
-    const bw = 92;
+    const bw = btns.length > 7 ? 80 : 92;
     btns.forEach(([label, act, enabled], i) => {
       ui.button(ctx, { x: W - 12 - (btns.length - i) * (bw + 6), y: 606, w: bw, h: 84 }, label, act, { size: 18, enabled, fill: label === '撤去' ? '#7a3a3a' : label === 'とじる' ? '#3d3552' : '#5a4a80' });
     });

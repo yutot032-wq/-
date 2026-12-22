@@ -24,7 +24,7 @@ export function newState() {
     rumors: null,
     rumorsNew: true,
     town: { nextUid: 1, bought: 0, cells: [] }, // bought = 霊玉で買った土地の回数
-    settings: { volume: 0.5 },
+    settings: { volume: 0.5, townView: '3d', quality3d: 'normal' }, // townView: 街の表示（3d=立体 / 2d=平面）、quality3d: 立体の画質（normal / light）
     tutorial: 0,
     battleTip: false, // 最初の戦闘の説明を見たか
     townName: null, // 市役所で付けた街の名前
@@ -71,7 +71,7 @@ function migrateGrid(state) {
 // 街に置くもの1つ。worker=店の店員 / residents=家の住人（1軒に3体まで。1体に1部屋）
 // 住人1体ぶん: { id, movedIn=住みはじめた時刻（家具は住んだ日数で増える）, gifts=贈られた家具 }
 export function newCell(state, type, x, y, extra = {}) {
-  return { uid: state.town.nextUid++, type, x, y, residents: [], worker: null, product: null, stock: 0, progress: 0, last: Date.now(), ...extra };
+  return { uid: state.town.nextUid++, type, x, y, rot: 0, residents: [], worker: null, product: null, stock: 0, progress: 0, last: Date.now(), ...extra };
 }
 
 export function zukanEntry(state, id) {

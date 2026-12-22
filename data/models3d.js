@@ -9,12 +9,12 @@ export const MODELS = { ...BASE_MODELS, ...MODELS_A, ...MODELS_B, ...MODELS_C };
 
 // 地面に敷くもの（1マス）。色は平面の街と同じ系統のくすんだ色。
 export const GROUND = {
-  road: { c: '#a39a8c', y: 0.006 },
-  soil: { c: '#8a6f55', y: 0.006 },
-  pond: { c: '#6f9fb4', y: 0.008, rim: '#8fb48a' },
-  rail: { c: '#7a746c', y: 0.006 },
+  road: { c: '#a39a8c', edge: '#8c8478' }, // edge = 道のふち
+  soil: { c: '#8a6f55', edge: '#73593f' }, // edge = うね
+  pond: { c: '#6f9fb4', rim: '#b9b08c', wave: '#a8cbd8' }, // rim = 岸、wave = 水面のゆらぎ
+  rail: { c: '#8f8a7e', tie: '#6c5240', rail: '#55585e' }, // 砂利・枕木・レール
 };
-export const LAND = { grass: '#8cab78', outside: '#6f8f68', edge: '#5d7a58' };
+export const LAND = { grass: '#8cab78', patch: '#84a372', outside: '#6f8f68', edge: '#5d7a58' };
 
 // まだ模型の無い建物は、仮の箱（建物の色の壁と屋根）で出す。
 export function fallbackModel(def) {

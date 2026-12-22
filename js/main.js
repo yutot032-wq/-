@@ -94,6 +94,8 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId);
+  // マウスを動かしているだけのとき（押していない）: カーソルの下の場所を知らせる（立体の街の、置く場所の下見）
+  if (!prev && !blocked && e.pointerType === 'mouse' && pointers.size === 0 && game.scene.onHover) { const h = toLogical(e); game.scene.onHover(h.x, h.y); }
   if (!prev || blocked || !game.scene.draggable) return;
   const p = toLogical(e);
   if (pointers.size === 1) {

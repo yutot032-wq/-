@@ -39,11 +39,17 @@ export class SettingsScene {
     const m = { x: 240, y: 202, w: 800, h: 118 };
     panel(ctx, m);
     const view = st.settings.townView === '3d' ? '3d' : '2d';
-    text(ctx, '街の表示', m.x + 30, m.y + 36, { size: 24 });
-    text(ctx, view === '3d' ? '立体（試作）。ぐるっと回して見られます。' : '平面。建てる・動かすはこちらで。', m.x + 30, m.y + 80, { size: 17, bold: false, color: '#c9c0da', maxW: 330 });
-    const setView = (to) => { st.settings.townView = to; game.save(); game.sfx('ok'); };
-    ui.button(ctx, { x: m.x + 380, y: m.y + 28, w: 180, h: 64 }, '平面', () => setView('2d'), { size: 24, fill: view === '2d' ? '#5a4a80' : '#3d3552', id: '街の表示:平面' });
-    ui.button(ctx, { x: m.x + 580, y: m.y + 28, w: 180, h: 64 }, '立体', () => setView('3d'), { size: 24, fill: view === '3d' ? '#5a4a80' : '#3d3552', id: '街の表示:立体' });
+    const light = st.settings.quality3d === 'light';
+    text(ctx, '街の表示', m.x + 30, m.y + 30, { size: 22 });
+    const setView = (to) => { st.settings.townView = to; st.settings.townViewAuto = false; game.save(); game.sfx('ok'); };
+    ui.button(ctx, { x: m.x + 30, y: m.y + 50, w: 150, h: 54 }, '平面', () => setView('2d'), { size: 22, fill: view === '2d' ? '#5a4a80' : '#3d3552', id: '街の表示:平面' });
+    ui.button(ctx, { x: m.x + 190, y: m.y + 50, w: 150, h: 54 }, '立体', () => setView('3d'), { size: 22, fill: view === '3d' ? '#5a4a80' : '#3d3552', id: '街の表示:立体' });
+    // 立体の画質: 軽い（輪郭線と細かい飾りを省く）／ふつう
+    text(ctx, '立体の画質', m.x + 420, m.y + 30, { size: 22 });
+    const setQ = (to) => { st.settings.quality3d = to; game.save(); game.sfx('ok'); };
+    ui.button(ctx, { x: m.x + 420, y: m.y + 50, w: 150, h: 54 }, '軽い', () => setQ('light'), { size: 22, fill: light ? '#5a4a80' : '#3d3552', id: '画質:軽い' });
+    ui.button(ctx, { x: m.x + 580, y: m.y + 50, w: 150, h: 54 }, 'ふつう', () => setQ('normal'), { size: 22, fill: !light ? '#5a4a80' : '#3d3552', id: '画質:ふつう' });
+    if (st.settings.townViewAuto) text(ctx, 'この端末では立体が使えないため、平面にしています', m.x + 30, m.y + 12, { size: 13, bold: false, color: '#ff9a8a' });
 
     const q = { x: 240, y: 330, w: 800, h: 150 };
     panel(ctx, q);
