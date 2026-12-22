@@ -40,8 +40,12 @@ const game = {
   go(name, args) {
     // 画面を作っている途中で別の画面へ移ることがある（章の最初の紙芝居など）。そのときは後から呼ばれたほうを残す。
     const mine = ++this.goCount;
+    // 街は、設定の「街の表示」が立体なら立体の画面を開く
+    if (name === 'town' && this.state && this.state.settings.townView === '3d') name = 'town3d';
+    const old = this.scene;
     const scene = new SCENES[name](this, args || {});
     if (mine === this.goCount) this.scene = scene;
+    if (old && old !== this.scene) old.leave?.(); // 立体の街は、離れるときに描画用のメモリを返す
   },
   toast(msg) {
     this.toasts.push({ msg, t: 2.4 });
@@ -61,6 +65,8 @@ game.go('title');
 const pointers = new Map();
 let moved = false;
 let pinchDist = 0;
+let pinchAngle = 0;
+let pinchY = 0;
 
 function toLogical(e) {
   const rect = canvas.getBoundingClientRect();
@@ -80,6 +86,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    pinchAngle = Math.atan2(b.y - a.y, b.x - a.x);
+    pinchY = (a.y + b.y) / 2;
     moved = true;
   }
   if (!game.scene.draggable) doTap(p);
@@ -90,7 +98,8 @@ canvas.addEventListener('pointermove', (e) => {
   const p = toLogical(e);
   if (pointers.size === 1) {
     if (Math.hypot(p.x - prev.sx, p.y - prev.sy) > 10) moved = true;
-    if (moved) game.scene.onDrag?.(p.x - prev.x, p.y - prev.y);
+    // 右ボタンか Shift を押しながらのドラッグは「回転」（立体の街で使う）
+    if (moved) game.scene.onDrag?.(p.x - prev.x, p.y - prev.y, { rotate: e.shiftKey || (e.buttons & 2) !== 0 });
   }
   prev.x = p.x;
   prev.y = p.y;
@@ -99,6 +108,16 @@ canvas.addEventListener('pointermove', (e) => {
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     if (pinchDist > 0 && d > 0) game.scene.onZoom?.(d / pinchDist, (a.x + b.x) / 2, (a.y + b.y) / 2);
     pinchDist = d;
+    // 2本指のひねり（回転）と、2本指をそろえて上下（傾き）。立体の街で使う
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    let da = ang - pinchAngle;
+    if (da > Math.PI) da -= Math.PI * 2;
+    if (da < -Math.PI) da += Math.PI * 2;
+    if (Math.abs(da) < 0.5) game.scene.onTwist?.(da);
+    pinchAngle = ang;
+    const my = (a.y + b.y) / 2;
+    game.scene.onTilt?.(my - pinchY);
+    pinchY = my;
   }
 });
 function pointerEnd(e) {

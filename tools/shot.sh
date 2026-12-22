@@ -7,4 +7,4 @@ C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 OUT="$1"; SCRIPT="$2"; STOP="$3"; EXTRA="$4"; SIZE="${5:-1280,720}"; NAME="${6:-$STOP}"
 URL="http://localhost:8000/tools/check/index.html?script=$SCRIPT&stop=$STOP$EXTRA"
 mkdir -p "$OUT"
-"$C" --headless=new --disable-gpu --hide-scrollbars --window-size=$SIZE --virtual-time-budget=30000 --screenshot="$OUT/$NAME.png" "$URL" >/dev/null 2>&1
+"$C" --headless=new ${CHROME_GL:---disable-gpu} --hide-scrollbars --window-size=$SIZE --virtual-time-budget=30000 --screenshot="$OUT/$NAME.png" "$URL" >/dev/null 2>&1
