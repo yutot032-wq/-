@@ -5,7 +5,8 @@ import { TRIALS } from '../../data/trials.js';
 import { stageById } from '../../data/stages.js';
 import { IDK_BY_ID, ROLES } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
-import { BATTLE_TIPS, BOSS_LINES, IDK_LINES, SHORT, quote } from '../../data/text.js';
+import { BATTLE_TIPS, BOSS_LINES, DAILY, IDK_LINES, SHORT, quote } from '../../data/text.js';
+import { dailyStage } from '../daily.js';
 import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
@@ -25,7 +26,7 @@ const SLOT = { x: 216, y: 534, w: 204, h: 86, gap: 8 };
 const slotRect = (col, row) => ({ x: SLOT.x + col * (SLOT.w + SLOT.gap), y: SLOT.y + row * (SLOT.h + SLOT.gap), w: SLOT.w, h: SLOT.h });
 const KIND_COLORS = { weak: '#9fe0ff', taboo: '#ff9a8a', manner: '#ffd35c' };
 const STUN_MARKS = { sleep: 'Zzz…', dream: 'Zzz…', happy: '♪', distract: '夢中', flinch: 'ひるみ', wrap: '' };
-const BLOCK_TEXT = { same: `場に${R.sameMax}体まで`, full: '場がいっぱい' };
+const BLOCK_TEXT = { same: `場に${R.sameMax}体まで`, full: '場がいっぱい', role: '今日は出せない' };
 // 背景の色（画像 assets/bg/{id}.png が無いとき）: [空の上, 空の下, 地面]
 const BG = {
   trial: ['#1b1530', '#b0604f', '#2f2a3d'],
@@ -44,14 +45,18 @@ export class BattleScene {
     this.rumor = rumor;
     this.bossId = bossId;
     const st = game.state;
-    this.stage = mode === 'trial' ? TRIALS[bossId] : stageById(stageId);
-    this.title = mode === 'trial' ? `腕試し: ${this.stage.site.name}` : this.stage.name;
+    // 今日のうわさ: 相手の強さを手持ちに合わせ、その日だけの条件を付ける
+    const daily = rumor && rumor.daily ? dailyStage(rumor.idkId, rumor.cond, rumor.level) : null;
+    this.dailyCond = daily ? DAILY.conds[rumor.cond] : null;
+    this.stage = mode === 'trial' ? (daily ? daily.stage : TRIALS[bossId]) : stageById(stageId);
+    this.title = daily ? `${DAILY.title}: ${this.stage.site.name}` : mode === 'trial' ? `腕試し: ${this.stage.site.name}` : this.stage.name;
     this.known = mode === 'trial' ? zukanEntry(st, bossId).rules : [];
     this.battle = new Battle({
       mode, stage: this.stage, bossId,
       party: st.party.map((id) => unitDef(st, id)),
-      items: st.loadout.filter((id) => (st.items[id] || 0) > 0).map((id) => ({ id, count: Math.min(st.items[id], R.itemCarry) })),
+      items: daily && daily.noItems ? [] : st.loadout.filter((id) => (st.items[id] || 0) > 0).map((id) => ({ id, count: Math.min(st.items[id], R.itemCarry) })),
       car: carInfo(st),
+      mods: daily ? daily.mods : {},
     });
     this.speed = 1;
     this.paused = false;
@@ -470,13 +475,17 @@ export class BattleScene {
     ctx.fillRect(FULL.x, 0, FULL.w, 58);
     text(ctx, this.title, 18, 22, { size: 20, maxW: 300 });
     const sec = Math.floor(b.time);
-    const left = Math.max(0, R.enrageAfter - sec);
+    const left = Math.max(0, b.enrageAfter - sec);
     text(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 18, 44, { size: 16, bold: false });
     text(ctx, b.enraged ? '敵が強化中' : `敵の強化まで ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 70, 44, { size: 14, bold: false, color: left < 60 ? '#ff9a8a' : '#c9c0da' });
     text(ctx, b.statusText(), 660, 30, { size: 18, align: 'center', color: b.bossSpawned || b.enraged ? '#ffb0a0' : '#f3e3b0', maxW: 640 });
     ui.button(ctx, HOME_BTN, 'ホーム', () => this.retreat(), { size: 18, fill: '#5a4a80' });
     ui.button(ctx, SPEED_BTN, this.speed === 1 ? '速さ×1' : '速さ×2', () => { this.speed = this.speed === 1 ? 2 : 1; }, { size: 18, fill: this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' });
     ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
+    if (this.dailyCond) {
+      panel(ctx, { x: 990, y: 62, w: 282, h: 30 }, { fill: 'rgba(60,20,30,0.85)', stroke: '#ff9a8a', radius: 15 });
+      text(ctx, `今日の条件: ${this.dailyCond.name}`, 1131, 78, { size: 15, align: 'center', color: '#ffd0c8', maxW: 262 });
+    }
     if (b.bossActive()) {
       drawBar(ctx, 480, 66, 500, 12, b.boss.hp / b.boss.maxHp, '#e0607e');
       text(ctx, `${b.boss.name}  ${Math.ceil(b.boss.hp)} / ${b.boss.maxHp}`, 730, 92, { size: 16, align: 'center', outline: true });
@@ -512,10 +521,10 @@ export class BattleScene {
     text(ctx, `${Math.floor(b.energy)}`, 16, 584, { size: 28 });
     text(ctx, `/ ${cap}`, 96, 587, { size: 16, bold: false, color: '#b8b0c8' });
     const mul = b.regenMul;
-    text(ctx, `毎秒 +${Math.round(b.carInfo.regen * mul * 10) / 10}`, 16, 612, { size: 16, bold: false, color: mul > 1 ? '#ffd35c' : '#b8b0c8' });
+    text(ctx, `毎秒 +${Math.round(b.carInfo.regen * mul * 10) / 10}`, 16, 612, { size: 16, bold: false, color: mul > 1 ? '#ffd35c' : mul < 1 ? '#ff9a8a' : '#b8b0c8' });
     drawBar(ctx, 16, 626, 186, 8, b.energy / cap, '#6fc3e8');
     const n = b.allyCount();
-    text(ctx, `場の仲間 ${n} / ${R.fieldMax}`, 16, 660, { size: 17, color: n >= R.fieldMax ? '#ff9a8a' : '#f4efe6' });
+    text(ctx, `場の仲間 ${n} / ${b.fieldMax}`, 16, 660, { size: 17, color: n >= b.fieldMax ? '#ff9a8a' : '#f4efe6' });
     text(ctx, `同じIDKは${this.battle.stage.sameMax ?? R.sameMax}体まで`, 16, 686, { size: 13, bold: false, color: '#b8b0c8' });
 
     // 出撃ボタン（役割の色で縁取る）

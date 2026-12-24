@@ -7,7 +7,8 @@ import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { NEXT, fill } from '../data/text.js';
-import { addEvidence, addItem, formCheck, mark, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
+import { dailyOpen } from './daily.js';
+import { addEvidence, addItem, bump, formCheck, mark, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
 
 function weightedPick(entries, rng) {
   let r = rng() * entries.reduce((s, e) => s + e.weight, 0);
@@ -142,7 +143,8 @@ export function applyTrialResult(state, battle, rumor) {
   const win = battle.result === 'win';
   z.seen = true;
   mark(state, 'trial');
-  let orbs = battle.retreated ? 0 : Math.round(rumor.orbs * (win ? 1 : CONFIG.rewards.loseRatio));
+  const daily = !!rumor.daily; // 今日のうわさ: 負けたときの手間賃は出ない（何度でも挑めるため）。勝つと証拠が必ず1つ出る
+  let orbs = battle.retreated ? 0 : Math.round(rumor.orbs * (win ? 1 : daily ? 0 : CONFIG.rewards.loseRatio));
   let joined = false;
   let duplicate = false;
   let evidence = null;
@@ -160,14 +162,24 @@ export function applyTrialResult(state, battle, rumor) {
     if (Math.random() < CONFIG.rewards.trialEvidenceChance) evidence = rollEvidence();
     // 尾ひれは、ルール3つを守って勝ったときに低い確率で出る
     if (battle.befriend && Math.random() < CONFIG.rewards.tailTrial) evidence = 'tail';
+    if (daily) {
+      evidence ||= rollEvidence();
+      if (state.daily) state.daily.done = true;
+      bump(state, 'dailyWins');
+    }
+  }
+  // ルールを3つとも守って勝った回数の続き（途中でやめた戦闘は数えない）
+  if (!battle.retreated) {
+    state.stats.clean = win && battle.befriend ? (state.stats.clean || 0) + 1 : 0;
+    state.stats.bestClean = Math.max(state.stats.bestClean || 0, state.stats.clean);
   }
   state.orbs += orbs;
   if (evidence) addEvidence(state, evidence, 1);
   if (battle.photoTaken) addEvidence(state, 'photo', 1);
   common(state, battle);
-  refreshRumors(state);
+  if (!daily) refreshRumors(state);
   return {
-    kind: 'trial', win, bossId: id, orbs, joined, duplicate, evidence,
+    kind: 'trial', daily, win, bossId: id, orbs, joined, duplicate, evidence,
     photo: battle.photoTaken,
     rules: battle.rules.map((r, i) => ({ kind: r.kind, text: r.text, status: r.status, known: z.rules[i] })),
     time: battle.time,
@@ -246,6 +258,7 @@ export function nextStep(state) {
     return go(stage.boss ? fill(NEXT.boss, { n: stage.chapter }) : fill(NEXT.stage, { stage: stage.name }), 'map', { chapter: stage.chapter });
   }
   if (target) return go(fill(NEXT.befriend, { name: name(target) }), 'rumor');
+  if (dailyOpen(state)) return go(NEXT.daily, 'rumor');
   if (!STAGES.every((s) => state.invasion.night[s.id])) return go(NEXT.night, 'map', { night: true });
   if (!STAGES.every((s) => (state.invasion.ushi || {})[s.id])) return go(NEXT.ushi, 'map', { ushi: true });
   return go(NEXT.rest, 'town');

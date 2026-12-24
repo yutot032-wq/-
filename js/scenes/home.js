@@ -9,6 +9,7 @@ import { pendingStock, tickTown } from '../townLogic.js';
 import { allCleared, currentChapter, ensureRumors, nextStep } from '../progress.js';
 import { TINT, drawBadge, drawCar, drawIdk, drawSky, panel, text, wrapText } from '../draw.js';
 import { ui, drawDialog, drawOrbs } from '../ui.js';
+import { dailyOpen } from '../daily.js';
 
 const H = CONFIG.screen.h;
 const GROUND = 560;
@@ -28,7 +29,7 @@ export class HomeScene {
   // ヒントとお知らせの印は、1秒に1回だけ調べる（毎フレーム調べ直さない）
   refresh() {
     const st = this.game.state;
-    this.info = { next: nextStep(st), stock: pendingStock(st) > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
+    this.info = { daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
     this.infoT = 1;
   }
   update(dt) {
@@ -253,9 +254,9 @@ export class HomeScene {
     drawOrbs(ctx, st.orbs, W - 20, 31);
 
     // ---- ボタン ----
-    const { canForm, stock, next } = this.info;
+    const { canForm, stock, next, daily } = this.info;
     const bx = W - 450; // ボタンは画面の右端から
-    this.fancy(ctx, { x: bx, y: 76, w: 420, h: 100 }, '仲間を探す', '風のうわさをたどる', ['#6f9a52', '#35542c'], () => game.go('rumor'), { size: 36, badge: st.rumorsNew });
+    this.fancy(ctx, { x: bx, y: 76, w: 420, h: 100 }, '仲間を探す', '風のうわさをたどる', ['#6f9a52', '#35542c'], () => game.go('rumor'), { size: 36, badge: st.rumorsNew || daily });
     this.fancy(ctx, { x: bx, y: 186, w: 420, h: 100 }, '人間を攻める', '暮らしを返してもらいに', ['#c95a44', '#6a2622'], () => game.go('map'), { size: 36, enabled: game.hasScene('map') });
     const small = [
       ['街', 'town', stock, '暮らす'],

@@ -28,6 +28,8 @@ export function newState() {
     tutorial: 0,
     battleTip: false, // 最初の戦闘の説明を見たか
     townName: null, // 市役所で付けた街の名前
+    daily: null, // 今日のうわさ { day, id, cond, done }（js/daily.js）
+    stats: {}, // 数えているもの（称号などに使う）
     guide: { done: false, flags: {}, tips: {} }, // はじめの案内（flags=済んだ一歩）と、初回の説明（tips=見たもの）
   };
   for (const id of STARTERS) {
@@ -80,6 +82,12 @@ export function zukanEntry(state, id) {
   return state.zukan[id];
 }
 
+// 数えているものを増やす（state.stats）
+export function bump(state, key, n = 1) {
+  state.stats ||= {};
+  state.stats[key] = (state.stats[key] || 0) + n;
+  return state.stats[key];
+}
 // はじめの案内の一歩が済んだしるし（js/guide.js）
 export function mark(state, key) {
   if (state.guide) state.guide.flags[key] = true;
@@ -116,6 +124,7 @@ function normalize(data) {
   state.invasion = { cleared: {}, night: {}, ushi: {}, ...data.invasion };
   // 以前のセーブ: はじめの案内と初回の説明は、もう済んだものとして扱う
   state.guide = data.guide ? { done: false, flags: {}, tips: {}, ...data.guide } : { done: true, flags: {}, tips: { all: true } };
+  state.stats = { ...(data.stats || {}) };
   state.party = (state.party || []).filter((id) => state.idk[id] && IDK_BY_ID[id]);
   if (!state.party.length) state.party = Object.keys(state.idk).slice(0, 1);
   state.town.bought ??= 0;

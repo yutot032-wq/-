@@ -16,7 +16,11 @@ export class Battle {
   // mode: 'trial'（腕試し。stage は data/trials.js の1体ぶん、bossId が相手）/ 'invasion'（侵攻。stage は data/stages.js）
   // party: 出撃できるIDK（state.unitDef の結果）/ items: [{id, count}] / car: { hp, cap, regen }
   // power: 敵の強さの補正（省略すると data/fit.js の値）
-  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false }) {
+  // mods: その戦闘だけの条件（今日のうわさ）。regenMul=霊力の回復の倍率 / roleOnly=この役割しか出せない / fieldMax=場に出せる数 / enrageAfter=敵が強化されるまでの秒数
+  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false, mods = {} }) {
+    this.mods = mods;
+    this.fieldMax = mods.fieldMax ?? R.fieldMax;
+    this.enrageAfter = mods.enrageAfter ?? R.enrageAfter;
     this.headless = headless; // 画面なし（検証用）。演出を作らず、速く回す
     this.mode = mode;
     this.trial = mode === 'trial';
@@ -138,7 +142,7 @@ export class Battle {
   get regenMul() {
     let mul = 1;
     for (const u of this.units) if (u.alive && u.side === 'ally' && u.ab.energyRegenMul) mul = Math.max(mul, u.ab.energyRegenMul);
-    return mul;
+    return mul * (this.mods.regenMul ?? 1);
   }
   get energyCap() {
     let add = 0;
@@ -191,7 +195,8 @@ export class Battle {
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
     const n = def.ability.spawnCount || 1;
     if (this.allyCount(id) + n > Math.max(this.stage.sameMax ?? R.sameMax, n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
-    if (this.allyCount() + n > R.fieldMax) return 'full';
+    if (this.mods.roleOnly && def.role !== this.mods.roleOnly) return 'role';
+    if (this.allyCount() + n > this.fieldMax) return 'full';
     if (this.energy < def.cost) return 'energy';
     return null;
   }
@@ -416,7 +421,7 @@ export class Battle {
     for (const id in this.cooldowns) if (this.cooldowns[id] > 0) this.cooldowns[id] -= dt;
     for (const it of this.items) if (it.cd > 0) it.cd -= dt;
 
-    if (!this.enraged && this.time >= R.enrageAfter) {
+    if (!this.enraged && this.time >= this.enrageAfter) {
       this.enraged = true;
       for (const u of this.units) if (u.side === 'enemy') this.enrageUnit(u);
       this.say('時間切れ！ 敵が本気を出した', 640, 200, true);

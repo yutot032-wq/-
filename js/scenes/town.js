@@ -12,7 +12,7 @@ import {
   activityAt, activityOf, affinityOf, friendsOf, isFriend, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
-import { TINT, drawIdk, drawItem, drawOrb, drawSky, panel, text } from '../draw.js';
+import { TINT, drawIdk, drawItem, drawOrb, drawSky, panel, text, wrapText } from '../draw.js';
 import { LAND_COLORS, buildingImage, drawBuilding, drawGround } from '../buildingArt.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';

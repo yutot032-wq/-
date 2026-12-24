@@ -9,7 +9,8 @@ import { ensureRumors, refreshRumors } from '../progress.js';
 import { TIME_NAMES, timeOfDay, idkName, zukanEntry } from '../state.js';
 import { drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
-import { SHORT } from '../../data/text.js';
+import { DAILY, SHORT } from '../../data/text.js';
+import { dailyRumor } from '../daily.js';
 
 const H = CONFIG.screen.h;
 
@@ -20,6 +21,7 @@ export class RumorScene {
     this.selected = null;
     ensureRumors(game.state);
     game.state.rumorsNew = false;
+    this.daily = dailyRumor(game.state); // 今日のうわさ（1日1件）
   }
   update(dt) { this.t += dt; }
   draw(ctx) {
@@ -32,10 +34,30 @@ export class RumorScene {
     drawHeader(ctx, game, SHORT.rumorBoard);
     text(ctx, `いまは${TIME_NAMES[timeOfDay()]}`, 760, 31, { size: 18, color: '#c9c0da', bold: false });
 
+    // 今日のうわさ（いちばん上。日付で切り替わる）
+    {
+      const d = this.daily;
+      const done = st.daily && st.daily.done;
+      const y = IDK_BY_ID[d.idkId];
+      const b = { x: 54, y: 84, w: W - 108, h: 66 };
+      panel(ctx, b, { fill: done ? '#cfc4a8' : '#f6e7b4', stroke: '#b07a1a', radius: 6 });
+      ctx.fillStyle = '#c0443a';
+      ctx.fillRect(b.x, b.y, 10, b.h);
+      drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, name: y.name, color: y.color, x: b.x + 52, y: b.y + b.h / 2, r: 25, facing: 1 });
+      text(ctx, DAILY.title, b.x + 90, b.y + 20, { size: 17, color: '#a0401f' });
+      text(ctx, done ? DAILY.done : `条件: ${DAILY.conds[d.cond].name}`, b.x + 218, b.y + 20, { size: 16, color: done ? '#5a4a38' : '#7a2b2b', maxW: 420 });
+      text(ctx, done ? DAILY.doneSub : d.text, b.x + 90, b.y + 46, { size: 16, bold: false, color: '#3a2a20', maxW: b.w - 400 });
+      if (!done) {
+        drawOrb(ctx, b.x + b.w - 286, b.y + 33, 10);
+        text(ctx, `${d.orbs}`, b.x + b.w - 270, b.y + 34, { size: 19, color: '#2a5a80' });
+        ui.button(ctx, { x: b.x + b.w - 196, y: b.y + 8, w: 184, h: 50 }, '見に行く', () => { this.daily = dailyRumor(st); this.selected = this.daily; }, { size: 21, fill: '#b0503f', id: '今日のうわさ' });
+      }
+    }
+
     const rumors = st.rumors;
     rumors.forEach((r, i) => {
       const cw = rumors.length > 3 ? 284 : 376; // 郵便局があると4件になる
-      const card = { x: 60 + i * (cw + 16), y: 100, w: cw, h: 492 };
+      const card = { x: 60 + i * (cw + 16), y: 160, w: cw, h: 440 };
       ctx.save();
       ctx.translate(card.x + card.w / 2, card.y);
       ctx.rotate((i - 1) * 0.012);
@@ -49,24 +71,24 @@ export class RumorScene {
       const y = IDK_BY_ID[r.idkId];
       ctx.fillStyle = '#4a4058';
       ctx.beginPath();
-      ctx.arc(card.x + card.w / 2, card.y + 90, 62, 0, Math.PI * 2);
+      ctx.arc(card.x + card.w / 2, card.y + 82, 56, 0, Math.PI * 2);
       ctx.fill();
-      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: card.x + card.w / 2, y: card.y + 90, r: 46, facing: -1, silhouette: !seen });
-      text(ctx, seen ? `${y.name} のうわさ` : '正体不明のうわさ', card.x + card.w / 2, card.y + 160, { size: 22, align: 'center', color: '#3a2a20' });
-      wrapText(ctx, r.text, card.x + 22, card.y + 200, card.w - 44, 28, { size: 18, color: '#3a2a20' });
-      const ly = card.y + 322;
+      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: card.x + card.w / 2, y: card.y + 82, r: 42, facing: -1, silhouette: !seen });
+      text(ctx, seen ? `${y.name} のうわさ` : '正体不明のうわさ', card.x + card.w / 2, card.y + 156, { size: 22, align: 'center', color: '#3a2a20' });
+      wrapText(ctx, r.text, card.x + 22, card.y + 188, card.w - 44, 26, { size: 17, color: '#3a2a20' });
+      const ly = card.y + 284;
       text(ctx, '信憑度', card.x + 22, ly, { size: 18, color: '#5a4a38' });
       drawStars(ctx, r.cred, 3, card.x + 110, ly, 20, '#c08a1a');
-      text(ctx, '危険度', card.x + 22, ly + 34, { size: 18, color: '#5a4a38' });
-      drawStars(ctx, r.danger, 5, card.x + 110, ly + 34, 20, '#c0443a');
-      text(ctx, '報酬', card.x + 22, ly + 68, { size: 18, color: '#5a4a38' });
-      drawOrb(ctx, card.x + 122, ly + 67, 10);
-      text(ctx, `${r.orbs}`, card.x + 140, ly + 68, { size: 20, color: '#2a5a80' });
+      text(ctx, '危険度', card.x + 22, ly + 30, { size: 18, color: '#5a4a38' });
+      drawStars(ctx, r.danger, 5, card.x + 110, ly + 30, 20, '#c0443a');
+      text(ctx, '報酬', card.x + 22, ly + 60, { size: 18, color: '#5a4a38' });
+      drawOrb(ctx, card.x + 122, ly + 59, 10);
+      text(ctx, `${r.orbs}`, card.x + 140, ly + 60, { size: 20, color: '#2a5a80' });
       ctx.restore();
-      ui.button(ctx, { x: card.x + 48, y: card.y + 414, w: card.w - 96, h: 60 }, 'この噂を調べる', () => { this.selected = r; }, { size: 22, fill: '#b0503f', id: `噂${i}` });
+      ui.button(ctx, { x: card.x + 48, y: card.y + 370, w: card.w - 96, h: 56 }, 'この噂を調べる', () => { this.selected = r; }, { size: 22, fill: '#b0503f', id: `噂${i}` });
     });
     if (rumors.length < 3) {
-      text(ctx, '調査が進むと、うわさが増えていきます', 60 + rumors.length * 392 + 188, 340, { size: 18, align: 'center', color: '#d8c8a8', bold: false, maxW: 360 });
+      text(ctx, '調査が進むと、うわさが増えていきます', 60 + rumors.length * 392 + 188, 380, { size: 18, align: 'center', color: '#d8c8a8', bold: false, maxW: 360 });
     }
 
     text(ctx, '信憑度が低いうわさは、ガセ（何も出ない・人間の待ち伏せ）のことがある。そのかわり報酬は多め', 60, 650, { size: 17, color: '#d8c8a8', bold: false });
@@ -91,14 +113,20 @@ export class RumorScene {
     panel(ctx, p, { fill: '#2a2438' });
     const z = zukanEntry(st, r.idkId);
     const y = IDK_BY_ID[r.idkId];
-    text(ctx, z.seen ? `${y.name} のうわさを調べに行く` : '正体不明のうわさを調べに行く', W / 2, p.y + 40, { size: 28, align: 'center' });
-    text(ctx, `現場: ${TRIALS[r.idkId].site.name}`, W / 2, p.y + 78, { size: 20, align: 'center', color: '#c9c0da', bold: false });
+    const cond = r.daily ? DAILY.conds[r.cond] : null;
+    text(ctx, r.daily ? `${DAILY.title}: ${y.name}と、もう一度` : z.seen ? `${y.name} のうわさを調べに行く` : '正体不明のうわさを調べに行く', W / 2, p.y + 40, { size: 28, align: 'center' });
+    if (cond) text(ctx, `今日の条件: ${cond.text}`, W / 2, p.y + 78, { size: 21, align: 'center', color: '#ff9a8a' });
+    else text(ctx, `現場: ${TRIALS[r.idkId].site.name}`, W / 2, p.y + 78, { size: 20, align: 'center', color: '#c9c0da', bold: false });
+    if (cond) {
+      text(ctx, `${DAILY.note}（相手の強さは、手持ちに合わせてレベル${r.level}）`, W / 2, p.y + 440, { size: 16, align: 'center', bold: false, color: '#c9c0da', maxW: p.w - 60 });
+      if (r.cond === 'fastOnly' && !st.party.some((id) => IDK_BY_ID[id].role === 'fast')) text(ctx, DAILY.noFast, p.x + 200, p.y + 290, { size: 16, color: '#ff9a8a' });
+    }
 
     text(ctx, 'わかっているルール', p.x + 40, p.y + 125, { size: 20, color: '#ffd35c' });
     TRIALS[r.idkId].rules.forEach((rule, i) => {
       const yy = p.y + 162 + i * 34;
       text(ctx, RULE_KIND_NAMES[rule.kind], p.x + 40, yy, { size: 18, color: '#9fe0ff' });
-      text(ctx, z.rules[i] ? rule.text : '？？？（現場を調べるとわかる）', p.x + 120, yy, { size: 18, bold: false, maxW: p.w - 170 });
+      text(ctx, z.rules[i] ? rule.text : r.daily ? '？？？（ふだんのうわさで、現場を調べるとわかる）' : '？？？（現場を調べるとわかる）', p.x + 120, yy, { size: 18, bold: false, maxW: p.w - 170 });
     });
 
     text(ctx, '出撃する仲間', p.x + 40, p.y + 290, { size: 20, color: '#ffd35c' });
@@ -107,16 +135,19 @@ export class RumorScene {
       drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: p.x + 80 + i * 84, y: p.y + 350, r: 32 });
     });
     text(ctx, '朧車に積む道具', p.x + 500, p.y + 290, { size: 20, color: '#ffd35c' });
-    const tools = st.loadout.filter((id) => (st.items[id] || 0) > 0);
+    const tools = r.cond === 'noItems' ? [] : st.loadout.filter((id) => (st.items[id] || 0) > 0);
     tools.forEach((id, i) => {
       drawItem(ctx, id, p.x + 536 + i * 120, p.y + 345, 28);
       text(ctx, `${ITEM_BY_ID[id].name}`, p.x + 536 + i * 120, p.y + 390, { size: 14, align: 'center', bold: false, maxW: 110 });
       text(ctx, `×${Math.min(st.items[id], CONFIG.rules.itemCarry)}`, p.x + 536 + i * 120, p.y + 410, { size: 14, align: 'center', color: '#c9c0da', bold: false });
     });
-    if (!tools.length) text(ctx, '（なにも積んでいない）', p.x + 500, p.y + 345, { size: 18, color: '#c9c0da', bold: false });
+    if (!tools.length) text(ctx, r.cond === 'noItems' ? '（今日は使えない）' : '（なにも積んでいない）', p.x + 500, p.y + 345, { size: 18, color: '#c9c0da', bold: false });
 
     ui.button(ctx, { x: p.x + 40, y: p.y + 480, w: 250, h: 74 }, 'やめる', () => { this.selected = null; }, { size: 24 });
     ui.button(ctx, { x: p.x + 325, y: p.y + 480, w: 250, h: 74 }, '編成を変える', () => game.go('formation', { returnTo: 'rumor' }), { size: 24, fill: '#5a4a80' });
-    ui.button(ctx, { x: p.x + 610, y: p.y + 480, w: 250, h: 74 }, '出発', () => game.go('investigate', { rumor: r }), { size: 28, fill: '#b0503f' });
+    ui.button(ctx, { x: p.x + 610, y: p.y + 480, w: 250, h: 74 }, '出発', () => {
+      if (r.daily) game.go('battle', { mode: 'trial', rumor: r, bossId: r.idkId }); // 今日のうわさは、調査なしですぐ腕試し
+      else game.go('investigate', { rumor: r });
+    }, { size: 28, fill: '#b0503f' });
   }
 }
