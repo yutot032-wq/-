@@ -11,6 +11,7 @@ import { TINT, drawBadge, drawCar, drawIdk, drawSky, panel, text, wrapText } fro
 import { ui, drawDialog, drawOrbs } from '../ui.js';
 import { dailyOpen } from '../daily.js';
 import { requestList } from '../requests.js';
+import { nearestTitle } from '../titles.js';
 
 const H = CONFIG.screen.h;
 const GROUND = 560;
@@ -30,7 +31,7 @@ export class HomeScene {
   // ヒントとお知らせの印は、1秒に1回だけ調べる（毎フレーム調べ直さない）
   refresh() {
     const st = this.game.state;
-    this.info = { daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0 || requestList(st).length > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
+    this.info = { near: nearestTitle(st), daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0 || requestList(st).length > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
     this.infoT = 1;
   }
   update(dt) {
@@ -255,7 +256,7 @@ export class HomeScene {
     drawOrbs(ctx, st.orbs, W - 20, 31);
 
     // ---- ボタン ----
-    const { canForm, stock, next, daily } = this.info;
+    const { canForm, stock, next, daily, near } = this.info;
     const bx = W - 450; // ボタンは画面の右端から
     this.fancy(ctx, { x: bx, y: 76, w: 420, h: 100 }, '仲間を探す', '風のうわさをたどる', ['#6f9a52', '#35542c'], () => game.go('rumor'), { size: 36, badge: st.rumorsNew || daily });
     this.fancy(ctx, { x: bx, y: 186, w: 420, h: 100 }, '人間を攻める', '暮らしを返してもらいに', ['#c95a44', '#6a2622'], () => game.go('map'), { size: 36, enabled: game.hasScene('map') });
@@ -280,6 +281,20 @@ export class HomeScene {
     text(ctx, next.text, hint.x + 22, hint.y + 43, { size: 21, maxW: hint.w - 76 });
     text(ctx, '›', hint.x + hint.w - 26, hint.y + hint.h / 2, { size: 36, align: 'center', color: `rgba(255,225,150,${0.6 + 0.4 * Math.sin(t * 3)})` });
     ui.hit(hint, () => game.go(next.scene, next.args), 'つぎにやること', true);
+
+    // もうすこし（いちばん近い称号を1つ。タップで称号の一覧へ）
+    if (near) {
+      const nr = { x: bx, y: 640, w: 420, h: 64 };
+      panel(ctx, nr, { fill: 'rgba(15,10,25,0.86)', stroke: 'rgba(255,211,92,0.4)', radius: 10 });
+      text(ctx, 'もうすこし', nr.x + 16, nr.y + 19, { size: 14, color: '#ffd35c' });
+      text(ctx, `${near.cur} / ${near.goal}`, nr.x + nr.w - 14, nr.y + 19, { size: 14, align: 'right', color: '#bfeaff' });
+      text(ctx, near.cond, nr.x + 16, nr.y + 44, { size: 16, bold: false, maxW: nr.w - 30 });
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(nr.x + 100, nr.y + 16, 230, 6);
+      ctx.fillStyle = '#ffd35c';
+      ctx.fillRect(nr.x + 100, nr.y + 16, 230 * Math.min(1, near.cur / near.goal), 6);
+      ui.hit(nr, () => game.go('zukan', { tab: 'title' }), 'もうすこし', true);
+    }
 
     if (st.tutorial < TUTORIAL.length) {
       ui.block(ctx, 0.45);

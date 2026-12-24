@@ -32,6 +32,7 @@ export function newState() {
     cheer: {}, // おねがいをかなえてもらって機嫌がいい住民 id → いつまで（ミリ秒）
     daily: null, // 今日のうわさ { day, id, cond, done }（js/daily.js）
     stats: {}, // 数えているもの（称号などに使う）
+    titles: {}, // 取った称号（data/titles.js）
     guide: { done: false, flags: {}, tips: {} }, // はじめの案内（flags=済んだ一歩）と、初回の説明（tips=見たもの）
   };
   for (const id of STARTERS) {

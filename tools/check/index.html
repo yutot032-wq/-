@@ -10,6 +10,7 @@ if(q.get('quiet')) document.getElementById('log').style.display='none'; // 画�
 window.onerror=(m,s,l)=>log('ERR '+m+' '+s+':'+l); window.addEventListener('unhandledrejection',e=>log('REJ '+(e.reason&&e.reason.stack||e.reason)));
 </script>
 <script type="module">
+window.__noTitles = !q.get('titles'); // 称号（霊玉が増える）も同じ
 window.__noGuide = !q.get('guide'); // はじめの案内と初回の説明は、?guide=1 か、スクリプトの中で false にしたときだけ出す
 import './js/main.js';
 const g=window.__game, ui=window.__ui; const stop=q.get('stop')||'end';

@@ -8,6 +8,7 @@ import { panel, text } from './draw.js';
 import { ui } from './ui.js';
 import { SCENES } from './scenes/index.js';
 import { drawGuide, drawTip, queueTip } from './guide.js';
+import { checkTitles } from './titles.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -76,7 +77,14 @@ const game = {
     this.toasts.push({ msg, t });
     if (this.toasts.length > 3) this.toasts.shift();
   },
-  save() { saveState(this.state); },
+  save() {
+    // 称号: 条件を満たしていたら、ここで取る（保存のたびに確かめる）
+    const got = checkTitles(this.state);
+    if (got.length > 2) this.toast(`称号を${got.length}個もらった（霊玉+${got.reduce((s, t) => s + t.orbs, 0)}）。図鑑の「称号」で見られる`, 4);
+    else for (const t of got) this.toast(`称号「${t.name}」をもらった（霊玉+${t.orbs}）`, 3.5);
+    if (got.length) this.sfx('get');
+    saveState(this.state);
+  },
   sfx(name) { const s = this.state ? this.state.settings : null; playSfx(name, s ? (s.sfxMute ? 0 : s.volume) : 0.5); },
   openTransfer() { openTransfer(); },
 };

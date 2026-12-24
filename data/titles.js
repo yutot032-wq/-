@@ -1,0 +1,40 @@
+// 称号。取ると、霊玉を少しもらえる。図鑑の「称号」に一覧が出る（未取得は条件だけ見える）。
+// cond … 条件の文 ／ orbs … もらえる霊玉 ／ prog … (f) => [いまの数, 目標の数]。f は js/titles.js の titleFacts（進み具合をまとめたもの）
+// 称号を足すときは、この一覧に1行足す。
+const upTo = (v, goal) => [Math.min(v, goal), goal];
+export const TITLES = [
+  { id: 'first_friend', name: 'はじめての仲間', cond: '仲間を3体にする', orbs: 50, prog: (f) => upTo(f.owned, 3) },
+  { id: 'ten_friends', name: '10体と暮らす', cond: '街に10体が住む', orbs: 300, prog: (f) => upTo(f.residents, 10) },
+  { id: 'all_friends', name: 'みんなそろった', cond: 'すべてのIDKを仲間にする', orbs: 800, prog: (f) => upTo(f.owned, f.idkTotal) },
+  { id: 'together', name: 'ひとつ屋根の下', cond: '相性の良い仲間どうしを、同じ家に住ませる', orbs: 80, prog: (f) => upTo(f.together, 1) },
+  { id: 'all_shops', name: 'すべての店を開く', cond: 'すべての種類の店に、店員がいる', orbs: 500, prog: (f) => upTo(f.shopsOpen, f.shopTotal) },
+  { id: 'all_fac', name: 'りっぱな街', cond: 'すべての種類の施設を建てる', orbs: 500, prog: (f) => upTo(f.facilities, f.facilityTotal) },
+  { id: 'build100', name: '大工の棟梁', cond: '街に100個のものを置く', orbs: 300, prog: (f) => upTo(f.cells, 100) },
+  { id: 'land30', name: '大地主', cond: '土地を30×30マスまで広げる', orbs: 300, prog: (f) => upTo(f.size, 30) },
+  { id: 'clean5', name: '礼儀正しい', cond: 'ルールを一度も破らずに、腕試しに5回つづけて勝つ', orbs: 300, prog: (f) => upTo(f.stats.bestClean || 0, 5) },
+  { id: 'rules_all', name: 'しきたり博士', cond: 'すべてのIDKのルールを、3つとも知る', orbs: 400, prog: (f) => upTo(f.rules, f.idkTotal * 3) },
+  { id: 'form2', name: 'たくましくなった', cond: 'はじめての第2形態', orbs: 60, prog: (f) => (f.maxForm >= 2 ? [1, 1] : [Math.min(f.maxLevel, 9), 10]) },
+  { id: 'form3', name: 'はじめての真の姿', cond: 'はじめての真の姿（第3形態）', orbs: 300, prog: (f) => (f.maxForm >= 3 ? [1, 1] : [Math.min(f.maxLevel, 29), 30]) },
+  { id: 'form4', name: 'はじめての存在進化', cond: 'はじめての存在進化（第4形態）', orbs: 1000, prog: (f) => (f.maxForm >= 4 ? [1, 1] : [Math.min(f.maxSpare, 19), 20]) },
+  { id: 'dup10', name: 'そっくりさん', cond: '同じIDKを10体、仲間にする', orbs: 300, prog: (f) => upTo(f.maxCount, 10) },
+  { id: 'lv30', name: '育ちざかり', cond: '仲間をレベル30にする', orbs: 200, prog: (f) => upTo(f.maxLevel, 30) },
+  { id: 'lv50', name: 'きわめた', cond: '仲間をレベル50にする', orbs: 800, prog: (f) => upTo(f.maxLevel, 50) },
+  { id: 'car', name: '朧車の匠', cond: '朧車を、いちばん上まで強化する', orbs: 300, prog: (f) => upTo(f.car, f.carMax) },
+  { id: 'ch1', name: '村を返してもらった', cond: '第1章クリア', orbs: 100, prog: (f) => upTo(f.cleared(1), 5) },
+  { id: 'ch3', name: '記録を取り返した', cond: '第3章クリア', orbs: 300, prog: (f) => upTo(f.cleared(3), 15) },
+  { id: 'ch5', name: '未確認大都市', cond: '第5章クリア', orbs: 800, prog: (f) => upTo(f.cleared(5), 25) },
+  { id: 'night1', name: '夜の散歩', cond: '深夜の侵攻を1つ落とす', orbs: 200, prog: (f) => upTo(f.night, 1) },
+  { id: 'night_all', name: '夜明け前', cond: '深夜の侵攻をすべて落とす', orbs: 1000, prog: (f) => upTo(f.night, 25) },
+  { id: 'ushi1', name: '丑三つ時', cond: '丑三つの侵攻を1つ落とす', orbs: 500, prog: (f) => upTo(f.ushi, 1) },
+  { id: 'humans100', name: 'おいはらい', cond: '人間を100人、追い払う', orbs: 80, prog: (f) => upTo(f.humans, 100) },
+  { id: 'humans1000', name: '千人ばらい', cond: '人間を1000人、追い払う', orbs: 400, prog: (f) => upTo(f.humans, 1000) },
+  { id: 'zukan50', name: 'ものしり', cond: '図鑑の全体の解明度を50%にする', orbs: 200, prog: (f) => upTo(f.zukan, 50) },
+  { id: 'zukan80', name: '生き字引', cond: '図鑑の全体の解明度を80%にする', orbs: 500, prog: (f) => upTo(f.zukan, 80) },
+  { id: 'daily1', name: 'うわさ好き', cond: '今日のうわさに1回勝つ', orbs: 80, prog: (f) => upTo(f.stats.dailyWins || 0, 1) },
+  { id: 'daily7', name: 'うわさ通', cond: '今日のうわさに7回勝つ（つづけてでなくてよい）', orbs: 400, prog: (f) => upTo(f.stats.dailyWins || 0, 7) },
+  { id: 'req1', name: 'お人よし', cond: '住民のおねがいを1つかなえる', orbs: 50, prog: (f) => upTo(f.stats.requests || 0, 1) },
+  { id: 'req20', name: '世話やき', cond: '住民のおねがいを20かなえる', orbs: 400, prog: (f) => upTo(f.stats.requests || 0, 20) },
+  { id: 'photo', name: '写真家', cond: '立体の街で、写真を1枚撮る', orbs: 50, prog: (f) => upTo(f.stats.photos || 0, 1) },
+  { id: 'night_owl', name: '夜ふかし', cond: '夜中の0時から4時のあいだに遊ぶ', orbs: 50, prog: (f) => upTo(f.stats.lateNight || 0, 1) },
+];
+export const TITLE_BY_ID = Object.fromEntries(TITLES.map((t) => [t.id, t]));

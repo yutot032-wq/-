@@ -9,15 +9,17 @@ import { ACTIVE_NAMES, zukanEntry, zukanItems, zukanPercent } from '../state.js'
 import { HUMANS } from '../../data/enemies.js';
 import { drawBar, drawHuman, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
+import { titleList } from '../titles.js';
+import { TITLES } from '../../data/titles.js';
 
 const H = CONFIG.screen.h;
 
 export class ZukanScene {
-  constructor(game) {
+  constructor(game, args = {}) {
     this.game = game;
     this.t = 0;
     this.open = null;
-    this.tab = 'idk'; // 'idk' | 'human'
+    this.tab = args.tab || 'idk'; // 'idk' | 'human' | 'title'
   }
   update(dt) { this.t += dt; }
   draw(ctx) {
@@ -27,10 +29,12 @@ export class ZukanScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '図鑑');
     const total = Math.round(IDKS.reduce((s, y) => s + zukanPercent(st, y.id), 0) / IDKS.length);
-    text(ctx, `全体の解明度 ${total}%`, 300, 31, { size: 20, color: '#ffd35c' });
+    text(ctx, this.tab === 'title' ? `称号 ${Object.keys(st.titles || {}).length} / ${TITLES.length}` : `全体の解明度 ${total}%`, 300, 31, { size: 20, color: '#ffd35c' });
     ui.button(ctx, { x: 520, y: 9, w: 150, h: 42 }, 'IDK', () => { this.tab = 'idk'; }, { size: 20, fill: this.tab === 'idk' ? '#b0503f' : '#3d3552', id: '図鑑IDK' });
     ui.button(ctx, { x: 680, y: 9, w: 150, h: 42 }, '人間', () => { this.tab = 'human'; this.open = null; }, { size: 20, fill: this.tab === 'human' ? '#b0503f' : '#3d3552', id: '図鑑人間' });
+    ui.button(ctx, { x: 840, y: 9, w: 150, h: 42 }, '称号', () => { this.tab = 'title'; this.open = null; }, { size: 20, fill: this.tab === 'title' ? '#b0503f' : '#3d3552', id: '図鑑称号' });
     if (this.tab === 'human') { this.drawHumans(ctx); return; }
+    if (this.tab === 'title') { this.drawTitles(ctx); return; }
 
     IDKS.forEach((y, i) => {
       const z = zukanEntry(st, y.id);
@@ -46,6 +50,21 @@ export class ZukanScene {
       if (z.seen) ui.hit(r, () => { this.open = y.id; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);
+  }
+
+  // 称号の一覧（取ったものは名前が出る。まだのものは条件だけ）
+  drawTitles(ctx) {
+    const list = titleList(this.game.state);
+    const rows = Math.ceil(list.length / 3);
+    const rh = Math.min(60, Math.floor((H - 76) / rows));
+    list.forEach((t, i) => {
+      const r = { x: 24 + (i % 3) * 412, y: 68 + Math.floor(i / 3) * rh, w: 404, h: rh - 5 };
+      panel(ctx, r, { fill: t.done ? '#3a3420' : '#20262e', stroke: t.done ? '#ffd35c' : 'rgba(255,255,255,0.18)', radius: 8 });
+      text(ctx, t.done ? '★' : '・', r.x + 18, r.y + r.h / 2, { size: t.done ? 20 : 18, align: 'center', color: t.done ? '#ffd35c' : '#6a7480' });
+      text(ctx, t.done ? t.name : '？？？', r.x + 36, r.y + r.h * 0.32, { size: 16, color: t.done ? '#ffe9a0' : '#6a7480', maxW: 250 });
+      text(ctx, t.cond, r.x + 36, r.y + r.h * 0.72, { size: 12, bold: false, color: t.done ? '#c9c0da' : '#d8e0e8', maxW: r.w - 44 });
+      text(ctx, t.done ? `霊玉+${t.orbs}` : `${t.cur} / ${t.goal}`, r.x + r.w - 10, r.y + r.h * 0.32, { size: 13, align: 'right', color: t.done ? '#8fb8d0' : '#bfeaff', bold: false });
+    });
   }
 
   // 人間の記録（出会うと載る。未発見は黒い影）
