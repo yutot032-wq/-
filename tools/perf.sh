@@ -21,4 +21,4 @@ for p in json.load(sys.stdin):
     if t.startswith('done'): print(urllib.parse.unquote(t[4:]))
 "
 kill $PID 2>/dev/null
-rm -rf "$D"
+rm -rf "$D" 2>/dev/null
