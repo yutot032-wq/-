@@ -23,6 +23,8 @@ const PALETTE_PER_PAGE = 7;
 const CHOOSER_PER_PAGE = 10;
 const IDK_R = 0.3; // 住民の大きさ（マスに対する半径）。建物の扉とほぼ同じ高さになる
 
+const ROT_NAMES = ['手前', '右', '奥', '左']; // 入口の向く側
+
 export class TownScene {
   static layout = 'wide'; // 横幅いっぱいを使う
   constructor(game) {
@@ -38,6 +40,7 @@ export class TownScene {
     this.chooser = null; // 'owner'（家の住人）| 'worker'（店の店員）| 'product'
     this.chooserPage = 0;
     this.confirmRemove = false;
+    this.buildRot = 0; // これから置く建物の向き（0 手前 / 1 右 / 2 奥 / 3 左）
     this.walkers = {}; // 住民 id → { x, y, tx, ty, inside, act, say, sayT }
     this.rev = 0; // 設置物を動かすたびに増やす（地面の作り置きと線路の道すじを作り直す目印）
     this.ground = null; // 地面と、地面に敷くものを描いておいた絵
@@ -65,7 +68,9 @@ export class TownScene {
       if (!w.moving) continue;
       w.fast = this.station && d > T.farDistance ? true : w.fast && d > 1; // 駅があれば、遠くへは速く着く
       // 建物をよけて歩く: 行き先の前のマスまでは道さがしの表に沿って進み、着いたら行き先へまっすぐ
-      const via = w.goal && w.field ? nextPoint(this.nav, w.field, w.goal, w.x, w.y) : null;
+      // 入口の前のマスに一度着いたら、あとは道さがしに戻らない（戻ると、入口の境目で行ったり来たりして揺れる）
+      const via = !w.near && w.goal && w.field ? nextPoint(this.nav, w.field, w.goal, w.x, w.y) : null;
+      if (!via) w.near = true;
       const px = via ? via.x : w.tx;
       const py = via ? via.y : w.ty;
       const dx = px - w.x;
@@ -76,7 +81,7 @@ export class TownScene {
       w.y += (dy / dd) * step;
       w.dx = dx / dd;
       w.dy = dy / dd;
-      if (Math.abs(dx) > 0.01) w.face = dx > 0 ? 1 : -1;
+      if (Math.abs(dx) > 0.05 && step > 0.001) w.face = dx > 0 ? 1 : -1;
     }
     this.runTrain(dt);
   }
@@ -121,6 +126,7 @@ export class TownScene {
       if (!w) w = this.walkers[id] = { x: tx, y: ty, face: 1, sayT: 0, say: '' };
       if (w.dest !== dest) {
         w.goal = goalTile(this.nav, dest);
+        w.near = false;
         w.field = w.goal ? fieldTo(this.nav, w.goal) : null;
       }
       Object.assign(w, { id, tx, ty, inside, act, dest });
@@ -243,7 +249,7 @@ export class TownScene {
       if (!canPlace(st, def, a.x, a.y)) { game.toast(def.size > 1 ? `そこには置けません（${def.size}×${def.size}マスの空きが要ります）` : 'そこには置けません'); return; }
       if (st.orbs < def.cost) { game.toast('霊玉が足りません'); return; }
       st.orbs -= def.cost;
-      st.town.cells.push(newCell(st, def.id, a.x, a.y, { product: def.products ? def.products[0] : null }));
+      st.town.cells.push(newCell(st, def.id, a.x, a.y, { product: def.products ? def.products[0] : null, rot: def.kind === 'ground' ? 0 : this.buildRot }));
       this.rev++;
       game.sfx('deploy');
       game.save();
@@ -481,6 +487,24 @@ export class TownScene {
       ctx.lineWidth = 3;
       ctx.strokeRect(o.x + this.selected.x * ts, o.y + this.selected.y * ts, s, s);
     }
+    // 入口の向きの矢印（えらんでいる建物）
+    if (this.selected && BUILDING_BY_ID[this.selected.type].kind !== 'ground') {
+      const d = dirOf(this.selected);
+      const door = doorOf(this.selected);
+      const ax = o.x + (door.x + d.x * 0.3) * ts;
+      const ay = o.y + (door.y + d.y * 0.3) * ts;
+      const k = Math.max(7, ts * 0.22);
+      ctx.fillStyle = '#9fe0ff';
+      ctx.strokeStyle = '#1d1826';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ax + d.x * k, ay + d.y * k);
+      ctx.lineTo(ax - d.x * k * 0.6 + d.y * k, ay - d.y * k * 0.6 + d.x * k);
+      ctx.lineTo(ax - d.x * k * 0.6 - d.y * k, ay - d.y * k * 0.6 - d.x * k);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     // しるし（営業中・閉店・空き家・たまった品物）
     const small = ts < 22; // 引いて見ているときは、だいじなものだけ出す
     for (const m of marks) {
@@ -517,7 +541,7 @@ export class TownScene {
     if (this.mode === 'build' || this.mode === 'move') {
       const d = BUILDING_BY_ID[this.mode === 'build' ? this.buildType : this.selected.type];
       const big = d && d.size > 1 ? `（${d.name}は ${d.size}×${d.size}マス。タップした所がまんなかになります）` : '';
-      text(ctx, (this.mode === 'build' ? '置きたいマスをタップ（つづけて置けます）' : '移動先のマスをタップ') + big, W / 2, 86, { size: 20, align: 'center', outline: true, maxW: 1000 });
+      text(ctx, (this.mode === 'build' ? '置きたいマスをタップ（つづけて置けます）' : '移動先のマスをタップ') + big, W / 2, 86, { size: 20, align: 'center', outline: true, maxW: W - 520 });
     }
   }
   // 上に重ねる文字・ボタン・窓（平面でも立体でも同じ）
@@ -533,6 +557,14 @@ export class TownScene {
     if (this.mode === 'view') this.drawSideButtons(ctx);
     if (this.mode === 'build') this.drawPalette(ctx);
     if (this.mode === 'move') ui.button(ctx, { x: W - 220, y: 640, w: 200, h: 60 }, 'やめる', () => { this.mode = 'view'; }, { size: 22 });
+    // 向き: 置く前に決められる。移動中は、その建物をその場で回す
+    const turning = this.mode === 'move' ? this.selected : this.mode === 'build' && BUILDING_BY_ID[this.buildType]?.kind !== 'ground' ? { rot: this.buildRot } : null;
+    if (turning && BUILDING_BY_ID[turning.type || this.buildType].kind !== 'ground') {
+      ui.button(ctx, { x: W - 232, y: 72, w: 220, h: 56 }, `向き: ${ROT_NAMES[(turning.rot || 0) % 4]}（回す）`, () => {
+        if (this.mode === 'move') this.rotate(this.selected);
+        else { this.buildRot = (this.buildRot + 1) % 4; game.sfx('tap'); }
+      }, { size: 20, fill: '#5a4a80', id: '向き' });
+    }
     if (this.mode === 'view' && this.selected) this.drawCellPanel(ctx, this.selected);
     if (this.chooser === 'owner' || this.chooser === 'worker') this.drawIdkChooser(ctx);
     if (this.chooser === 'product') this.drawProductChooser(ctx);
@@ -658,7 +690,7 @@ export class TownScene {
       if (isShop(cell) && production(cell)) btns.push(['受け取る', () => this.collect(cell), cell.stock > 0]);
       if (cell.type === 'cityhall' && cell.worker) btns.push(['街の名前', () => this.nameTown(), true]);
     }
-    if (def.kind !== 'ground' && def.size > 1) btns.push(['回す', () => this.rotate(cell), true]);
+    if (def.kind !== 'ground') btns.push(['回す', () => this.rotate(cell), true]);
     btns.push(['移動', () => { this.mode = 'move'; }, true]);
     btns.push(['撤去', () => this.askRemove(cell), true]);
     btns.push(['とじる', () => { this.selected = null; }, true]);

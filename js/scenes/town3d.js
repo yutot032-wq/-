@@ -31,6 +31,14 @@ function webglOk() {
   return webgl;
 }
 
+// 入口の前の1マス（水色に光らせて、建物の向きを示す）
+const FRONT = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+function frontMark(x, y, s, rot = 0) {
+  const [dx, dy] = FRONT[(rot || 0) % 4];
+  const mid = Math.floor((s - 1) / 2);
+  return { x: dx ? (dx > 0 ? x + s : x - 1) : x + mid, y: dy ? (dy > 0 ? y + s : y - 1) : y + mid, w: 1, h: 1, c: '#9fe0ff' };
+}
+
 export class Town3DScene extends TownScene {
   constructor(game) {
     super(game);
@@ -161,7 +169,8 @@ export class Town3DScene extends TownScene {
     const ok = this.mode === 'build'
       ? canPlace(st, def, a.x, a.y) && canBuild(st, def) && !unlockText(st, def) && st.orbs >= def.cost
       : canPlace(st, def, a.x, a.y, this.selected);
-    return { x: a.x, y: a.y, w: def.size || 1, h: def.size || 1, c: ok ? MARK.ok : MARK.bad };
+    const rot = this.mode === 'build' ? this.buildRot : this.selected.rot;
+    return { x: a.x, y: a.y, w: def.size || 1, h: def.size || 1, c: ok ? MARK.ok : MARK.bad, front: def.kind === 'ground' ? null : frontMark(a.x, a.y, def.size || 1, rot) };
   }
 
   // ---- 街そのものを描く（平面の街の drawWorld の置き換え）----
@@ -215,7 +224,9 @@ export class Town3DScene extends TownScene {
     if (this.mode !== 'view') {
       const m = this.spot(this.tappedT > 0 ? this.tapped : this.hover);
       if (m) marks.push(m);
+      if (m && m.front) marks.push(m.front);
     }
+    if (this.mode === 'view' && this.selected && BUILDING_BY_ID[this.selected.type].kind !== 'ground') marks.push(frontMark(this.selected.x, this.selected.y, sizeOf(this.selected), this.selected.rot));
     v.mark(marks);
     const dpr = ctx.canvas.height / H;
     ctx.imageSmoothingEnabled = true;
@@ -263,6 +274,6 @@ export class Town3DScene extends TownScene {
       ui.button(ctx, { x: 12, y: 72, w: 150, h: 50 }, '90度回す', () => { this.yawTo = (Math.round(v.cam.yaw / (Math.PI / 2)) + 1) * (Math.PI / 2); }, { size: 18 });
       ui.button(ctx, { x: 12, y: 128, w: 150, h: 50 }, '視点を戻す', () => this.resetView(false), { size: 18 });
     }
-    if (this.mode !== 'view') text(ctx, this.mode === 'build' ? '置きたい場所をタップ（緑のマスに置けます。赤は置けません）' : '移動先をタップ（緑のマスに置けます）', W / 2, 86, { size: 20, align: 'center', outline: true, maxW: 900 });
+    if (this.mode !== 'view') text(ctx, this.mode === 'build' ? '置きたい場所をタップ（緑のマスに置けます。赤は置けません）' : '移動先をタップ（緑のマスに置けます）', W / 2, 86, { size: 20, align: 'center', outline: true, maxW: W - 520 });
   }
 }
