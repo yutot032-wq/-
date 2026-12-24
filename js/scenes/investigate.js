@@ -78,7 +78,7 @@ export class InvestigateScene {
       else if (Math.random() < 0.5) res.orbs = INV.missOrbs[0] + Math.floor(Math.random() * (INV.missOrbs[1] - INV.missOrbs[0] + 1));
       this.game.sfx('tap');
     }
-    if (res.evidence) addEvidence(st, res.evidence, 1);
+    if (res.evidence) { addEvidence(st, res.evidence, 1); this.game.tip('evidence'); }
     st.orbs += res.orbs;
     spot.result = res;
     this.lastFound = spot;

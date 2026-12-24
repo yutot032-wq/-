@@ -7,6 +7,7 @@ import { SCENE_BGM } from '../data/audio.js';
 import { panel, text } from './draw.js';
 import { ui } from './ui.js';
 import { SCENES } from './scenes/index.js';
+import { drawGuide, drawTip, queueTip } from './guide.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -54,6 +55,8 @@ const game = {
   state: null,
   scene: null,
   toasts: [],
+  tips: [], // これから出す、初回の説明（js/guide.js）
+  tip(key) { queueTip(this, key); },
   hasScene(name) { return !!SCENES[name]; },
   goCount: 0,
   go(name, args) {
@@ -210,6 +213,7 @@ window.addEventListener('pagehide', () => game.save());
 
 // ---- 毎フレーム ----
 let last = performance.now();
+let guideT = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -226,6 +230,9 @@ function step(dt) {
   ctx.translate(PAD.l, 0); // (0, 0) を「中身の左上」にする
   ui.begin();
   game.scene.draw(ctx);
+  guideT += dt;
+  drawGuide(ctx, game, guideT); // はじめの案内（押す場所を光らせる）
+  drawTip(ctx, game); // 初回の説明
   // 画面上に出る短いお知らせ
   game.toasts = game.toasts.filter((t) => (t.t -= dt) > 0);
   game.toasts.forEach((t, i) => {

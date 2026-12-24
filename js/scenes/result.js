@@ -16,6 +16,7 @@ export class ResultScene {
     this.game = game;
     this.s = summary;
     this.t = 0;
+    if (summary.evidence || summary.photo) game.tip('evidence'); // はじめての「証拠」の説明
     if (summary.joined) game.sfx('recruit');
     else if (summary.kind === 'invasion' && summary.first) game.sfx('get');
   }

@@ -23,7 +23,7 @@ export default async function({g,ui,frames,tap,at,log,q}){
   // 2. 最初の戦闘（1-1。人面犬と河童だけ）
   tap('人間を攻める'); frames(3); at('chapterStory'); if(g.scene.constructor.name==='StoryScene') tap('とばす'); frames(2); at('map');
   let tries=0, b;
-  do { tap('章1'); tap('ステージ1-1'); at('stageDetail'); tap('出撃'); frames(3); if(tries===0){ at('battleTip'); for(let i=0;i<4;i++) tap('dialog'); }
+  do { tap('章1'); tap('ステージ1-1'); at('stageDetail'); tap('出撃'); frames(3); if(tries===0){ at('battleTip'); for(let i=0;i<5;i++) tap('dialog'); }
     b=auto((bb)=>autoPlay(bb)); tries++; tap('結果を見る'); at('result'); tap('ホームへ'); frames(2); if(b.result!=='win'){ tap('人間を攻める'); frames(2); } } while(b.result!=='win' && tries<5);
   log('最初の戦闘 1-1 '+b.result+'（'+tries+'回目）霊玉 '+st.orbs+' 落とした拠点 '+Object.keys(st.invasion.cleared).join());
 

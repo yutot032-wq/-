@@ -5,8 +5,9 @@ import { CHAPTERS, STAGES, STAGE_BY_ID } from '../data/stages.js';
 import { IDKS, IDK_BY_ID } from '../data/idk.js';
 import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
-import { BUILDINGS } from '../data/buildings.js';
-import { addEvidence, addItem, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
+import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
+import { NEXT, fill } from '../data/text.js';
+import { addEvidence, addItem, formCheck, mark, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
 
 function weightedPick(entries, rng) {
   let r = rng() * entries.reduce((s, e) => s + e.weight, 0);
@@ -140,6 +141,7 @@ export function applyTrialResult(state, battle, rumor) {
   const z = zukanEntry(state, id);
   const win = battle.result === 'win';
   z.seen = true;
+  mark(state, 'trial');
   let orbs = battle.retreated ? 0 : Math.round(rumor.orbs * (win ? 1 : CONFIG.rewards.loseRatio));
   let joined = false;
   let duplicate = false;
@@ -210,37 +212,41 @@ export function applyNothingResult(state, rumor) {
   return { kind: 'nothing', orbs: CONFIG.rumor.nothingOrbs, rumor };
 }
 
-// ---- ホームに出す、次にやることの案内（詰まらないための一言） ----
-function itemHint(state, id, loadoutToo = true) {
-  const z = state.zukan[id];
-  const weak = TRIALS[id].rules[0];
-  if (!z || !z.rules[0] || weak.type !== 'useItem') return null;
-  const name = IDK_BY_ID[id].name;
-  if (!(state.items[weak.item] > 0)) {
-    const shop = BUILDINGS.find((b) => b.products && b.products.includes(weak.item));
-    return `${name}の弱点を突くには「${ITEM_BY_ID[weak.item].name}」が要る。街の「${shop.name}」で作れる。`;
-  }
-  if (loadoutToo && !state.loadout.includes(weak.item)) return `${name}の弱点は「${ITEM_BY_ID[weak.item].name}」。編成で朧車に積んでおこう。`;
-  return null;
-}
-export function nextHint(state) {
-  const homeless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.residents.some((r) => r.id === id)));
-  const jobless = Object.keys(state.idk).filter((id) => !state.town.cells.some((c) => c.worker === id));
-  const closed = state.town.cells.find((c) => BUILDINGS.find((b) => b.id === c.type)?.kind === 'shop' && !c.worker);
+// 「つぎにやること」: いまの進み具合から、次の一手を1つだけ返す { text, scene, args }（文は data/text.js の NEXT）
+export function nextStep(state) {
+  const name = (id) => IDK_BY_ID[id].name;
+  const go = (text, scene, args) => ({ text, scene, args });
+  const cells = state.town.cells;
+  const owned = Object.keys(state.idk);
+  if (!state.invasion.cleared['1-1']) return go(NEXT.first, 'map');
+  const homeless = owned.find((id) => !cells.some((c) => c.residents.some((r) => r.id === id)));
+  if (homeless) return go(fill(NEXT.home, { name: name(homeless) }), 'town');
   const target = rumorTarget(state);
+  if (target && !state.zukan[target]?.seen) return go(NEXT.rumorNew, 'rumor');
+  const formable = owned.find((id) => formCheck(state, id).ok);
+  if (formable) return go(fill(NEXT.form, { name: name(formable) }), 'training');
+  const closed = cells.find((c) => BUILDING_BY_ID[c.type]?.kind === 'shop' && !c.worker);
+  const jobless = owned.find((id) => !cells.some((c) => c.worker === id));
+  if (closed && jobless) return go(fill(NEXT.work, { shop: BUILDING_BY_ID[closed.type].name, name: name(jobless) }), 'town');
+  if (cells.reduce((n, c) => n + (c.stock || 0), 0) >= 6) return go(NEXT.stock, 'town');
   if (target) {
-    const h = itemHint(state, target);
-    if (h) return h;
+    // 弱点の道具がわかっているのに、持っていない・積んでいない
+    const weak = TRIALS[target].rules[0];
+    if (state.zukan[target]?.rules[0] && weak.type === 'useItem') {
+      const item = ITEM_BY_ID[weak.item].name;
+      const shop = BUILDINGS.find((b) => b.products && b.products.includes(weak.item));
+      if (!(state.items[weak.item] > 0)) return go(fill(NEXT.needItem, { shop: shop.name, item, name: name(target) }), 'town');
+      if (!state.loadout.includes(weak.item)) return go(fill(NEXT.loadItem, { item, name: name(target) }), 'formation');
+    }
   }
-  if (homeless.length) return `${IDK_BY_ID[homeless[0]].name}に、まだ家がない。街で家を建てて住まわせよう。`;
-  if (closed && jobless.length) return `街に店員のいない店がある。${IDK_BY_ID[jobless[0]].name}に働いてもらうと、道具や好物を作ってくれる。`;
   const stage = nextStage(state);
   if (stage) {
     const avg = state.party.reduce((s, id) => s + state.idk[id].level, 0) / state.party.length;
-    if (avg < stage.level - 2) return `次の「${stage.name}」は手ごわい（目安はレベル${stage.level}）。育成でレベルを上げるか、仲間を増やそう。`;
-    if (target && !state.zukan[target]?.seen) return `新しい仲間のうわさが届いている。「仲間を探す」で調べに行こう。`;
-    return `次に攻めるのは「${STAGE_BY_ID[stage.id].name}」（${CHAPTERS[stage.chapter - 1].name}）。「人間を攻める」から。`;
+    if (avg < stage.level - 2) return go(fill(NEXT.level, { stage: stage.name, level: stage.level }), 'training');
+    return go(stage.boss ? fill(NEXT.boss, { n: stage.chapter }) : fill(NEXT.stage, { stage: stage.name }), 'map', { chapter: stage.chapter });
   }
-  if (target) return `${IDK_BY_ID[target].name}が、まだ仲間になっていない。ルールを3つ守って勝てば仲間になる。`;
-  return '人間はいなくなった。深夜の侵攻、真の姿、街づくりを続けよう。';
+  if (target) return go(fill(NEXT.befriend, { name: name(target) }), 'rumor');
+  if (!STAGES.every((s) => state.invasion.night[s.id])) return go(NEXT.night, 'map', { night: true });
+  if (!STAGES.every((s) => (state.invasion.ushi || {})[s.id])) return go(NEXT.ushi, 'map', { ushi: true });
+  return go(NEXT.rest, 'town');
 }

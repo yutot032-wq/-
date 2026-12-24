@@ -4,7 +4,7 @@ import { CONFIG, levelCost } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
-import { addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
+import { mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
 import { drawBadge, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
@@ -33,6 +33,7 @@ export class TrainingScene {
     if (o.level >= G.maxLevel || st.orbs < cost) return;
     st.orbs -= cost;
     o.level++;
+    mark(st, 'level');
     this.game.sfx('level_up');
     this.game.save();
   }

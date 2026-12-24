@@ -25,6 +25,7 @@ export class SettingsScene {
     ctx.fillStyle = '#221c30';
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '設定');
+    ui.button(ctx, { x: 520, y: 9, w: 200, h: 42 }, 'あそびかた', () => game.go('howto'), { size: 20, fill: '#b0503f' });
 
     // 音量: 音楽と効果音を別々に。消音もそれぞれ別
     const p = { x: 240, y: 68, w: 800, h: 128 };

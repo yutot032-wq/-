@@ -7,7 +7,7 @@ import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES, WEEKDAYS } from '../../data/schedule.js';
 import { FRIEND_LINES, IDK_LINES, PLAY_LINES } from '../../data/text.js';
-import { TIME_NAMES, idkName, newCell, ownedIds, timeOfDay } from '../state.js';
+import { TIME_NAMES, idkName, mark, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
   activityAt, activityOf, affinityOf, friendsOf, isFriend, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
@@ -272,6 +272,7 @@ export class TownScene {
   collect(cell) {
     const r = collectCell(this.game.state, cell);
     if (r) {
+      mark(this.game.state, 'collect');
       this.game.toast(`${r.name} を${r.n}個 受け取りました`);
       this.game.sfx('get');
       this.game.save();
@@ -317,12 +318,14 @@ export class TownScene {
     if (this.chooser === 'owner') {
       if (roomOf(cell, id)) moveOut(cell, id);
       else if (!moveIn(st, cell, id)) { this.game.toast(`この家はいっぱいです（${T.houseMax}体まで）`); return; }
+      if (roomOf(cell, id)) mark(st, 'house');
       this.tick = 1;
       this.game.sfx('tap');
       this.game.save();
       return;
     }
     assignWorker(st, cell, id);
+    if (id) { mark(st, 'shop'); this.game.tip('holiday'); } // はじめての「休日」の説明
     this.chooser = null;
     this.tick = 1;
     this.game.save();
@@ -586,7 +589,7 @@ export class TownScene {
       const got = collectAll(st);
       const parts = Object.entries(got).map(([name, k]) => `${name}×${k}`);
       game.toast(parts.length ? `受け取り: ${parts.join('、')}` : '受け取れるものがありません');
-      if (parts.length) game.sfx('get');
+      if (parts.length) { game.sfx('get'); mark(st, 'collect'); }
       game.save();
     }, { size: 20, badge: pending, enabled: pending });
     // 土地の購入（侵攻で取り戻す土地とは別枠。買うほど値段が上がる）
@@ -637,6 +640,7 @@ export class TownScene {
     const game = this.game;
     const st = game.state;
     const def = BUILDING_BY_ID[cell.type];
+    if (cell.residents.length || cell.worker) game.tip('mood'); // はじめての「機嫌」の説明
     const bar = { x: FULL.x, y: 560, w: FULL.w, h: 160 };
     panel(ctx, bar, { fill: 'rgba(15,10,25,0.93)', radius: 0, stroke: null });
     ui.hit(bar, () => {}, '');

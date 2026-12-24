@@ -85,6 +85,7 @@ export class RumorScene {
   drawDetail(ctx, r) {
     const game = this.game;
     const st = game.state;
+    game.tip('item'); // はじめての「道具」の説明
     ui.block(ctx);
     const p = { x: 190, y: 70, w: 900, h: 590 };
     panel(ctx, p, { fill: '#2a2438' });

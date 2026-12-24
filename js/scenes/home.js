@@ -6,7 +6,7 @@ import { CHAPTERS } from '../../data/stages.js';
 import { IDK_LINES, TUTORIAL } from '../../data/text.js';
 import { TIME_NAMES, formCheck, idkName, ownedIds, timeOfDay } from '../state.js';
 import { pendingStock, tickTown } from '../townLogic.js';
-import { allCleared, currentChapter, ensureRumors, nextHint } from '../progress.js';
+import { allCleared, currentChapter, ensureRumors, nextStep } from '../progress.js';
 import { TINT, drawBadge, drawCar, drawIdk, drawSky, panel, text, wrapText } from '../draw.js';
 import { ui, drawDialog, drawOrbs } from '../ui.js';
 
@@ -28,7 +28,7 @@ export class HomeScene {
   // ヒントとお知らせの印は、1秒に1回だけ調べる（毎フレーム調べ直さない）
   refresh() {
     const st = this.game.state;
-    this.info = { hint: nextHint(st), stock: pendingStock(st) > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
+    this.info = { next: nextStep(st), stock: pendingStock(st) > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
     this.infoT = 1;
   }
   update(dt) {
@@ -253,7 +253,7 @@ export class HomeScene {
     drawOrbs(ctx, st.orbs, W - 20, 31);
 
     // ---- ボタン ----
-    const { canForm, stock, hint: hintText } = this.info;
+    const { canForm, stock, next } = this.info;
     const bx = W - 450; // ボタンは画面の右端から
     this.fancy(ctx, { x: bx, y: 76, w: 420, h: 100 }, '仲間を探す', '風のうわさをたどる', ['#6f9a52', '#35542c'], () => game.go('rumor'), { size: 36, badge: st.rumorsNew });
     this.fancy(ctx, { x: bx, y: 186, w: 420, h: 100 }, '人間を攻める', '暮らしを返してもらいに', ['#c95a44', '#6a2622'], () => game.go('map'), { size: 36, enabled: game.hasScene('map') });
@@ -269,13 +269,15 @@ export class HomeScene {
     });
     ui.button(ctx, { x: bx + 215, y: 490, w: 205, h: 54 }, '設定', () => game.go('settings'), { size: 22, fill: 'rgba(40,32,62,0.85)' });
 
-    // 次にやることの案内
+    // つぎにやること（1行だけ。タップすると、その画面へ行く）
     const hint = { x: 20, y: 640, w: 790, h: 64 };
-    panel(ctx, hint, { fill: 'rgba(15,10,25,0.82)', stroke: 'rgba(255,211,92,0.45)', radius: 10 });
+    panel(ctx, hint, { fill: 'rgba(15,10,25,0.86)', stroke: 'rgba(255,211,92,0.6)', radius: 10 });
     ctx.fillStyle = '#ffd35c';
     ctx.fillRect(hint.x + 8, hint.y + 12, 4, hint.h - 24);
-    text(ctx, 'ヒント', hint.x + 20, hint.y + 32, { size: 16, color: '#ffd35c' });
-    wrapText(ctx, hintText, hint.x + 78, hint.y + 22, hint.w - 92, 24, { size: 17 });
+    text(ctx, 'つぎにやること', hint.x + 22, hint.y + 19, { size: 14, color: '#ffd35c' });
+    text(ctx, next.text, hint.x + 22, hint.y + 43, { size: 21, maxW: hint.w - 76 });
+    text(ctx, '›', hint.x + hint.w - 26, hint.y + hint.h / 2, { size: 36, align: 'center', color: `rgba(255,225,150,${0.6 + 0.4 * Math.sin(t * 3)})` });
+    ui.hit(hint, () => game.go(next.scene, next.args), 'つぎにやること', true);
 
     if (st.tutorial < TUTORIAL.length) {
       ui.block(ctx, 0.45);
