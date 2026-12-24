@@ -15,7 +15,7 @@ window.__noGuide = !q.get('guide'); // はじめの案内と初回の説明は�
 import './js/main.js';
 const g=window.__game, ui=window.__ui; const stop=q.get('stop')||'end';
 const frames=(n,dt=1/30)=>{for(let i=0;i<n;i++) g.step(dt)};
-const tap=(label)=>{ frames(1); if(!ui.tapLabel(label)) throw new Error('ボタンが無い: '+label+' / いまあるもの: '+ui.labels().join(',')); frames(1); };
+const tap=(label)=>{ frames(1); for(let i=0;i<240&&label==='結果を見る'&&!ui.labels().includes(label);i++) frames(1); /* 決着の演出のあいだは、ボタンが出るまで待つ */ if(!ui.tapLabel(label)) throw new Error('ボタンが無い: '+label+' / いまあるもの: '+ui.labels().join(',')); frames(1); };
 const at=(name)=>{ if(stop===name){ frames(2); document.title='STOP '+name; throw {stop:true}; } };
 window.__t={frames,tap,log};
 try{

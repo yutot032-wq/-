@@ -11,7 +11,7 @@ import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
 import { carInfo, unitDef, zukanEntry } from '../state.js';
-import { drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText } from '../draw.js';
+import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -22,6 +22,16 @@ const SPEED_BTN = { x: 1096, y: 8, w: 84, h: 42 };
 const PAUSE_BTN = { x: 1188, y: 8, w: 84, h: 42 };
 const HOME_BTN = { x: 1004, y: 8, w: 84, h: 42 };
 const PANEL_Y = 528;
+// ---- 手触りの演出（見た目だけ。戦闘の計算は js/battle.js で、ここからは変えない）----
+const ORB_POS = { x: 948, y: 29 }; // 上の帯の、霊玉の所持数（撃破で飛び散った粒が吸い込まれる先）
+const FEEL = {
+  hitStop: 0.05, // 強い一撃・撃破で、全体の動きを止める秒数（倍速のときは、その分だけ短くなる）
+  hitStopGap: 0.35, // 止めたあと、この秒数は止めない（混戦で止まり続けないように）
+  parts: 140, partsLight: 40, // 粒の数の上限（画質「軽い」では少なく）
+  nums: 26, numsLight: 10, // 飛ぶ数字の数の上限
+  orbs: 6, orbsLight: 3, // 敵を1体倒したときに飛び散る霊玉の粒
+  endSlow: 0.5, // 決着の瞬間、ゆっくりになる秒数
+};
 const SLOT = { x: 216, y: 534, w: 204, h: 86, gap: 8 };
 const slotRect = (col, row) => ({ x: SLOT.x + col * (SLOT.w + SLOT.gap), y: SLOT.y + row * (SLOT.h + SLOT.gap), w: SLOT.w, h: SLOT.h });
 const KIND_COLORS = { weak: '#9fe0ff', taboo: '#ff9a8a', manner: '#ffd35c' };
@@ -60,6 +70,21 @@ export class BattleScene {
     });
     this.speed = 1;
     this.paused = false;
+    // 手触りの演出の持ちもの
+    this.light = st.settings.quality3d === 'light';
+    this.shakeOn = st.settings.shake !== false; // 設定の「画面の揺れ」
+    this.parts = []; // 粒（霊玉・かけら）
+    this.nums = []; // 飛ぶ数字
+    this.freeze = 0; // 動きを止めている残り秒数
+    this.freezeGap = 0;
+    this.shake = 0; // 画面の揺れの大きさ
+    this.orbPop = 0; // 所持数の数字が跳ねる
+    this.slotPress = {}; // 出撃ボタンが沈む
+    this.slotPop = {}; // 出撃できるようになった瞬間に跳ねる
+    this.slotReady = {};
+    this.ruleFx = []; // 腕試しのルールの印 { status, crack }
+    this.endT = 0; // 決着してからの秒数
+    this.fell = false; // 砦（朧車）が崩れる演出を出したか
     this.tip = st.battleTip ? null : 0; // 最初の戦闘だけ、出撃ボタンと霊力の説明を出す（その間は止まる）
     this.t = 0;
     this.resultDelay = 0;
@@ -75,12 +100,23 @@ export class BattleScene {
     this.t += dt;
     if (this.paused || this.tip != null) return;
     const b = this.battle;
-    for (let i = 0; i < this.speed; i++) b.update(dt);
+    // 強い一撃・撃破の直後は、ごく短く全体の動きを止める
+    if (this.freeze > 0) { this.freeze -= dt; return; }
+    if (this.freezeGap > 0) this.freezeGap -= dt;
+    // 決着の瞬間は、少しのあいだゆっくり
+    const slow = b.result && this.endT < FEEL.endSlow ? 0.25 : 1;
+    for (let i = 0; i < this.speed; i++) b.update(dt * slow);
     for (const s of b.sounds.splice(0)) this.game.sfx(s);
+    this.feel(dt * slow);
+    if (b.result) {
+      this.endT += dt;
+      if (!this.fell && this.endT >= FEEL.endSlow) { this.fell = true; this.collapse(); }
+    }
     if (b.result) this.resultDelay += dt;
     // 人間のボスが現れたとき・倒したときの台詞（data/text.js の BOSS_LINES）
     if (!this.bossSeen && b.bossSpawned) {
       this.bossSeen = true;
+      if (b.time > 0.5) this.shake = Math.max(this.shake, 7); // ボスの登場で、小さく揺れる
       if (!b.trial) this.speak(b.bossDef, BOSS_LINES[b.bossDef.id]?.enter, true);
     }
     if (this.bossSeen && !this.bossGone && b.boss && !b.boss.alive) {
@@ -89,6 +125,90 @@ export class BattleScene {
     }
     if (this.speech && !b.choice && (this.speech.t -= dt) <= 0) this.speech = null;
   }
+  // ---- 手触りの演出: 戦闘から届いた出来事（b.fx）を、粒・数字・揺れ・一瞬の停止に変える ----
+  feel(dt) {
+    const b = this.battle;
+    const maxParts = this.light ? FEEL.partsLight : FEEL.parts;
+    const maxNums = this.light ? FEEL.numsLight : FEEL.nums;
+    let stop = false;
+    for (const e of b.fx.splice(0)) {
+      const top = L.groundY - e.r * 2 - 10;
+      if (e.k === 'dmg') {
+        if (this.nums.length >= maxNums) this.nums.shift();
+        this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: 0.6, big: e.strong || e.heavy, ally: e.side === 'ally' });
+        if (e.strong) stop = true;
+        if (e.heavy) this.shake = Math.max(this.shake, e.base ? 4 : 5); // 大型の攻撃で、小さく揺れる
+      } else if (e.k === 'kill') {
+        if (!e.base) stop = true;
+        // はじけるかけら
+        const bits = this.light ? 4 : 8;
+        for (let i = 0; i < bits && this.parts.length < maxParts; i++) {
+          const a = (i / bits) * Math.PI * 2 + Math.random();
+          const v = 90 + Math.random() * 120;
+          this.parts.push({ kind: 'bit', x: e.x, y: L.groundY - e.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0.45, max: 0.45, r: 3 + Math.random() * 3, color: e.side === 'enemy' ? '#e8e0f4' : '#bfeaff' });
+        }
+        // 敵を倒すと、霊玉の粒が飛び散ってから、所持数へ吸い込まれる
+        if (e.side === 'enemy' && !e.base) {
+          const n = (this.light ? FEEL.orbsLight : FEEL.orbs) + (e.boss ? 6 : 0);
+          for (let i = 0; i < n && this.parts.length < maxParts; i++) {
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+            const v = 140 + Math.random() * 160;
+            this.parts.push({ kind: 'orb', x: e.x, y: L.groundY - e.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, hold: 0.28 + Math.random() * 0.2, r: 4 + Math.random() * 2 });
+          }
+        }
+      }
+    }
+    if (stop && this.freezeGap <= 0) {
+      this.freeze = FEEL.hitStop / this.speed;
+      this.freezeGap = FEEL.hitStopGap;
+    }
+    // 粒を動かす
+    for (const p of this.parts) {
+      if (p.kind === 'orb') {
+        p.t += dt;
+        if (p.t < p.hold) { p.vy += 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 3 * dt; }
+        else {
+          // 所持数へ向かって、だんだん速く
+          const dx = ORB_POS.x - p.x;
+          const dy = ORB_POS.y - p.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const sp = 500 + (p.t - p.hold) * 2600;
+          if (d < sp * dt + 6) { p.dead = true; this.orbPop = 0.22; }
+          else { p.x += (dx / d) * sp * dt; p.y += (dy / d) * sp * dt; }
+        }
+      } else {
+        p.t -= dt;
+        p.vy += 520 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.t <= 0) p.dead = true;
+      }
+    }
+    this.parts = this.parts.filter((p) => !p.dead);
+    for (const n of this.nums) { n.t -= dt; n.y -= 46 * dt; }
+    this.nums = this.nums.filter((n) => n.t > 0);
+    for (const u of b.units) if (u.knockT > 0) u.knockT -= dt;
+    if (this.shake > 0) this.shake = this.shake < 0.4 ? 0 : this.shake * Math.pow(0.0015, dt);
+    if (this.orbPop > 0) this.orbPop -= dt;
+    for (const k in this.slotPress) if (this.slotPress[k] > 0) this.slotPress[k] -= dt;
+    for (const k in this.slotPop) if (this.slotPop[k] > 0) this.slotPop[k] -= dt;
+    for (const r of this.ruleFx) if (r && r.crack > 0) r.crack -= dt;
+  }
+  // 決着: 砦（負けたときは朧車）が崩れる。大きめに揺れ、がれきが飛ぶ
+  collapse() {
+    const b = this.battle;
+    const win = b.result === 'win';
+    const x = win ? b.nest.x : b.car.x;
+    if (b.retreated) return;
+    this.shake = Math.max(this.shake, 11);
+    const n = this.light ? 10 : 22;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
+      const v = 160 + Math.random() * 260;
+      this.parts.push({ kind: 'bit', x: x + (Math.random() - 0.5) * 80, y: L.groundY - 40 - Math.random() * 90, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.9, max: 0.9, r: 4 + Math.random() * 6, color: win ? '#8a8494' : '#7a5a48' });
+    }
+  }
+
   // 台詞の帯を出す。who は data/idk.js か data/enemies.js の1体ぶん
   speak(who, line, human = false) {
     if (line) this.speech = { id: who.id, name: who.name, color: who.color, human, text: line, t: 4.5 };
@@ -119,16 +239,44 @@ export class BattleScene {
   // ---------------- 描画 ----------------
   draw(ctx) {
     const b = this.battle;
+    // 画面の揺れ（戦場だけ。ボタンや文字は揺らさない）
+    const sh = this.shakeOn && this.shake > 0.4 ? this.shake : 0;
+    ctx.save();
+    if (sh) ctx.translate((Math.random() - 0.5) * 2 * sh, (Math.random() - 0.5) * 2 * sh);
     this.drawBackground(ctx);
     this.drawBases(ctx);
     if (b.order === 'hold') this.drawHoldLine(ctx);
     this.drawUnits(ctx);
     this.drawEffects(ctx);
+    ctx.restore();
     this.drawTopBar(ctx);
+    this.drawFeel(ctx);
     if (b.trial) this.drawRules(ctx);
     this.drawPanel(ctx);
     if (this.speech && !b.choice && this.tip == null) this.drawSpeech(ctx);
     this.drawOverlay(ctx);
+  }
+
+  // 粒と、飛ぶ数字（戦場とボタンの上に重ねる。霊玉の粒は、上の帯の所持数まで飛ぶ）
+  drawFeel(ctx) {
+    for (const p of this.parts) {
+      if (p.kind === 'orb') {
+        ctx.fillStyle = 'rgba(191,234,255,0.35)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#dff6ff';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.globalAlpha = Math.max(0, p.t / p.max);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r);
+        ctx.globalAlpha = 1;
+      }
+    }
+    for (const n of this.nums) {
+      const a = Math.min(1, n.t / 0.25);
+      const pop = n.t > 0.5 ? 1 + (n.t - 0.5) * 4 : 1; // 出た瞬間だけ少し大きい
+      text(ctx, `${n.n}`, n.x, n.y, { size: Math.round((n.big ? 20 : 14) * pop), align: 'center', color: n.ally ? '#ff9a8a' : n.big ? '#ffd35c' : '#fff6d8', outline: true, alpha: a });
+    }
   }
 
   // 台詞の帯: 顔・名前・台詞。腕試しでは左上のルールの表をよけて右へ寄せる
@@ -193,14 +341,23 @@ export class BattleScene {
     const b = this.battle;
     const cy = L.groundY;
     const car = b.car;
-    drawCar(ctx, car.x + (car.hitFlash > 0 ? Math.sin(this.t * 90) * 3 : 0), cy, this.t);
+    // 決着: 体力が0になった側は、ゆっくりの間は白くまたたき、そのあと沈んで崩れる
+    const ended = !!b.result && !b.retreated;
+    const fall = ended ? Math.max(0, Math.min(1, (this.endT - FEEL.endSlow) / 0.45)) : 0;
+    const carDown = ended && b.result === 'lose';
+    ctx.save();
+    if (carDown) { ctx.translate(car.x, cy); ctx.rotate(-fall * 0.22); ctx.translate(-car.x, -cy + fall * 26); ctx.globalAlpha = 1 - fall * 0.5; }
+    drawCar(ctx, car.x + (car.hitFlash > 0 || (carDown && !fall) ? Math.sin(this.t * 90) * 3 : 0), cy, this.t);
+    ctx.restore();
     drawBar(ctx, car.x - 70, cy - 172, 140, 10, car.hp / car.maxHp, '#6fd08c');
     text(ctx, `朧車 ${Math.ceil(car.hp)}`, car.x, cy - 186, { size: 16, align: 'center', outline: true });
 
     const nest = b.nest;
     const nx = nest.x + (nest.hitFlash > 0 ? Math.sin(this.t * 90) * 3 : 0);
     ctx.save();
-    ctx.globalAlpha = nest.alive ? 1 : 0.35;
+    const nestDown = ended && b.result === 'win' && !nest.alive;
+    ctx.globalAlpha = nest.alive ? 1 : nestDown ? 1 - fall * 0.65 : 0.35;
+    if (nestDown) ctx.translate(fall ? 0 : Math.sin(this.t * 90) * 3, fall * 34);
     if (!b.trial) {
       // 人間の砦
       ctx.fillStyle = '#5a5560';
@@ -297,7 +454,8 @@ export class BattleScene {
   }
 
   drawUnits(ctx) {
-    const units = [...this.battle.units].sort((a, b) => a.yOff - b.yOff);
+    const b = this.battle;
+    const units = [...b.units].sort((a, b2) => a.yOff - b2.yOff);
     for (const u of units) {
       const facing = u.side === 'ally' ? 1 : -1;
       const big = u.isBoss ? 1.25 : 1;
@@ -321,6 +479,26 @@ export class BattleScene {
       }
       const atkP = Math.max(0, u.atkAnim) / 0.28;
       if (u.ab.hop && atkP > 0) y -= Math.sin(atkP * Math.PI) * 46;
+      // 手触り: つぶれ・伸び（足もとを軸に）と、位置のずれ。どれも見た目だけ
+      let sx = 1;
+      let sy = 1;
+      let ox = 0;
+      const hit = Math.max(0, u.hitFlash) / 0.2; // 命中: 少しつぶれて戻る
+      if (hit > 0) { sy *= 1 - 0.16 * hit; sx *= 1 + 0.1 * hit; }
+      if (u.age < 0.32 && !u.isBoss) { // 出撃: 縮んでから伸びて、勢いよく飛び出す
+        const p = u.age / 0.32;
+        const k = 0.3 * Math.sin((p * 1.5 - 0.5) * Math.PI) * (1 - p);
+        sy *= 1 + k;
+        sx *= 1 - k * 0.6;
+        ox = -facing * (1 - p) * (1 - p) * 46;
+      }
+      if (u.knockT > 0) { // 吹き飛ばし: 伸びて飛び、着地でつぶれる
+        const p = u.knockT / 0.4;
+        if (p > 0.3) { sx *= 1.22; sy *= 0.82; y -= Math.sin(((1 - p) / 0.7) * Math.PI) * 18; }
+        else { sy *= 1 - 0.24 * (p / 0.3); sx *= 1 + 0.18 * (p / 0.3); }
+      }
+      // 勝利: 仲間が全員、小さく跳ねる
+      if (b.result === 'win' && u.side === 'ally' && this.endT > FEEL.endSlow) y -= Math.abs(Math.sin((this.endT - FEEL.endSlow) * 7 + u.uid)) * 14;
 
       if (u.state === 'submerged') {
         ctx.strokeStyle = 'rgba(160,220,255,0.8)';
@@ -357,9 +535,10 @@ export class BattleScene {
       ctx.fill();
 
       ctx.save();
-      if (u.hitFlash > 0 && Math.floor(this.t * 30) % 2 === 0) ctx.globalAlpha = 0.35; // 被弾時の点滅
-      ctx.translate(u.x + facing * atkP * 8, y);
+      ctx.translate(u.x + ox + facing * atkP * 8, y);
       ctx.rotate(facing * atkP * 0.28); // 攻撃時の前傾
+      if (sx !== 1 || sy !== 1) { ctx.translate(0, u.radius); ctx.scale(sx, sy); ctx.translate(0, -u.radius); }
+      const flash = hit * 0.85; // 命中の一瞬、白く光る
       if (u.stunKind === 'sleep' || u.stunKind === 'dream') ctx.scale(1 + Math.sin(this.t * 2) * 0.04, 1 - Math.sin(this.t * 2) * 0.04); // 睡眠時の伸縮
       if (u.dashing && u.moving) {
         ctx.strokeStyle = 'rgba(255,255,255,0.6)';
@@ -371,9 +550,11 @@ export class BattleScene {
           ctx.stroke();
         }
       }
-      if (u.isMinion) drawShadow(ctx, 0, 0, u.radius, this.t + u.uid);
-      else if (u.human) drawHuman(ctx, { id: u.defId, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
-      else drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
+      if (u.isMinion) {
+        drawShadow(ctx, 0, 0, u.radius, this.t + u.uid);
+        if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.8})`; ctx.beginPath(); ctx.arc(0, 0, u.radius, 0, Math.PI * 2); ctx.fill(); }
+      } else if (u.human) drawHuman(ctx, { id: u.defId, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash });
+      else drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
       if (u.stun > 0) {
         // 足止め中のしるし
         ctx.strokeStyle = '#f4efe6';
@@ -396,6 +577,12 @@ export class BattleScene {
       if (u.dry) text(ctx, '乾', u.x + u.radius, top - 6, { size: 14, align: 'center', color: '#ffd35c', outline: true });
       if (u.isBoss) text(ctx, u.name, u.x, top - 14, { size: 18, align: 'center', color: '#ffb0a0', outline: true });
       if (u.isBoss && u.state === 'surfaced') text(ctx, `あと${Math.max(0, Math.ceil(u.stateTimer))}秒で潜る`, u.x, top - 38, { size: 16, align: 'center', color: '#9fe0ff', outline: true });
+      if (u.stun > 0) { // 足止め: 頭の上で、小さな印がまわる
+        for (let i = 0; i < 2; i++) {
+          const a = this.t * 5 + i * Math.PI + u.uid;
+          text(ctx, '✦', u.x + Math.cos(a) * u.radius * 0.55, top - 4 + Math.sin(a) * 4, { size: 15, align: 'center', color: '#ffe9a0', outline: true });
+        }
+      }
       if (u.stun > 0 && STUN_MARKS[u.stunKind]) {
         text(ctx, STUN_MARKS[u.stunKind], u.x + u.radius * 0.6, top - (u.isBoss ? 60 : 12), { size: 18, align: 'center', color: '#fff6d8', outline: true });
       }
@@ -481,7 +668,11 @@ export class BattleScene {
     const left = Math.max(0, b.enrageAfter - sec);
     text(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 18, 44, { size: 16, bold: false });
     text(ctx, b.enraged ? '敵が強化中' : `敵の強化まで ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 70, 44, { size: 14, bold: false, color: left < 60 ? '#ff9a8a' : '#c9c0da' });
-    text(ctx, b.statusText(), 660, 30, { size: 18, align: 'center', color: b.bossSpawned || b.enraged ? '#ffb0a0' : '#f3e3b0', maxW: 640 });
+    text(ctx, b.statusText(), 600, 30, { size: 18, align: 'center', color: b.bossSpawned || b.enraged ? '#ffb0a0' : '#f3e3b0', maxW: 560 });
+    // 霊玉の所持数（撃破の粒が吸い込まれるたびに、小さく跳ねる。増えるのは結果のとき）
+    const pop = this.orbPop > 0 ? Math.sin((this.orbPop / 0.22) * Math.PI) : 0;
+    drawOrb(ctx, ORB_POS.x - 22, ORB_POS.y - pop * 3, 9 + pop * 3);
+    text(ctx, `${this.game.state.orbs}`, ORB_POS.x - 8, ORB_POS.y + 1 - pop * 4, { size: 17 + Math.round(pop * 4), color: '#bfeaff', maxW: 58 });
     ui.button(ctx, HOME_BTN, 'ホーム', () => this.retreat(), { size: 18, fill: '#5a4a80' });
     ui.button(ctx, SPEED_BTN, `速さ×${this.speed}`, () => { this.speed = (this.speed % 3) + 1; }, { size: 18, fill: this.speed === 3 ? '#a04a6a' : this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' }); // 1倍 → 2倍 → 3倍 → 1倍
     ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
@@ -509,7 +700,32 @@ export class BattleScene {
       if (detail) text(ctx, detail, r.x + r.w - 40, y, { size: 14, align: 'right', color: '#c9c0da', bold: false });
       const mark = rule.status === 'ok' ? '○' : rule.status === 'broken' ? '×' : '…';
       const color = rule.status === 'ok' ? '#6fd08c' : rule.status === 'broken' ? '#ff6a6a' : '#b8b0c8';
-      text(ctx, mark, r.x + r.w - 20, y, { size: 20, align: 'center', color });
+      // 守れている間は印が静かに光り、破った瞬間は印が割れる
+      const fx = (this.ruleFx[i] ||= { status: rule.status, crack: 0, old: mark });
+      if (fx.status !== rule.status) { if (rule.status === 'broken') fx.crack = 0.5; else fx.old = mark; fx.status = rule.status; }
+      const mx = r.x + r.w - 20;
+      if (rule.status !== 'broken') {
+        const g = ctx.createRadialGradient(mx, y, 1, mx, y, 15);
+        g.addColorStop(0, `rgba(${rule.status === 'ok' ? '111,208,140' : '255,233,160'},${0.3 + 0.18 * Math.sin(this.t * 2.4 + i)})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(mx - 15, y - 15, 30, 30);
+      }
+      if (fx.crack > 0) {
+        // 割れる: それまでの印が左右に分かれて落ちる
+        const p = 1 - fx.crack / 0.5;
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(side < 0 ? mx - 16 : mx, y - 16, 16, 32);
+          ctx.clip();
+          ctx.translate(side * p * 9, p * p * 14);
+          ctx.rotate(side * p * 0.5);
+          text(ctx, fx.old, mx, y, { size: 20, align: 'center', color: '#ffe9a0', alpha: 1 - p });
+          ctx.restore();
+        }
+        if (p > 0.4) text(ctx, mark, mx, y, { size: Math.round(20 + (1 - p) * 14), align: 'center', color });
+      } else text(ctx, mark, mx, y, { size: 20, align: 'center', color });
     });
   }
 
@@ -521,7 +737,9 @@ export class BattleScene {
     // 霊力
     const cap = b.energyCap;
     text(ctx, '霊力', 16, 552, { size: 18, color: '#9fe0ff' });
-    text(ctx, `${Math.floor(b.energy)}`, 16, 584, { size: 28 });
+    const full = b.energy >= cap; // 満タンのときは、ゆっくり脈打つ
+    const beat = full ? 0.5 + 0.5 * Math.sin(this.t * 2.6) : 0;
+    text(ctx, `${Math.floor(b.energy)}`, 16, 584, { size: 28 + Math.round(beat * 3), color: full ? `rgb(${Math.round(244 - beat * 85)},${Math.round(239 - beat * 15)},${Math.round(230 + beat * 25)})` : '#f4efe6' });
     text(ctx, `/ ${cap}`, 96, 587, { size: 16, bold: false, color: '#b8b0c8' });
     const mul = b.regenMul;
     text(ctx, `毎秒 +${Math.round(b.carInfo.regen * mul * 10) / 10}`, 16, 612, { size: 16, bold: false, color: mul > 1 ? '#ffd35c' : mul < 1 ? '#ff9a8a' : '#b8b0c8' });
@@ -532,9 +750,17 @@ export class BattleScene {
 
     // 出撃ボタン（役割の色で縁取る）
     b.party.forEach((def, i) => {
-      const r = slotRect(i, 0);
+      const r0 = slotRect(i, 0);
       const block = b.deployBlock(def.id);
-      panel(ctx, r, { fill: block ? '#2a2438' : '#463c60', stroke: block ? 'rgba(255,255,255,0.12)' : ROLES[def.role].color, radius: 10 });
+      // 出撃できる額がたまった瞬間に、小さく跳ねて光る。押した瞬間は沈む
+      if (!block && this.slotReady[def.id] === false) this.slotPop[def.id] = 0.34;
+      this.slotReady[def.id] = !block;
+      const popT = Math.max(0, this.slotPop[def.id] || 0) / 0.34;
+      const pop = popT > 0 ? Math.sin(popT * Math.PI) : 0;
+      const press = Math.max(0, this.slotPress[def.id] || 0) / 0.14;
+      const r = { x: r0.x - pop * 4 + press * 2, y: r0.y - pop * 7 + press * 5, w: r0.w + pop * 8 - press * 4, h: r0.h + pop * 6 - press * 4 };
+      panel(ctx, r, { fill: press > 0 ? '#322a48' : block ? '#2a2438' : '#463c60', stroke: block ? 'rgba(255,255,255,0.12)' : ROLES[def.role].color, radius: 10 });
+      if (pop > 0) { ctx.save(); ctx.globalAlpha = pop * 0.5; panel(ctx, r, { fill: '#fff6d8', stroke: '#ffe9a0', radius: 10 }); ctx.restore(); }
       ctx.save();
       if (block) ctx.globalAlpha = 0.5;
       drawIdk(ctx, { id: def.id, form: def.form, name: def.name, color: def.color, x: r.x + 42, y: r.y + r.h / 2, r: 30, facing: 1 });
@@ -554,7 +780,7 @@ export class BattleScene {
       } else if (BLOCK_TEXT[block]) {
         text(ctx, BLOCK_TEXT[block], r.x + 42, r.y + r.h / 2, { size: 13, align: 'center', color: '#ffd35c', outline: true });
       }
-      ui.hit(r, () => b.deploy(def.id), `出撃:${def.id}`);
+      ui.hit(r0, () => { if (b.deploy(def.id)) this.slotPress[def.id] = 0.14; }, `出撃:${def.id}`);
     });
 
     // 進め／待て
@@ -640,9 +866,12 @@ export class BattleScene {
       return;
     }
     if (b.result) {
-      ctx.fillStyle = `rgba(10,6,18,${Math.min(0.72, this.resultDelay)})`;
+      // 決着の瞬間（ゆっくり → 崩れる）を見せてから、暗くして結果を出す
+      const rd = this.resultDelay - (b.retreated ? 0 : 1.0);
+      if (rd <= 0) { ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {}, ''); return; }
+      ctx.fillStyle = `rgba(10,6,18,${Math.min(0.72, rd)})`;
       ctx.fillRect(FULL.x, 0, FULL.w, H);
-      if (this.resultDelay < 0.8) return;
+      if (rd < 0.8) return;
       ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {}, '');
       const win = b.result === 'win';
       text(ctx, win ? '勝利！' : '敗北…', W / 2, 250, { size: 72, align: 'center', color: win ? '#ffd35c' : '#9fb0d8', outline: true });
@@ -650,7 +879,26 @@ export class BattleScene {
         text(ctx, SHORT.lose, W / 2, 318, { size: 26, align: 'center', outline: true });
         text(ctx, '失ったのは、使った道具だけ。仲間も霊玉も減らない。', W / 2, 358, { size: 18, align: 'center', bold: false, color: '#c9c0da' });
       }
-      ui.button(ctx, { x: W / 2 - 150, y: 400, w: 300, h: 76 }, '結果を見る', () => this.finish(), { size: 26, fill: '#5a4a80' });
+      // ルールを3つとも守って勝ったときは、印が1つずつ順に光ってから、仲間になる
+      let wait = 0;
+      if (win && b.trial && b.befriend) {
+        b.rules.forEach((rule, i) => {
+          const at = 0.9 + i * 0.4;
+          const p = Math.max(0, Math.min(1, (rd - at) / 0.3));
+          const x = W / 2 - 150 + i * 150;
+          if (p > 0 && !this.ruleLit?.[i]) { (this.ruleLit ||= [])[i] = true; this.game.sfx('ok'); }
+          const g = ctx.createRadialGradient(x, 326, 2, x, 326, 44);
+          g.addColorStop(0, `rgba(111,208,140,${0.55 * p})`);
+          g.addColorStop(1, 'rgba(111,208,140,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(x - 44, 282, 88, 88);
+          text(ctx, '○', x, 322, { size: Math.round(30 + (1 - p) * 16), align: 'center', color: p > 0 ? '#6fd08c' : '#5a5470' });
+          text(ctx, RULE_KIND_NAMES[rule.kind], x, 356, { size: 15, align: 'center', color: p > 0 ? '#d8f5e0' : '#6a6480' });
+        });
+        wait = 0.9 + 3 * 0.4 + 0.2;
+        if (rd > wait) text(ctx, 'ルールを3つとも守った。仲間になる', W / 2, 392, { size: 20, align: 'center', color: '#fff6d8', outline: true });
+      }
+      if (rd > wait) ui.button(ctx, { x: W / 2 - 150, y: win && b.trial && b.befriend ? 420 : 400, w: 300, h: 76 }, '結果を見る', () => this.finish(), { size: 26, fill: '#5a4a80' });
       return;
     }
     if (this.paused) {

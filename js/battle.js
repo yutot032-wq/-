@@ -43,6 +43,7 @@ export class Battle {
     this.effects = []; // 描画用の一時的な演出
     this.texts = []; // 浮かぶ文字
     this.sounds = []; // 鳴らしたい音（画面側が取り出す）
+    this.fx = []; // 見た目だけの出来事（命中の数字・撃破など。画面側が取り出す。計算には一切使わない。検証のときは作らない）
     this.cooldowns = {}; // IDKのid → 再出撃までの残り秒
     this.cooldownMax = {}; // その回の再出撃の長さ（続けて出すと延びる）
     this.lastDeploy = null;
@@ -126,6 +127,7 @@ export class Battle {
     if (target.isBoss || target.large) dist *= R.ccBigMul;
     target.x = clampX(target.x + dir * dist);
     target.ccImmune = R.ccImmune;
+    target.knockT = 0.4; // 見た目用（伸びて、着地でつぶれる）
     return true;
   }
   // 回復。1体につき毎秒「最大体力の3%」まで。ボスは半分。
@@ -747,6 +749,7 @@ export class Battle {
     const dealt = Math.min(t.hp, amount);
     t.hp -= amount;
     t.hitFlash = 0.2;
+    if (!this.headless) this.fx.push({ k: 'dmg', x: t.x, r: t.radius, n: amount, side: t.side, base: t.kind === 'base', heavy: !!(attacker && (attacker.large || attacker.isBoss)), strong: t.kind === 'unit' && amount >= t.maxHp * 0.3 });
     if (t.hp <= 0 && t.kind === 'unit') {
       // 踏みとどまる: 1回の出撃につき一度だけ、体力の一部で立ち続ける
       if (t.ab.secondWind && !t.windUsed) {
@@ -770,6 +773,7 @@ export class Battle {
     if (t.hp <= 0) {
       t.hp = 0;
       t.alive = false;
+      if (!this.headless) this.fx.push({ k: 'kill', x: t.x, r: t.radius, side: t.side, base: t.kind === 'base', boss: !!t.isBoss });
       // 人間は、その場にぱたりと倒れてから消える。それ以外は煙になって消える。
       if (t.human) this.effects.push({ type: 'fall', x: t.x, r: t.radius, defId: t.defId, name: t.name, color: t.color, t: 1.1, max: 1.1 });
       else this.effects.push({ type: 'poof', x: t.x, y: L.groundY - t.radius, r: t.radius, t: 0.4, max: 0.4 });

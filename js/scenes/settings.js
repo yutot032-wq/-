@@ -60,6 +60,9 @@ export class SettingsScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '設定');
     ui.button(ctx, { x: 520, y: 9, w: 200, h: 42 }, 'あそびかた', () => game.go('howto'), { size: 20, fill: '#b0503f' });
+    // 画面の揺れ（戦闘で、大型の攻撃・ボスの登場・砦が落ちる瞬間に小さく揺れる）
+    const shake = st.settings.shake !== false;
+    ui.button(ctx, { x: 730, y: 9, w: 230, h: 42 }, `画面の揺れ: ${shake ? 'あり' : 'なし'}`, () => { st.settings.shake = !shake; game.save(); game.sfx('ok'); }, { size: 18, fill: shake ? '#5a4a80' : '#3d3552', id: '画面の揺れ' });
 
     // 音量: 音楽と効果音を別々に。消音もそれぞれ別
     const p = { x: 240, y: 68, w: 800, h: 128 };

@@ -24,8 +24,8 @@ export function getImage(path) {
 const OUTLINE_RATIO = 0.022; // 縁取りの太さ（画像の幅に対する割合）
 const outlineCache = new Map();
 // edge=縁取りの色 / ghost=true で足元を半透明にする（幽霊らしく）
-function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost = false, ratio = OUTLINE_RATIO } = {}) {
-  const ck = `${key}:${dark ? 'd' : 'n'}`;
+function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost = false, ratio = OUTLINE_RATIO, white = false } = {}) {
+  const ck = `${key}:${white ? 'w' : dark ? 'd' : 'n'}`; // white … 形ぜんたいを白く塗ったもの（命中の一瞬の光）
   let o = outlineCache.get(ck);
   if (!o) {
     const t = Math.max(1, Math.round(img.width * ratio));
@@ -51,7 +51,7 @@ function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost =
       const a = (i / 16) * Math.PI * 2;
       g.drawImage(edge, pad + Math.cos(a) * t, pad + Math.sin(a) * t);
     }
-    g.drawImage(dark ? tint('#0c0912') : img, pad, pad);
+    g.drawImage(white ? tint('#ffffff') : dark ? tint('#0c0912') : img, pad, pad);
     if (ghost && !dark) {
       // 下から3割を、下へ行くほど透けさせる
       const fade = g.createLinearGradient(0, c.height * 0.68, 0, c.height);
@@ -228,7 +228,7 @@ export function drawStars(ctx, n, max, x, y, size = 18, color = '#ffd35c') {
 // IDKを1体描く。(x, y) は体の中心、r は半径、facing は 1=右向き / -1=左向き。
 // form は形態番号。silhouette=true で黒塗り（未発見）。
 // 仮の絵の色の決まり: 第1・第2形態は白黒＋差し色1色。第3形態は多色＋光の縁取り。
-export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false }) {
+export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false, flash = 0 }) {
   const art = IDK_BY_ID[id]?.art || id; // 絵のファイル名（ほかのIDKの絵を借りるときは data/idk.js の art）
   let img = getImage(`assets/idk/${art}_${form}.png`);
   let key = `${art}_${form}`;
@@ -245,6 +245,11 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     const k = (r * 2.6) / img.width;
     const w = o.canvas.width * k;
     ctx.drawImage(shrunk(o, w * scaleOf(ctx)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
+    if (flash > 0) { // 命中の一瞬、白く光る
+      const wo = outlined(img, key, false, { white: true });
+      ctx.globalAlpha *= Math.min(1, flash);
+      ctx.drawImage(shrunk(wo, w * scaleOf(ctx)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
+    }
     ctx.restore();
     return;
   }
@@ -309,7 +314,7 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
 // 人間を1体描く。画像は assets/human/{id}.png（置けばいつでも差し替わる）。
 // 仮の絵の決まり: 中間のグレー基調、角ばった形、目は細い横線、差し色は全員共通のくすんだ青。
 const HUMAN_ACCENT = '#5a7a9a';
-export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = -1, silhouette: sil = false }) {
+export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = -1, silhouette: sil = false, flash = 0 }) {
   const img = getImage(`assets/human/${id}.png`);
   if (img) {
     ctx.save();
@@ -322,6 +327,11 @@ export function drawHuman(ctx, { id, name, color = '#8a9098', x, y, r, facing = 
     const w = o.canvas.width * k;
     const h = o.canvas.height * k;
     ctx.drawImage(shrunk(o, w * scaleOf(ctx)), -w / 2, r * 1.3 - h + o.pad * k, w, h);
+    if (flash > 0) {
+      const wo = outlined(img, `h_${id}`, false, { white: true, ratio: 0.011 });
+      ctx.globalAlpha *= Math.min(1, flash);
+      ctx.drawImage(shrunk(wo, w * scaleOf(ctx)), -w / 2, r * 1.3 - h + o.pad * k, w, h);
+    }
     ctx.restore();
     return;
   }
