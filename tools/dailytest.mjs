@@ -3,6 +3,7 @@
 //   node tools/dailytest.mjs            … いまの補正（data/dailyFit.js）で検証して結果を表示（1件あたり300戦）
 //   node tools/dailytest.mjs --fit      … 勝率が6割になるよう補正を合わせ直して data/dailyFit.js に書き出し、そのあと検証する
 //   node tools/dailytest.mjs --adjust   … いまの補正から、外れたものだけ少し動かして合わせ直す（--fit より速い）
+//   node tools/dailytest.mjs --fill     … 補正の無い組み合わせだけ、戦闘数を増やして合わせ直す
 //   node tools/dailytest.mjs --n=500 --out=ファイル
 // 前提: 相手の強さは手持ちのレベルに合わせる。レベルの帯は3つ（第1形態のころ=Lv5 / 第2形態のころ=Lv20 / 真の姿のころ=Lv42）。
 //       編成は、その帯までに仲間にできるIDKから無作為に3〜5体（速攻役だけの日は、速攻役から）。遊び方はルールを気にしない「ふつうの遊び方」。
@@ -57,11 +58,12 @@ BUCKETS.forEach((bucket, bi) => {
   }
 });
 
-if (args.fit || args.adjust) {
-  if (args.fit) {
-  const n = 120;
+if (args.fit || args.adjust || args.fill) {
+  if (args.fit || args.fill) {
+  const n = args.fill ? 400 : 120;
     let k = 0;
     for (const c of combos) {
+      if (args.fill && DAILY_FIT[c.key] != null) continue; // --fill: 補正の無い組み合わせだけ、ていねいに合わせ直す
       let lo = 0.05;
       let hi = 6;
       // いちばん弱くしても5割勝てない組み合わせは、出さない（補正を持たせない）
@@ -84,7 +86,7 @@ export const DAILY_FIT = ${JSON.stringify(DAILY_FIT, null, 2)};
     if (DAILY_FIT[c.key] == null) continue;
     for (let round = 0; round < 6; round++) {
       const wr = winrate(c.id, c.cond, c.bucket, DAILY_FIT[c.key], 600, 50000);
-      if (wr >= 0.56 && wr <= 0.64) break;
+      if (wr >= 0.55 && wr <= 0.65) break;
       if (round === 5) { delete DAILY_FIT[c.key]; break; }
       DAILY_FIT[c.key] = Math.round(DAILY_FIT[c.key] * (1 + (wr - GOAL[2]) * 0.8) * 100) / 100;
     }
