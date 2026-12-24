@@ -18,7 +18,7 @@ export function newState() {
     evidence: {},
     zukan: {}, // IDKの図鑑 id → { seen, rules:[弱点,禁じ手,作法], wins, befriended }
     humans: {}, // 人間の図鑑 id → 倒した数
-    invasion: { cleared: {}, night: {} }, // 落としたステージ
+    invasion: { cleared: {}, night: {}, ushi: {} }, // 落としたステージ（昼・深夜・丑三つ）
     story: {}, // 見た紙芝居
     carLevel: 0, // 朧車の強化
     rumors: null,
@@ -107,7 +107,7 @@ function normalize(data) {
   const base = newState();
   const state = { ...base, ...data };
   state.settings = { ...base.settings, ...(data.settings || {}) };
-  state.invasion = { cleared: {}, night: {}, ...data.invasion };
+  state.invasion = { cleared: {}, night: {}, ushi: {}, ...data.invasion };
   state.party = (state.party || []).filter((id) => state.idk[id] && IDK_BY_ID[id]);
   if (!state.party.length) state.party = Object.keys(state.idk).slice(0, 1);
   state.town.bought ??= 0;

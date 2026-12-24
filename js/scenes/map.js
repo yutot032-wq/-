@@ -1,10 +1,10 @@
 import { FULL, W } from '../screen.js';
 // 侵攻の地図: 章とステージの選択。
 import { CONFIG } from '../../data/config.js';
-import { CHAPTERS, STAGES, nightStage } from '../../data/stages.js';
+import { CHAPTERS, STAGES, nightStage, ushiStage } from '../../data/stages.js';
 import { ENEMY_BY_ID } from '../../data/enemies.js';
 import { IDK_BY_ID } from '../../data/idk.js';
-import { allCleared, currentChapter, stageOpen } from '../progress.js';
+import { allCleared, nightCleared, currentChapter, stageOpen } from '../progress.js';
 import { idkName } from '../state.js';
 import { drawHuman, drawIdk, drawOrb, drawRole, panel, text } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
@@ -18,6 +18,8 @@ export class MapScene {
     const st = game.state;
     this.chapter = args.chapter || currentChapter(st);
     this.night = !!args.night && allCleared(st);
+    this.ushi = !!args.ushi && nightCleared(st); // 丑三つの侵攻（深夜をすべて落とすと開く）
+    if (this.ushi) this.night = true;
     this.selected = null;
     // 章に初めて入るときは、短い紙芝居を先に見せる
     const key = `ch${currentChapter(st)}_start`;
@@ -29,9 +31,9 @@ export class MapScene {
     const st = game.state;
     const cur = currentChapter(st);
     const done = allCleared(st);
-    ctx.fillStyle = this.night ? '#101020' : '#26352e';
+    ctx.fillStyle = this.ushi ? '#1a0c14' : this.night ? '#101020' : '#26352e';
     ctx.fillRect(FULL.x, 0, FULL.w, H);
-    drawHeader(ctx, game, this.night ? '深夜の侵攻' : '人間を攻める');
+    drawHeader(ctx, game, this.ushi ? '丑三つの侵攻' : this.night ? '深夜の侵攻' : '人間を攻める');
 
     // 章の選択
     CHAPTERS.forEach((ch, i) => {
@@ -40,11 +42,19 @@ export class MapScene {
       ui.button(ctx, r, open ? `第${ch.n}章 ${ch.name}` : `第${ch.n}章 ？？？`, () => { this.chapter = ch.n; this.selected = null; }, { size: 18, fill: this.chapter === ch.n ? '#b0503f' : '#3d3552', enabled: open, id: `章${ch.n}` });
     });
     if (done) {
-      ui.button(ctx, { x: W - 216, y: 76, w: 196, h: 64 }, this.night ? '昼の侵攻へ' : '深夜の侵攻へ', () => { this.night = !this.night; this.selected = null; }, { size: 20, fill: '#2b3b78', id: '深夜切替' });
+      // 昼 → 深夜 → 丑三つ（深夜をすべて落としていれば）→ 昼 の順に切り替える
+      const canUshi = nightCleared(st);
+      const nextLabel = !this.night ? '深夜の侵攻へ' : !this.ushi && canUshi ? '丑三つの侵攻へ' : '昼の侵攻へ';
+      ui.button(ctx, { x: W - 216, y: 76, w: 196, h: 64 }, nextLabel, () => {
+        if (!this.night) this.night = true;
+        else if (!this.ushi && canUshi) this.ushi = true;
+        else { this.night = false; this.ushi = false; }
+        this.selected = null;
+      }, { size: 20, fill: nextLabel.startsWith('丑') ? '#7a2b4a' : '#2b3b78', id: '深夜切替' });
     }
 
     // ステージ（道でつなぐ）
-    const stages = STAGES.filter((s) => s.chapter === this.chapter).map((s) => (this.night ? nightStage(s) : s));
+    const stages = STAGES.filter((s) => s.chapter === this.chapter).map((s) => (this.ushi ? ushiStage(s) : this.night ? nightStage(s) : s));
     const pos = (i) => ({ x: 140 + i * 250, y: 300 + (i % 2 ? -50 : 40) });
     ctx.strokeStyle = '#c9b88a';
     ctx.lineWidth = 12;
@@ -52,11 +62,11 @@ export class MapScene {
     ctx.beginPath();
     stages.forEach((s, i) => { const p = pos(i); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
     ctx.stroke();
-    const book = this.night ? st.invasion.night : st.invasion.cleared;
+    const book = this.ushi ? st.invasion.ushi : this.night ? st.invasion.night : st.invasion.cleared;
     stages.forEach((s, i) => {
       const p = pos(i);
       const base = STAGES.find((b) => b.id === (s.baseId || s.id));
-      const open = stageOpen(st, base, this.night);
+      const open = stageOpen(st, base, this.ushi ? 'ushi' : this.night);
       const cleared = !!book[base.id];
       const r = { x: p.x - 100, y: p.y - 60, w: 200, h: 120 };
       panel(ctx, r, { fill: cleared ? '#3d5048' : open ? '#5a4a80' : '#2a2438', stroke: this.selected === s.id ? '#ffd35c' : 'rgba(255,255,255,0.3)' });
@@ -70,7 +80,9 @@ export class MapScene {
       ctx.restore();
       if (open) ui.hit(r, () => { this.selected = s.id; game.sfx('tap'); }, `ステージ${s.chapter}-${s.index}`);
     });
-    text(ctx, `落とした拠点 ${Object.keys(st.invasion.cleared).length} / ${STAGES.length}　拠点を落とすと、土地を取り戻して隠れ里が広がる`, 30, 170, { size: 17, bold: false, color: '#d8d0e8' });
+    text(ctx, this.night
+      ? `${this.ushi ? '丑三つ' : '深夜'}に落とした拠点 ${Object.keys(book).length} / ${STAGES.length}　決まり: 同じ仲間は場に1体まで。同じ仲間を続けて出すと、再出撃が延びる${this.ushi ? '' : nightCleared(st) ? '' : '　（深夜をすべて落とすと、丑三つの侵攻が開く）'}`
+      : `落とした拠点 ${Object.keys(st.invasion.cleared).length} / ${STAGES.length}　拠点を落とすと、土地を取り戻して隠れ里が広がる`, 30, 170, { size: 17, bold: false, color: '#d8d0e8', maxW: W - 60 });
 
     const sel = stages.find((s) => s.id === this.selected);
     if (sel) this.drawDetail(ctx, sel);
@@ -85,7 +97,7 @@ export class MapScene {
     text(ctx, `${s.name}`, p.x + 24, p.y + 34, { size: 28, maxW: 420 });
     text(ctx, `目安 レベル${s.level}　${s.fortName}を落とせば勝ち`, p.x + 24, p.y + 72, { size: 17, bold: false, color: '#c9c0da', maxW: 440 });
     drawOrb(ctx, p.x + 36, p.y + 108, 11);
-    text(ctx, `報酬 霊玉 ${s.reward.orbs * (s.night ? CONFIG.rewards.nightMul : 1)}（はじめて落とすと2倍）`, p.x + 54, p.y + 108, { size: 17, color: '#bfeaff', maxW: 400 });
+    text(ctx, `報酬 霊玉 ${s.reward.orbs * (s.ushi ? CONFIG.rewards.ushiMul : s.night ? CONFIG.rewards.nightMul : 1)}（はじめて落とすと2倍）`, p.x + 54, p.y + 108, { size: 17, color: '#bfeaff', maxW: 400 });
     // 出てくる人間（会ったことのない相手は影）
     text(ctx, '出てくる人間', p.x + 24, p.y + 150, { size: 17, color: '#ffd35c' });
     const ids = [...new Set([...s.spawn.table.map((e) => e.id), ...(s.boss ? [s.boss] : [])])];

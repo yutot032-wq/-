@@ -77,7 +77,7 @@ export const IDKS = [
       { name: 'はじまりの人面犬', look: '噂の元になった一匹。古い首輪', abilityText: '1回の出撃で2体同時に出る',
         ability: { spawnCount: 2 }, statMul: 1.0, require: need('photo', 'hair') },
       { name: '狛犬', look: '社を守る石の犬。金の後光', abilityText: '1回の出撃で3体同時に出る',
-        ability: { spawnCount: 3 }, },
+        ability: { spawnCount: 3 }, statMul: 1.1 },
     ],
   },
   {
@@ -98,7 +98,7 @@ export const IDKS = [
       { name: '水神', look: '衣をまとい、水の輪を背負う', abilityText: '皿が乾かなくなる。周囲の味方を少しずつ回復',
         ability: { dryAfter: 0, auraHeal: { radius: 130, rate: 0.012 } }, statMul: 1.1, require: need('footprint', 'hair') },
       { name: '龍神', look: '水の龍の姿。金の後光', abilityText: '皿が乾かない。場の味方全員を少しずつ回復',
-        ability: { dryAfter: 0, auraHeal: { radius: 9999, rate: 0.012 } }, },
+        ability: { dryAfter: 0, auraHeal: { radius: 9999, rate: 0.012 } }, statMul: 1.5 },
     ],
   },
   {
@@ -119,7 +119,7 @@ export const IDKS = [
       { name: '福の神', look: '小さな小槌を持つ', abilityText: '霊力の回復がさらに増え、上限も上がる',
         ability: { energyRegenMul: 1.8, energyCapAdd: 200, projectile: true }, statMul: 1.0, require: need('recording', 'photo') },
       { name: '宝船のわらし', look: '宝船に乗る。金の後光', abilityText: '場にいる間、霊力の回復+100%・上限+350（同時1体分のみ）',
-        ability: { energyRegenMul: 2.0, energyCapAdd: 350, projectile: true }, },
+        ability: { energyRegenMul: 2.0, energyCapAdd: 350, projectile: true }, statMul: 1.15 },
     ],
   },
   {
@@ -140,7 +140,7 @@ export const IDKS = [
       { name: '素顔の口裂け女', look: 'マスクを外した姿', abilityText: '走り込みで最初に当たった敵を足止め',
         ability: { dash: true, dashStun: 3 }, statMul: 1.15, require: need('recording', 'photo') },
       { name: '噂の女王', look: '冠をかぶった女王。金の後光', abilityText: '出撃した瞬間、場の敵全体を短く足止め（1回の出撃で1度）。走り込みの初撃でも足止め',
-        ability: { dash: true, dashStun: 3, entryStun: 1.5 }, },
+        ability: { dash: true, dashStun: 3, entryStun: 1.5 }, statMul: 1.3 },
     ],
   },
   {
@@ -161,7 +161,7 @@ export const IDKS = [
       { name: '百反木綿', look: '空を覆う布の群れ', abilityText: '敵3体に同時に巻き付く',
         ability: { flying: true, wrap: { duration: 3, cooldown: 8, targets: 3 } }, statMul: 1.05, require: need('photo', 'hair') },
       { name: '天の羽衣', look: '光る羽衣。金の後光', abilityText: '飛行。敵5体に同時に巻き付き3秒足止め',
-        ability: { flying: true, wrap: { duration: 3, cooldown: 8, targets: 5 } }, },
+        ability: { flying: true, wrap: { duration: 3, cooldown: 8, targets: 5 } }, statMul: 1.45 },
     ],
   },
   {
@@ -182,7 +182,7 @@ export const IDKS = [
       { name: '旧校舎の主', look: '無数の手を従える', abilityText: '手が3本になり3体を同時に攻撃',
         ability: { remoteHand: true, multiTarget: 3 }, statMul: 1.0, require: need('recording', 'footprint') },
       { name: '七不思議の主', look: '7本の手を従える。金の後光', abilityText: '7本の手で、7体を同時に攻撃する',
-        ability: { remoteHand: true, multiTarget: 7 }, },
+        ability: { remoteHand: true, multiTarget: 7 }, statMul: 1.05 },
     ],
   },
   {
@@ -203,7 +203,7 @@ export const IDKS = [
       { name: '野槌', look: '口だけの大蛇', abilityText: '攻撃範囲が広がり、転がって突進',
         ability: { splashRadius: 120, hop: true, dash: true }, statMul: 1.1, require: need('footprint', 'hair') },
       { name: '八つ頭のツチノコ', look: '頭が八つ。金の後光', abilityText: '広い範囲に当たり、当たった敵それぞれに2回ずつ当たる（2回目は威力半分）',
-        ability: { splashRadius: 160, hop: true, dash: true, splashEcho: 0.5 }, },
+        ability: { splashRadius: 160, hop: true, dash: true, splashEcho: 0.5 }, statMul: 1.0 },
     ],
   },
   {
@@ -224,7 +224,7 @@ export const IDKS = [
       { name: '星のチュパカブラ', look: '宇宙から来た姿', abilityText: '回復量が増え、体力満タン時は攻撃が速い',
         ability: { lifesteal: 0.4, fullHpHaste: 0.7 }, statMul: 1.1, require: need('footprint', 'hair') },
       { name: '銀河のチュパカブラ', look: '星空をまとう。金の後光', abilityText: '与えたダメージの55%を回復。敵を倒すとさらに回復（毎秒の上限は同じ）',
-        ability: { lifesteal: 0.55, fullHpHaste: 0.7, killHeal: 0.12 }, },
+        ability: { lifesteal: 0.55, fullHpHaste: 0.7, killHeal: 0.12 }, statMul: 1.25 },
     ],
   },
   {
@@ -244,8 +244,8 @@ export const IDKS = [
       { name: 'サスカッチ', look: '毛が白く、体が大きい' },
       { name: 'ギガントピテクス', look: '太古の巨大な類人猿', abilityText: '吹き飛ばしが範囲攻撃に。岩を投げる',
         ability: { knockback: 55, splashRadius: 80, projectile: true }, range: 'mid', statMul: 1.05, require: need('footprint', 'hair') },
-      { name: '山の神', look: '山そのもののような巨体。金の後光', abilityText: '岩を中距離まで投げ、広い範囲の敵を大きく吹き飛ばす',
-        ability: { knockback: 70, splashRadius: 110, projectile: true }, range: 'mid', },
+      { name: '山の神', look: '山そのもののような巨体。金の後光', abilityText: '岩を中距離まで投げ、当たった敵をまとめて吹き飛ばす（範囲が少し広がる）。歩みはとても遅い',
+        ability: { knockback: 55, splashRadius: 90, projectile: true }, range: 'mid', speed: 'verySlow', statMul: 0.7 },
     ],
   },
   {
@@ -266,7 +266,7 @@ export const IDKS = [
       { name: '太古の首長竜', look: '太古の姿', abilityText: '水しぶきで周囲をまとめて攻撃',
         ability: { splashRadius: 110 }, statMul: 1.05, require: need('photo', 'recording') },
       { name: '湖の竜王', look: '角のある竜。金の後光', abilityText: '水しぶきの範囲が広がり、当たった敵を吹き飛ばす',
-        ability: { splashRadius: 160, knockback: 45 }, },
+        ability: { splashRadius: 160, knockback: 30 }, statMul: 1.7 },
     ],
   },
 
@@ -289,7 +289,7 @@ export const IDKS = [
       { name: '光速ババア', look: '残像を引いて走る、黄色い着物', abilityText: '残像が続いて当たり、体当たりが2回当たる（2回目は威力半分）',
         ability: { knockback: 26, echoHit: 0.5 }, statMul: 1.05, require: need('photo', 'footprint') },
       { name: '時を超えるババア', look: '時計の輪をくぐって走る。金の後光', abilityText: '出撃した瞬間に前線へ現れ、体当たりが3回当たる（2回目以降は威力半分。吹き飛ばしは1回分）',
-        ability: { knockback: 26, echoHit: 0.5, echoCount: 2, warp: true }, },
+        ability: { knockback: 26, echoHit: 0.5, echoCount: 2, warp: true }, statMul: 1.3 },
     ],
   },
   {
@@ -310,7 +310,7 @@ export const IDKS = [
       { name: TEMP_NAMES.suit_gaikotsu.form3, look: '緑の肌のゾンビ。紺のスーツに赤いネクタイ', abilityText: '倒れても、10秒後に一度だけ体力を全回復して立ち上がる',
         ability: { revive: { delay: 10 } }, statMul: 0.85, require: need('photo', 'recording') },
       { name: TEMP_NAMES.suit_gaikotsu.form4, look: '金の骨に黒いスーツ。金の後光', abilityText: '倒れても、5秒後に一度だけ体力を全回復して立ち上がる',
-        ability: { revive: { delay: 5 } }, },
+        ability: { revive: { delay: 5 } }, statMul: 1.35 },
     ],
   },
   {
@@ -331,7 +331,7 @@ export const IDKS = [
       { name: TEMP_NAMES.kinniku_neko.form3, look: '黒い体に緑の炎、炎のバイクに乗る', abilityText: '炎のバイクで足が速くなる。攻撃するたびに攻撃力が上がる（最大+50%）',
         speed: 'fast', statMul: 1.1, require: need('footprint', 'hair') },
       { name: TEMP_NAMES.kinniku_neko.form4, look: '腕が4本。金の炎。金の後光', abilityText: '足が速い。攻撃するたびに攻撃力が上がる（最大+100%）',
-        ability: { rampUp: { per: 0.05, max: 1.0 } }, speed: 'fast', },
+        ability: { rampUp: { per: 0.05, max: 1.0 } }, speed: 'fast', statMul: 1.65 },
     ],
   },
   {
@@ -352,7 +352,7 @@ export const IDKS = [
       { name: TEMP_NAMES.nekoinu.form3, look: '子猫と子犬、その上に炎の虎と電気の狼の精霊', abilityText: '倒されるとき、精霊がいちばん近い敵に最後の一撃（足止めか、吹き飛ばし＋ダメージ）',
         ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 }, lastStrike: { mul: 2, stun: 2, knockback: 40 } }, statMul: 1.1, require: need('hair', 'recording') },
       { name: TEMP_NAMES.nekoinu.form4, look: '炎の虎と雷の狼。金の後光', abilityText: '倒されるとき、足止めと吹き飛ばしの両方が出る（別々の敵に1体ずつ）',
-        ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 }, lastStrike: { mul: 2, stun: 2, knockback: 40, both: true } }, },
+        ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 }, lastStrike: { mul: 2, stun: 2, knockback: 40, both: true } }, statMul: 2.2 },
     ],
   },
   {
@@ -373,7 +373,7 @@ export const IDKS = [
       { name: '獏（ばく）', look: '紺色の獏。星と月が回る', abilityText: '眠っている敵への自分の攻撃が大きくなる（夢を食べる）',
         ability: { projectile: true, sleep: { duration: 3, cooldown: 8 }, sleepBonus: 2.5 }, statMul: 1.1, require: need('recording', 'photo') },
       { name: '夢の王', look: '夢の冠と外套。金の後光', abilityText: '敵2体を同時に眠らせる。眠らせた敵への攻撃が2.5倍',
-        ability: { projectile: true, sleep: { duration: 3, cooldown: 8, targets: 2 }, sleepBonus: 2.5 }, },
+        ability: { projectile: true, sleep: { duration: 3, cooldown: 8, targets: 2 }, sleepBonus: 2.5 }, statMul: 1.35 },
     ],
   },
 ];

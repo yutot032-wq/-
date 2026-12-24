@@ -26,11 +26,16 @@ export function currentChapter(state) {
   for (const ch of CHAPTERS) if (!chapterCleared(state, ch.n)) return ch.n;
   return CHAPTERS.length;
 }
+// 深夜の侵攻をすべて落としたか（丑三つの侵攻が開く）
+export function nightCleared(state) {
+  return allCleared(state) && STAGES.every((s) => state.invasion.night[s.id]);
+}
 export function allCleared(state) {
   return CHAPTERS.every((ch) => chapterCleared(state, ch.n));
 }
 // そのステージに挑めるか（章が開いていて、前のステージを落としている）
 export function stageOpen(state, stage, night = false) {
+  if (night === 'ushi') return nightCleared(state);
   if (night) return allCleared(state);
   if (stage.chapter > currentChapter(state)) return false;
   return stage.index === 1 || !!state.invasion.cleared[`${stage.chapter}-${stage.index - 1}`];
@@ -170,12 +175,12 @@ export function applyTrialResult(state, battle, rumor) {
 // 侵攻（と待ち伏せ）の結果
 export function applyInvasionResult(state, battle, stage) {
   const win = battle.result === 'win';
-  const book = stage.night ? state.invasion.night : state.invasion.cleared;
+  const book = stage.ushi ? (state.invasion.ushi ||= {}) : stage.night ? state.invasion.night : state.invasion.cleared;
   const key = stage.baseId || stage.id;
   const first = win && !stage.ambush && !book[key];
   const wasAll = allCleared(state);
   const sizeBefore = Object.keys(state.invasion.cleared).length;
-  let orbs = stage.reward.orbs * (stage.night ? CONFIG.rewards.nightMul : 1);
+  let orbs = stage.reward.orbs * (stage.ushi ? CONFIG.rewards.ushiMul : stage.night ? CONFIG.rewards.nightMul : 1);
   orbs = battle.retreated ? 0 : Math.round(win ? orbs * (first ? CONFIG.rewards.firstClearMul : 1) : orbs * CONFIG.rewards.loseRatio);
   let evidence = null;
   if (win) {
@@ -190,7 +195,7 @@ export function applyInvasionResult(state, battle, stage) {
   const chapterDone = first && !stage.night && stage.boss ? stage.chapter : 0;
   if (chapterDone) refreshRumors(state);
   return {
-    kind: 'invasion', win, stageId: stage.id, stageName: stage.name, orbs, first, evidence, night: !!stage.night, ambush: !!stage.ambush,
+    kind: 'invasion', win, stageId: stage.id, stageName: stage.name, orbs, first, evidence, night: !!stage.night, ushi: !!stage.ushi, ambush: !!stage.ambush,
     landGrew: Object.keys(state.invasion.cleared).length > sizeBefore,
     chapterDone,
     ending: !wasAll && allCleared(state),

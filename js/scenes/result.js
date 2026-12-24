@@ -47,7 +47,7 @@ export class ResultScene {
       if (s.win && s.ambush) { line = SHORT.ambushWin; sub = SHORT.ambushWinSub; }
       else if (s.win && s.first && s.landGrew) { line = SHORT.land; sub = `隠れ里が ${townSize(this.game.state)}×${townSize(this.game.state)} マスに広がった。`; }
       else if (s.win && s.first) { line = SHORT.humansFled; sub = SHORT.humansFledSub; }
-      else if (s.win) { line = SHORT.humansFled; sub = s.night ? '深夜の侵攻は、何度でも挑める。' : '一度落とした場所も、何度でも攻められる。'; }
+      else if (s.win) { line = SHORT.humansFled; sub = s.ushi ? '丑三つの侵攻は、何度でも挑める。' : s.night ? '深夜の侵攻は、何度でも挑める。' : '一度落とした場所も、何度でも攻められる。'; }
       text(ctx, line, q.x + 30, q.y + 56, { size: 32, maxW: q.w - 60 });
       text(ctx, sub, q.x + 30, q.y + 110, { size: 20, bold: false, color: '#d8d0e8', maxW: q.w - 60 });
       if (s.chapterDone) text(ctx, `第${s.chapterDone}章をすべて落とした！ 新しいうわさが届く。`, q.x + 30, q.y + 154, { size: 20, color: '#ffd35c', maxW: q.w - 60 });

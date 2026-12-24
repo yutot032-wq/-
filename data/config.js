@@ -82,6 +82,7 @@ export const CONFIG = {
     firstClearMul: 2, // 侵攻のステージを初めて落としたときの倍率
     trialEvidenceChance: 0.5, // 腕試しに勝ったとき証拠が出る確率
     nightMul: 2, // 深夜の侵攻の報酬倍率
+    ushiMul: 4, // 丑三つの侵攻の報酬倍率
     tailTrial: 0.15, // 腕試しでルール3つを守って勝ったとき、尾ひれが出る確率
     tailBoss: 0.25, // 章のボスを倒したとき、尾ひれが出る確率
   },

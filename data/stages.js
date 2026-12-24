@@ -81,10 +81,22 @@ for (const ch of CHAPTERS) {
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 export const NIGHT_LEVEL_ADD = 22; // 深夜の侵攻は、この分だけレベルが高い
 const NIGHT_POWER = 1.5; // さらに敵の体力と攻撃にかかる倍率
+const NIGHT_EARLY = 3; // 前の章ほど上乗せするレベル（章が1つ手前になるごと）
+const NIGHT_REPEAT = 0.5; // 深夜・丑三つでは、同じIDKを続けて出すたびに再出撃がこの割合ずつ延びる（1種類だけで押し切れないように）
+
+const NIGHT_SAME = 1; // 深夜・丑三つでは、同じIDKを場に出せる数
 
 // 深夜の侵攻（クリア後の高難度版）
 export function nightStage(stage) {
-  return { ...stage, id: `N${stage.id}`, baseId: stage.id, night: true, level: stage.level + NIGHT_LEVEL_ADD, powerMul: NIGHT_POWER, name: `深夜の${stage.name}` };
+  return { ...stage, id: `N${stage.id}`, baseId: stage.id, night: true, level: stage.level + NIGHT_LEVEL_ADD + (5 - stage.chapter) * NIGHT_EARLY, powerMul: NIGHT_POWER, repeatAdd: NIGHT_REPEAT, sameMax: NIGHT_SAME, name: `深夜の${stage.name}` };
+}
+// 丑三つの侵攻（第4形態＝存在進化向けの最高難度。深夜の侵攻をすべて落とすと開く）
+const USHI_LEVEL = 48; // どの章も、このレベルから（章の中で1つ進むごとに+1、章ごとに USHI_CHAPTER）
+const USHI_CHAPTER = 2;
+const USHI_POWER = 2.5; // 敵の体力と攻撃の倍率（tools/form4test.mjs で、第4形態の編成の勝率が6割前後になるよう合わせた）
+export function ushiStage(stage) {
+  const i = Number(stage.id.split('-')[1]) - 1;
+  return { ...stage, id: `U${stage.id}`, baseId: stage.id, night: true, ushi: true, level: USHI_LEVEL + (stage.chapter - 1) * USHI_CHAPTER + i, powerMul: USHI_POWER, repeatAdd: NIGHT_REPEAT, sameMax: NIGHT_SAME, name: `丑三つの${stage.name}` };
 }
 // 噂がガセで「人間の待ち伏せ」だったときのステージ（その章の2つ目を短くしたもの）
 function ambushStage(chapter) {
@@ -93,6 +105,7 @@ function ambushStage(chapter) {
 }
 export function stageById(id) {
   if (id.startsWith('N')) return nightStage(STAGE_BY_ID[id.slice(1)]);
+  if (id.startsWith('U')) return ushiStage(STAGE_BY_ID[id.slice(1)]);
   if (id.startsWith('ambush-')) return ambushStage(Number(id.slice(7)));
   return STAGE_BY_ID[id];
 }

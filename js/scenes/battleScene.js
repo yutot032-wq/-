@@ -516,7 +516,7 @@ export class BattleScene {
     drawBar(ctx, 16, 626, 186, 8, b.energy / cap, '#6fc3e8');
     const n = b.allyCount();
     text(ctx, `場の仲間 ${n} / ${R.fieldMax}`, 16, 660, { size: 17, color: n >= R.fieldMax ? '#ff9a8a' : '#f4efe6' });
-    text(ctx, `同じIDKは${R.sameMax}体まで`, 16, 686, { size: 13, bold: false, color: '#b8b0c8' });
+    text(ctx, `同じIDKは${this.battle.stage.sameMax ?? R.sameMax}体まで`, 16, 686, { size: 13, bold: false, color: '#b8b0c8' });
 
     // 出撃ボタン（役割の色で縁取る）
     b.party.forEach((def, i) => {

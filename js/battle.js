@@ -190,7 +190,7 @@ export class Battle {
     if (this.result || this.choice) return 'over';
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
     const n = def.ability.spawnCount || 1;
-    if (this.allyCount(id) + n > Math.max(R.sameMax, n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
+    if (this.allyCount(id) + n > Math.max(this.stage.sameMax ?? R.sameMax, n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
     if (this.allyCount() + n > R.fieldMax) return 'full';
     if (this.energy < def.cost) return 'energy';
     return null;
@@ -202,7 +202,7 @@ export class Battle {
     // 同じIDKを続けて出すと、再出撃までの時間が延びる（ほかのIDKを出すと元に戻る）
     this.streak = this.lastDeploy === id ? this.streak + 1 : 1;
     this.lastDeploy = id;
-    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * Math.min(R.repeatMax, 1 + R.repeatAdd * (this.streak - 1));
+    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
     const n = def.ability.spawnCount || 1;
     for (let i = 0; i < n; i++) {
       const u = this.makeUnit('ally', def, { defId: id });
