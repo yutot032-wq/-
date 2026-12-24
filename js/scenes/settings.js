@@ -1,7 +1,7 @@
 import { FULL, W } from '../screen.js';
 // 設定: 音量、街の表示（平面／立体）、引き継ぎコード、データの消去。
 import { CONFIG } from '../../data/config.js';
-import { deleteSave } from '../state.js';
+import { deleteSave, listBackups, restoreBackup } from '../state.js';
 import { drawBar, panel, text } from '../draw.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 
@@ -11,8 +11,42 @@ export class SettingsScene {
   constructor(game) {
     this.game = game;
     this.confirm = false;
+    this.backups = null; // 控えの一覧（開いているあいだ）
+    this.restore = null; // 戻そうとしている控え
   }
   update() {}
+  // 控えの一覧。えらぶと確認が出て、戻す（いまのデータは、1つ前の控えとして残る）
+  drawBackups(ctx) {
+    const game = this.game;
+    const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; };
+    ui.block(ctx);
+    const p = { x: W / 2 - 400, y: 130, w: 800, h: 460 };
+    panel(ctx, p, { fill: '#2a2438' });
+    text(ctx, '控えから戻す', p.x + 30, p.y + 38, { size: 26, color: '#ffd35c' });
+    text(ctx, '自動保存の控えを3つまで残しています（10分以上あいたときに1つ取る）。戻すと、いまのデータは「1つ前」の控えになります。', p.x + 30, p.y + 74, { size: 15, bold: false, color: '#c9c0da', maxW: p.w - 60 });
+    this.backups.forEach((b, i) => {
+      const r = { x: p.x + 30, y: p.y + 100 + i * 90, w: p.w - 60, h: 80 };
+      panel(ctx, r, { fill: '#3a3350' });
+      text(ctx, `${b.gen}つ前`, r.x + 20, r.y + 28, { size: 20, color: '#9fe0ff' });
+      text(ctx, stamp(b.t), r.x + 110, r.y + 28, { size: 20 });
+      text(ctx, `霊玉 ${b.orbs}　仲間 ${b.friends}体　落とした拠点 ${b.cleared}`, r.x + 20, r.y + 58, { size: 16, bold: false, color: '#c9c0da' });
+      ui.button(ctx, { x: r.x + r.w - 170, y: r.y + 14, w: 150, h: 52 }, '戻す', () => { this.restore = b; }, { size: 20, fill: '#7a5a2a', id: `控え${b.gen}` });
+    });
+    if (!this.backups.length) text(ctx, 'まだ、控えがありません', W / 2, p.y + 220, { size: 20, align: 'center', color: '#c9c0da', bold: false });
+    ui.button(ctx, { x: p.x + p.w - 230, y: p.y + p.h - 74, w: 200, h: 56 }, 'とじる', () => { this.backups = null; }, { size: 20, id: '控えをとじる' });
+    if (this.restore) {
+      const b = this.restore;
+      drawConfirm(ctx, `${b.gen}つ前の控え（${stamp(b.t)}）に戻します。\nよいですか？`, () => {
+        const st = restoreBackup(b.gen, game.state);
+        this.restore = null;
+        this.backups = null;
+        if (!st) { game.toast('この控えは読めませんでした'); return; }
+        game.state = st;
+        game.go('home');
+        game.toast(`${b.gen}つ前の控え（${stamp(b.t)}）に戻しました`, 4);
+      }, () => { this.restore = null; }, '戻す');
+    }
+  }
   setVolume(v) {
     const st = this.game.state;
     st.settings.volume = Math.max(0, Math.min(1, Math.round(v * 10) / 10));
@@ -66,6 +100,8 @@ export class SettingsScene {
     text(ctx, '引き継ぎコード', q.x + 30, q.y + 34, { size: 24 });
     text(ctx, 'セーブデータを文字にして書き出し、別の端末やブラウザで読み込めます。', q.x + 30, q.y + 68, { size: 17, bold: false, color: '#c9c0da', maxW: q.w - 60 });
     ui.button(ctx, { x: q.x + 30, y: q.y + 88, w: 360, h: 52 }, '引き継ぎコードを開く', () => game.openTransfer(), { size: 22, fill: '#5a4a80' });
+    // セーブの控え（3世代）から、えらんで戻す
+    ui.button(ctx, { x: q.x + 410, y: q.y + 88, w: 360, h: 52 }, '控えから戻す', () => { game.save(); this.backups = listBackups(); }, { size: 22, id: '控えから戻す' });
 
     const r = { x: 240, y: 490, w: 800, h: 118 };
     panel(ctx, r);
@@ -86,6 +122,7 @@ export class SettingsScene {
       }, { size: 20, fill: '#5a4a80', id: '全画面' });
     }
 
+    if (this.backups) this.drawBackups(ctx);
     if (this.confirm) {
       drawConfirm(ctx, 'セーブデータを消します。\n本当によいですか？', () => {
         deleteSave();

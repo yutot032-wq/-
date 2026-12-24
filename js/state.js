@@ -97,26 +97,100 @@ export function mark(state, key) {
 }
 
 // ---- 保存 ----
+// 自動保存のほかに、控えを3世代残す。控えは「10分以上あいたとき、その時点で保存されていたもの」を1つ前として取っておく（古いものから消える）。
+// 読み込みに失敗したら、新しい控えから順に試して戻す。設定の「控えから戻す」で、えらんで戻すこともできる。
+const BACKUPS = 3;
+const BACKUP_GAP = 10 * 60 * 1000;
+const bakKey = (i) => `${SAVE_KEY}-bak${i}`;
 function storage() {
   try { return globalThis.localStorage || null; } catch { return null; }
 }
+const parseSave = (raw) => { try { return normalize(JSON.parse(raw)); } catch { return null; } };
+// 控え1つぶん { t=取った時刻, data=セーブデータの文字列 }。無ければ null
+function readBackup(s, i) {
+  try {
+    const b = JSON.parse(s.getItem(bakKey(i)));
+    return b && typeof b.data === 'string' ? b : null;
+  } catch { return null; }
+}
+// いま保存されているもの（raw）を、1つ前の控えにする。それまでの控えは1つずつ古くなる
+function rotate(s, raw, now) {
+  try {
+    for (let i = BACKUPS; i > 1; i--) {
+      const prev = s.getItem(bakKey(i - 1));
+      if (prev) s.setItem(bakKey(i), prev); else s.removeItem(bakKey(i));
+    }
+    s.setItem(bakKey(1), JSON.stringify({ t: now, data: raw }));
+  } catch {
+    // 容量が足りないときは、いちばん古い控えをあきらめる
+    try { s.removeItem(bakKey(BACKUPS)); } catch { /* 何もできない */ }
+  }
+}
+export let restoredFrom = null; // 読み込みに失敗して控えから戻したとき { gen=何世代前, t=控えを取った時刻 }
 export function hasSave() {
   const s = storage();
-  return !!(s && s.getItem(SAVE_KEY));
+  if (!s) return false;
+  if (s.getItem(SAVE_KEY)) return true;
+  for (let i = 1; i <= BACKUPS; i++) if (readBackup(s, i)) return true;
+  return false;
 }
-export function saveState(state) {
+export function saveState(state, now = Date.now()) {
   const s = storage();
   if (!s || !state) return;
-  try { s.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* 容量不足などは無視 */ }
+  const json = JSON.stringify(state);
+  try {
+    const cur = s.getItem(SAVE_KEY);
+    const last = readBackup(s, 1);
+    // こわれたデータを控えに回さないよう、読めるものだけを控えにする
+    if (cur && cur !== json && (!last || now - last.t >= BACKUP_GAP) && parseSave(cur)) rotate(s, cur, now);
+  } catch { /* 控えが取れなくても、保存は続ける */ }
+  try { s.setItem(SAVE_KEY, json); } catch {
+    // 容量不足: 控えを古いほうから消して、もう一度だけ試す
+    try { for (let i = BACKUPS; i >= 1; i--) s.removeItem(bakKey(i)); s.setItem(SAVE_KEY, json); } catch { /* それでもだめなら、あきらめる */ }
+  }
 }
 export function loadState() {
   const s = storage();
+  restoredFrom = null;
   if (!s) return null;
-  try { return normalize(JSON.parse(s.getItem(SAVE_KEY))); } catch { return null; }
+  const st = parseSave(s.getItem(SAVE_KEY));
+  if (st) return st;
+  // 読めなかった: 控えを新しい順に試す
+  for (let i = 1; i <= BACKUPS; i++) {
+    const b = readBackup(s, i);
+    const from = b && parseSave(b.data);
+    if (from) { restoredFrom = { gen: i, t: b.t }; return from; }
+  }
+  return null;
+}
+// 控えの一覧（設定の「控えから戻す」用）: [{ gen, t, orbs, friends, cleared }]。読めない控えは出さない
+export function listBackups() {
+  const s = storage();
+  const out = [];
+  if (!s) return out;
+  for (let i = 1; i <= BACKUPS; i++) {
+    const b = readBackup(s, i);
+    const st = b && parseSave(b.data);
+    if (st) out.push({ gen: i, t: b.t, orbs: st.orbs, friends: Object.keys(st.idk).length, cleared: Object.keys(st.invasion.cleared).length });
+  }
+  return out;
+}
+// 控えから戻す。いまのデータは、戻す前に「1つ前の控え」として残す（まちがえて戻しても、もう一度戻せる）。できなければ null
+export function restoreBackup(gen, current = null, now = Date.now()) {
+  const s = storage();
+  if (!s) return null;
+  const b = readBackup(s, gen);
+  const st = b && parseSave(b.data);
+  if (!st) return null;
+  if (current) rotate(s, JSON.stringify(current), now);
+  try { s.setItem(SAVE_KEY, JSON.stringify(st)); } catch { /* 次の自動保存にまかせる */ }
+  return st;
 }
 export function deleteSave() {
   const s = storage();
-  if (s) s.removeItem(SAVE_KEY);
+  if (!s) return;
+  s.removeItem(SAVE_KEY);
+  for (let i = 1; i <= BACKUPS; i++) s.removeItem(bakKey(i));
 }
 // 古いセーブや引き継ぎコードに足りない項目を補う
 function normalize(data) {

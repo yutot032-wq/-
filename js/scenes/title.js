@@ -2,7 +2,9 @@ import { FULL, W } from '../screen.js';
 // タイトル画面。
 import { CONFIG } from '../../data/config.js';
 import { IDKS } from '../../data/idk.js';
-import { hasSave, loadState, newState } from '../state.js';
+import { hasSave, loadState, newState, restoredFrom } from '../state.js';
+
+const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; };
 import { drawSky, drawIdk, text } from '../draw.js';
 import { ui, drawConfirm } from '../ui.js';
 
@@ -46,7 +48,12 @@ export class TitleScene {
     const saved = hasSave();
     ui.button(ctx, { x: W / 2 - 170, y: 320, w: 340, h: 70 }, 'つづきから', () => {
       const s = loadState();
-      if (s) { game.state = s; game.go('home'); } else game.toast('セーブデータを読めませんでした');
+      if (s) {
+        game.state = s;
+        game.go('home');
+        // 読み込みに失敗して、控えから戻したとき
+        if (restoredFrom) { game.toast(`セーブデータが読めなかったので、${restoredFrom.gen}つ前の控え（${stamp(restoredFrom.t)}）から戻しました`, 8); game.save(); }
+      } else game.toast('セーブデータを読めませんでした');
     }, { size: 28, fill: '#5a4a80', enabled: saved });
     ui.button(ctx, { x: W / 2 - 170, y: 405, w: 340, h: 70 }, 'はじめる', () => {
       if (saved) this.confirm = true; else this.start();
