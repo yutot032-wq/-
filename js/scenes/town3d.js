@@ -7,7 +7,7 @@ import { FULL, W } from '../screen.js';
 import { CONFIG } from '../../data/config.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
-import { timeOfDay } from '../state.js';
+import { bump, timeOfDay } from '../state.js';
 import { activityAt, canBuild, canPlace, cellAt, production, sizeOf, townSize, unlockText } from '../townLogic.js';
 import { drawItem, panel, text } from '../draw.js';
 import { ui } from '../ui.js';
@@ -50,6 +50,9 @@ export class Town3DScene extends TownScene {
     this.tappedT = 0;
     this.yawTo = null; // 「90度回す」「視点を戻す」で動いている途中の向き
     this.camTo = null;
+    this.photo = false; // 写真モード（ボタンや文字を消して、視点だけ動かせる）
+    this.flash = 0; // 撮った瞬間の白い光
+    this.lastPhoto = null; // 最後に撮った写真の大きさなど（動作確認用）
     this.planWalkers();
     if (!webglOk()) { this.fallback(); return; }
     import('../town3d/view.js').then(({ TownView }) => {
@@ -96,6 +99,7 @@ export class Town3DScene extends TownScene {
   }
   update(dt) {
     super.update(dt);
+    if (this.flash > 0) this.flash -= dt;
     if (this.tappedT > 0) this.tappedT -= dt;
     const v = this.view;
     if (!v) return;
@@ -147,7 +151,7 @@ export class Town3DScene extends TownScene {
     this.hover = this.view && y > 60 ? this.toGrid(x, y) : null;
   }
   onTap(x, y) {
-    if (!this.view) return;
+    if (!this.view || this.photo) return;
     const st = this.game.state;
     const g = this.toGrid(x, y);
     if (this.mode === 'view') {
@@ -171,6 +175,66 @@ export class Town3DScene extends TownScene {
       : canPlace(st, def, a.x, a.y, this.selected);
     const rot = this.mode === 'build' ? this.buildRot : this.selected.rot;
     return { x: a.x, y: a.y, w: def.size || 1, h: def.size || 1, c: ok ? MARK.ok : MARK.bad, front: def.kind === 'ground' ? null : frontMark(a.x, a.y, def.size || 1, rot) };
+  }
+
+  // 写真を撮る: いまの視点の街だけを絵にして、隅に小さく題名を入れ、保存する。
+  // スマホで、端末の共有の仕組み（写真に保存・ほかのアプリへ送る）が使えるときは、それを開く。使えなければ、画像を端末に落とす。
+  shoot() {
+    const v = this.view;
+    if (!v) return;
+    const game = this.game;
+    const w = 1920;
+    const h = Math.round((w * H) / FULL.w);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d');
+    g.drawImage(v.render(w, h), 0, 0, w, h);
+    const size = Math.round(h * 0.024);
+    g.font = `bold ${size}px "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif`;
+    g.textAlign = 'right';
+    g.textBaseline = 'alphabetic';
+    g.lineJoin = 'round';
+    g.lineWidth = size * 0.22;
+    g.strokeStyle = 'rgba(20,14,34,0.6)';
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    const name = game.state.townName && game.state.townName !== CONFIG.title ? `${game.state.townName}　${CONFIG.title}` : CONFIG.title;
+    g.strokeText(name, w - size * 0.8, h - size * 0.8);
+    g.fillText(name, w - size * 0.8, h - size * 0.8);
+    this.flash = 0.35;
+    game.sfx('item');
+    bump(game.state, 'photos');
+    game.save();
+    const d = new Date();
+    const file = `mikakunin-daitoshi-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}.png`;
+    this.lastPhoto = { w, h, file, canvas: c, how: null };
+    const download = (blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = file;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      this.lastPhoto.how = 'download';
+      game.toast('写真を保存しました');
+    };
+    c.toBlob(async (blob) => {
+      if (!blob) { game.toast('写真を作れませんでした'); return; }
+      this.lastPhoto.bytes = blob.size;
+      const touch = matchMedia('(pointer: coarse)').matches;
+      try {
+        const f = new File([blob], file, { type: 'image/png' });
+        if (touch && navigator.canShare && navigator.canShare({ files: [f] })) {
+          this.lastPhoto.how = 'share';
+          await navigator.share({ files: [f], title: CONFIG.title });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // 共有の窓を閉じただけ
+      }
+      download(blob);
+    }, 'image/png');
   }
 
   // ---- 街そのものを描く（平面の街の drawWorld の置き換え）----
@@ -220,18 +284,25 @@ export class Town3DScene extends TownScene {
     } else v.train(null);
     // 光らせるマス: えらんだ建物（黄）、置こうとしている場所（置ければ緑、置けなければ赤）
     const marks = [];
-    if (this.mode === 'view' && this.selected) marks.push({ x: this.selected.x, y: this.selected.y, w: sizeOf(this.selected), h: sizeOf(this.selected), c: MARK.sel });
-    if (this.mode !== 'view') {
+    if (this.photo) { /* 写真には、えらんだ印を写さない */ } else if (this.mode === 'view' && this.selected) marks.push({ x: this.selected.x, y: this.selected.y, w: sizeOf(this.selected), h: sizeOf(this.selected), c: MARK.sel });
+    if (this.mode !== 'view' && !this.photo) {
       const m = this.spot(this.tappedT > 0 ? this.tapped : this.hover);
       if (m) marks.push(m);
       if (m && m.front) marks.push(m.front);
     }
-    if (this.mode === 'view' && this.selected && BUILDING_BY_ID[this.selected.type].kind !== 'ground') marks.push(frontMark(this.selected.x, this.selected.y, sizeOf(this.selected), this.selected.rot));
+    if (!this.photo && this.mode === 'view' && this.selected && BUILDING_BY_ID[this.selected.type].kind !== 'ground') marks.push(frontMark(this.selected.x, this.selected.y, sizeOf(this.selected), this.selected.rot));
     v.mark(marks);
     const dpr = ctx.canvas.height / H;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(v.render(Math.round(FULL.w * dpr), Math.round(H * dpr)), FULL.x, 0, FULL.w, H); // 街は、切り欠きの外側もふくめて画面いっぱいに描く
 
+    // ---- 写真モード: 街だけを見せる。右下に小さく「撮る」「もどる」だけ置く（写真には写らない）----
+    if (this.photo) {
+      if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.8, this.flash * 3)})`; ctx.fillRect(FULL.x, 0, FULL.w, H); }
+      ui.button(ctx, { x: W - 250, y: H - 76, w: 116, h: 60 }, '撮る', () => this.shoot(), { size: 22, fill: 'rgba(176,80,63,0.82)', id: '撮る' });
+      ui.button(ctx, { x: W - 126, y: H - 76, w: 110, h: 60 }, 'もどる', () => { this.photo = false; }, { size: 20, fill: 'rgba(40,32,62,0.7)', id: '写真をやめる' });
+      return;
+    }
     // ---- 街の上に重ねるもの（吹き出し・Zzz・たまった品物）。どれも常にこちらを向く ----
     for (const w of Object.values(this.walkers)) {
       if (w.inside && !w.moving) continue;
@@ -279,6 +350,7 @@ export class Town3DScene extends TownScene {
     if (free || this.mode !== 'view') {
       ui.button(ctx, { x: 12, y: 72, w: 150, h: 50 }, '90度回す', () => { this.yawTo = (Math.round(v.cam.yaw / (Math.PI / 2)) + 1) * (Math.PI / 2); }, { size: 18 });
       ui.button(ctx, { x: 12, y: 128, w: 150, h: 50 }, '視点を戻す', () => this.resetView(false), { size: 18 });
+      if (free) ui.button(ctx, { x: 12, y: 184, w: 150, h: 50 }, '写真', () => { this.photo = true; this.selected = null; game.sfx('tap'); }, { size: 18, fill: '#5a4a80' });
     }
     if (this.mode !== 'view') text(ctx, this.mode === 'build' ? '置きたい場所をタップ（緑のマスに置けます。赤は置けません）' : '移動先をタップ（緑のマスに置けます）', W / 2, 86, { size: 20, align: 'center', outline: true, maxW: W - 520 });
   }

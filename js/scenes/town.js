@@ -464,7 +464,7 @@ export class TownScene {
 
   draw(ctx) {
     this.drawWorld(ctx);
-    this.drawUI(ctx);
+    if (!this.photo) this.drawUI(ctx); // 写真モード（立体の街）では、ボタンや文字を出さない
   }
   // 街そのもの（地面・建物・住民）。立体の街は、ここだけを置き換える
   drawWorld(ctx) {
