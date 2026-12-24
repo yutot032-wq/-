@@ -11,6 +11,7 @@ import { drawBar, drawHuman, drawRoleLabel, drawIdk, panel, text, wrapText } fro
 import { ui, drawHeader } from '../ui.js';
 import { titleList } from '../titles.js';
 import { TITLES } from '../../data/titles.js';
+import { HUMAN_LORE, LORE, LORE_STEPS } from '../../data/lore.js';
 
 const H = CONFIG.screen.h;
 
@@ -20,6 +21,8 @@ export class ZukanScene {
     this.t = 0;
     this.open = null;
     this.tab = args.tab || 'idk'; // 'idk' | 'human' | 'title'
+    this.lore = false; // IDKのくわしい画面で、言い伝えを読んでいるか
+    this.openHuman = null; // くわしく見ている人間
   }
   update(dt) { this.t += dt; }
   draw(ctx) {
@@ -47,7 +50,7 @@ export class ZukanScene {
       drawBar(ctx, r.x + 30, r.y + 164, r.w - 60, 10, pct / 100, '#6fc3e8');
       text(ctx, `解明度 ${pct}%`, r.x + r.w / 2, r.y + 188, { size: 16, align: 'center', color: '#bfeaff' });
       if (o) text(ctx, '仲間', r.x + r.w - 12, r.y + 18, { size: 15, align: 'right', color: '#6fd08c' });
-      if (z.seen) ui.hit(r, () => { this.open = y.id; }, `図鑑:${y.id}`);
+      if (z.seen) ui.hit(r, () => { this.open = y.id; this.lore = false; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);
   }
@@ -67,6 +70,27 @@ export class ZukanScene {
     });
   }
 
+  // 言い伝え（data/lore.js）。解明に応じて、少しずつ読める（出会う → 仲間にする → 真の姿 → 存在進化）
+  drawLore(ctx, p, y, z, o) {
+    const lore = LORE[y.id];
+    const open = [z.seen, !!o, !!o && o.form >= 3, !!o && o.form >= 4];
+    text(ctx, '言い伝え', p.x + 40, p.y + 252, { size: 20, color: '#ffd35c' });
+    let yy = p.y + 290;
+    lore.legend.forEach((line, i) => {
+      text(ctx, open[i] ? '◆' : '◇', p.x + 48, yy, { size: 14, align: 'center', color: open[i] ? '#ffd35c' : '#6a7480' });
+      yy = wrapText(ctx, open[i] ? line : `（${LORE_STEPS[i]}）`, p.x + 66, yy, 640, 26, { size: 17, color: open[i] ? '#f4efe6' : '#6a7480' }) + 12;
+    });
+    const q = { x: p.x + 760, y: p.y + 240, w: 370, h: 340 };
+    panel(ctx, q, { fill: 'rgba(15,10,25,0.5)' });
+    text(ctx, '姿が変わると', q.x + 20, q.y + 30, { size: 18, color: '#ffd35c' });
+    let qy = q.y + 66;
+    lore.forms.forEach((line, i) => {
+      const known = !!o && o.form >= i + 2;
+      text(ctx, known ? y.forms[i + 1].name : '？？？', q.x + 20, qy, { size: 16, color: known ? (i === 2 ? '#ffd35c' : '#bfeaff') : '#6a7480', maxW: q.w - 40 });
+      qy = wrapText(ctx, known ? line : `（${i === 0 ? '第2形態' : i === 1 ? '真の姿' : '存在進化'}を見ると読める）`, q.x + 20, qy + 26, q.w - 40, 23, { size: 15, color: known ? '#f4efe6' : '#6a7480' }) + 16;
+    });
+  }
+
   // 人間の記録（出会うと載る。未発見は黒い影）
   drawHumans(ctx) {
     const st = this.game.state;
@@ -81,7 +105,26 @@ export class ZukanScene {
       drawRoleLabel(ctx, h.role, r.x + 44, r.y + 178, 15);
       wrapText(ctx, h.desc, r.x + 12, r.y + 208, r.w - 24, 19, { size: 13, color: '#d8e0e8' });
       text(ctx, `追い払った数 ${st.humans[h.id]}`, r.x + r.w / 2, r.y + 284, { size: 14, align: 'center', color: '#bfeaff' });
+      ui.hit(r, () => { this.openHuman = h.id; this.game.sfx('tap'); }, `図鑑人:${h.id}`);
     });
+    if (this.openHuman) this.drawHumanDetail(ctx, HUMANS.find((h) => h.id === this.openHuman));
+  }
+  // 人間のくわしい画面: 戦い方と、IDKの側から見た短い説明
+  drawHumanDetail(ctx, h) {
+    const st = this.game.state;
+    ui.block(ctx, 0.8);
+    const p = { x: W / 2 - 430, y: 130, w: 860, h: 460 };
+    panel(ctx, p, { fill: '#2a3340', stroke: h.boss ? '#b0503f' : 'rgba(255,255,255,0.25)' });
+    drawHuman(ctx, { id: h.id, name: h.name, color: h.color, x: p.x + 150, y: p.y + 190 + Math.sin(this.t * 2) * 3, r: 100 });
+    text(ctx, h.name, p.x + 300, p.y + 50, { size: 32 });
+    drawRoleLabel(ctx, h.role, p.x + 300, p.y + 92, 18);
+    if (h.boss) text(ctx, `ボス（${h.type}）`, p.x + 420, p.y + 92, { size: 18, color: '#ff9a8a' });
+    text(ctx, '戦い方', p.x + 300, p.y + 136, { size: 17, color: '#ffd35c' });
+    let y = wrapText(ctx, h.desc, p.x + 300, p.y + 166, p.w - 340, 26, { size: 17, color: '#d8e0e8' });
+    text(ctx, 'IDKから見ると', p.x + 300, y + 22, { size: 17, color: '#ffd35c' });
+    wrapText(ctx, HUMAN_LORE[h.id] || '', p.x + 300, y + 52, p.w - 340, 28, { size: 18, color: '#f4efe6' });
+    text(ctx, `追い払った数 ${st.humans[h.id]}`, p.x + 150, p.y + 350, { size: 17, align: 'center', color: '#bfeaff' });
+    ui.button(ctx, { x: p.x + p.w - 190, y: p.y + p.h - 74, w: 160, h: 54 }, 'とじる', () => { this.openHuman = null; }, { size: 20, id: '人間をとじる' });
   }
 
   drawDetail(ctx, id) {
@@ -93,6 +136,7 @@ export class ZukanScene {
     const p = { x: 60, y: 40, w: W - 120, h: H - 80 };
     panel(ctx, p, { fill: '#2a3340' });
     ui.button(ctx, { x: p.x + p.w - 150, y: p.y + 16, w: 130, h: 50 }, 'とじる', () => { this.open = null; }, { size: 20 });
+    ui.button(ctx, { x: p.x + p.w - 150, y: p.y + 74, w: 130, h: 50 }, this.lore ? 'きろく' : '言い伝え', () => { this.lore = !this.lore; this.game.sfx('tap'); }, { size: 19, fill: '#8a6a2a', id: '言い伝え' });
 
     // 形態
     y.forms.forEach((f, i) => {
@@ -108,6 +152,7 @@ export class ZukanScene {
     text(ctx, `解明度 ${zukanPercent(st, id)}%`, p.x + 700, p.y + 92, { size: 20, color: '#bfeaff' });
     wrapText(ctx, o ? y.description : '（仲間にすると、くわしいことがわかる）', p.x + 560, p.y + 132, 520, 26, { size: 17, color: '#d8e0e8' });
 
+    if (this.lore) { this.drawLore(ctx, p, y, z, o); return; }
     // ルール
     text(ctx, '敵として出会ったときのルール', p.x + 40, p.y + 252, { size: 20, color: '#ffd35c' });
     TRIALS[id].rules.forEach((r, i) => {
