@@ -9,7 +9,7 @@
 // img … 絵のファイル名（assets/building/{名前}.png）。同じ名前で上書きすれば、いつでも差し替わる。無ければ仮の絵。絵は下端そろえ。
 //   [[名前, 大きさ, 横の位置, 縦の位置], ...]（どれも占める範囲に対する割合）と書くと、小さい絵を並べる（森）。
 // 道・土・池・線路（kind: ground）は画像を使わず、コードで描く（となりのマスとつながって見える）。草地は何も置いていない地面。
-// room … 家の部屋の絵（assets/interior/{名前}.png）。店・施設の中の絵は assets/interior/{id}.png。
+// room … 家の部屋の絵（assets/interior/{名前}.png）。店・施設の中の絵は assets/interior/{id}.png（interiorImg があれば、その名前の絵）。
 // scale … 絵の大きさ（占める範囲に対する倍率。省くと1.1）。木や街灯は、マスより背が高い。
 // light: true … 夜に明かりがつく置き物。unique: true … 街に1軒だけ置ける。
 // 店との相性（得意・普通・苦手）で生産の速さが変わる（data/config.js の affinity、data/idk.js の shop と dislike）。
@@ -35,7 +35,8 @@ export const BUILDINGS = [
   { id: 'candy_shop', size: 2, name: '駄菓子屋', kind: 'shop', cost: 150, img: 'shop_dagashi', color: '#f0a6c8', cap: 12, food: true, products: ['candy', 'ohajiki', 'oyatsu_can'], interior: ['showcase', 'counter', 'seats'] },
   { id: 'ame_shop', size: 2, name: '飴屋', kind: 'shop', cost: 200, img: 'shop_ame', color: '#e8b040', cap: 12, food: true, products: ['bekko_ame'], interior: ['kitchen', 'counter', 'showcase'] },
   { id: 'kimono', size: 2, name: '呉服屋', kind: 'shop', cost: 200, img: 'shop_gofuku', color: '#b8a8e0', cap: 12, products: ['tanmono'], interior: ['loom', 'counter', 'shelf'] },
-  { id: 'diner', size: 2, name: '食堂', kind: 'shop', cost: 200, img: 'shop_shokudo', color: '#e8b070', cap: 12, food: true, products: ['azuki_rice', 'tomato_juice', 'can_coffee', 'hot_milk'], interior: ['kitchen', 'counter', 'seats'] },
+  { id: 'diner', size: 2, name: '食堂', kind: 'shop', cost: 200, img: 'shop_shokudo', interiorImg: 'diner_clean', // 中の絵は、短冊を無地に塗り直したもの（元の絵 interior/diner.png は残してある。tools/art/diner_clean.py）
+    color: '#e8b070', cap: 12, food: true, products: ['azuki_rice', 'tomato_juice', 'can_coffee', 'hot_milk'], interior: ['kitchen', 'counter', 'seats'] },
   { id: 'liquor', size: 2, name: '酒屋', kind: 'shop', cost: 200, img: 'shop_sakaya', color: '#9fc7e8', cap: 12, food: true, products: ['sake'], interior: ['barrels', 'counter', 'seats'] },
   { id: 'craft', size: 2, name: '手芸屋', kind: 'shop', cost: 200, img: 'shop_shugei', color: '#c9a0e0', cap: 12, products: ['decoy'], interior: ['worktable', 'counter', 'shelf'] },
   { id: 'barber', size: 2, name: '床屋', kind: 'shop', cost: 200, img: 'shop_tokoya', color: '#d8d2b0', cap: 12, products: ['pomade'], interior: ['barber_chair', 'counter', 'shelf'] },

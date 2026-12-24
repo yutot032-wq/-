@@ -159,7 +159,7 @@ export class InteriorScene {
     const guests = this.guests.slice(0, 3);
     const m = this.mode(tod, here || guests.length > 0);
     // 新しい名前（外観と同じ）の絵が無いあいだだけ、以前の名前（建物のid）の絵を使う
-    const bg = tintedImage(`assets/interior/${def.img}.png`, m, 1280) || tintedImage(`assets/interior/${cell.type}.png`, m, 1280);
+    const bg = (def.interiorImg && tintedImage(`assets/interior/${def.interiorImg}.png`, m, 1280)) || tintedImage(`assets/interior/${def.img}.png`, m, 1280) || tintedImage(`assets/interior/${cell.type}.png`, m, 1280); // interiorImg … 中の絵を別の名前のものにするとき（data/buildings.js）
     const place = !!def.enter; // 学校・牧場の小屋: 店員はいない。遊びに来た仲間だけが見える
     if (bg) {
       ctx.drawImage(bg, 0, 0, W, H);
