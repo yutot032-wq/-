@@ -53,7 +53,7 @@ function nextStage(state) {
 // 噂の出る時期。全部落としたあとは「6」（第5章クリア後に出る噂）
 const rumorChapterNow = (state) => (allCleared(state) ? CHAPTERS.length + 1 : currentChapter(state));
 // 噂に出てくるIDK（いまの章までに解放されたもの。最初の2体は1章を越えると出る）
-function rumorPool(state) {
+export function rumorPool(state) {
   const ch = rumorChapterNow(state);
   return IDKS.filter((y) => (y.rumorChapter >= 1 && y.rumorChapter <= ch) || (y.rumorChapter === 0 && ch >= 2)).map((y) => y.id);
 }

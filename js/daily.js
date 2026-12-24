@@ -36,10 +36,9 @@ export function topLevel(state) {
 export const bucketOf = (level) => (level < 10 ? 0 : level < 34 ? 1 : 2);
 export const fitKey = (id, cond, level) => `${id}:${cond}:${bucketOf(level)}`;
 
-// その日のうわさを決めて、セーブに覚えておく（1日のあいだは変わらない）。state.daily = { day, id, cond, done }
-export function ensureDaily(state, date = new Date()) {
+// その日のうわさを、いまの手持ちからえらぶ（セーブには書かない）
+function pickDaily(state, date) {
   const day = dayKey(date);
-  if (state.daily && state.daily.day === day && state.idk[state.daily.id]) return state.daily;
   const h = hash(day);
   const owned = IDKS.map((y) => y.id).filter((id) => state.idk[id]);
   const id = owned[h % owned.length];
@@ -48,8 +47,23 @@ export function ensureDaily(state, date = new Date()) {
   // 検証で勝率が合わせられた条件だけを出す。速攻役だけの日は、速攻役が2体以上いるときだけ
   const conds = DAILY_CONDS.filter((c) => DAILY_FIT[fitKey(id, c.id, level)] != null && (c.id !== 'fastOnly' || fast >= 2));
   const cond = conds.length ? conds[(h >>> 9) % conds.length].id : 'noItems';
-  state.daily = { day, id, cond, done: false };
+  return { day, id, cond, done: false };
+}
+// その日のうわさを決めて、セーブに覚えておく（1日のあいだは変わらない）。state.daily = { day, id, cond, done }
+// ホームの「このあと」で予告した「あしたのうわさ」（state.dailyNext）があれば、そのとおりにする
+export function ensureDaily(state, date = new Date()) {
+  const day = dayKey(date);
+  if (state.daily && state.daily.day === day && state.idk[state.daily.id]) return state.daily;
+  const next = state.dailyNext;
+  state.daily = next && next.day === day && state.idk[next.id] ? { ...next, done: false } : pickDaily(state, date);
   return state.daily;
+}
+// あしたのうわさ（予告）。一度決めたら覚えておき、あしたはそのとおりに出す
+export function tomorrowDaily(state, date = new Date()) {
+  const t = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 12);
+  const day = dayKey(t);
+  if (!state.dailyNext || state.dailyNext.day !== day || !state.idk[state.dailyNext.id]) state.dailyNext = pickDaily(state, t);
+  return state.dailyNext;
 }
 // まだ今日のうわさに勝っていないか
 export const dailyOpen = (state, date = new Date()) => !ensureDaily(state, date).done;

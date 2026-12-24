@@ -3,7 +3,7 @@ import { FULL, W } from '../screen.js';
 import { CONFIG } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { CHAPTERS } from '../../data/stages.js';
-import { IDK_LINES, TUTORIAL } from '../../data/text.js';
+import { IDK_LINES, SOON, TUTORIAL } from '../../data/text.js';
 import { TIME_NAMES, formCheck, idkName, ownedIds, timeOfDay } from '../state.js';
 import { pendingStock, tickTown } from '../townLogic.js';
 import { allCleared, currentChapter, ensureRumors, nextStep } from '../progress.js';
@@ -12,6 +12,7 @@ import { ui, drawDialog, drawOrbs } from '../ui.js';
 import { dailyOpen } from '../daily.js';
 import { requestList } from '../requests.js';
 import { nearestTitle } from '../titles.js';
+import { upcoming } from '../upcoming.js';
 
 const H = CONFIG.screen.h;
 const GROUND = 560;
@@ -31,7 +32,7 @@ export class HomeScene {
   // ヒントとお知らせの印は、1秒に1回だけ調べる（毎フレーム調べ直さない）
   refresh() {
     const st = this.game.state;
-    this.info = { near: nearestTitle(st), daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0 || requestList(st).length > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
+    this.info = { soon: upcoming(st), near: nearestTitle(st), daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0 || requestList(st).length > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
     this.infoT = 1;
   }
   update(dt) {
@@ -256,7 +257,7 @@ export class HomeScene {
     drawOrbs(ctx, st.orbs, W - 20, 31);
 
     // ---- ボタン ----
-    const { canForm, stock, next, daily, near } = this.info;
+    const { canForm, stock, next, daily, near, soon } = this.info;
     const bx = W - 450; // ボタンは画面の右端から
     this.fancy(ctx, { x: bx, y: 76, w: 420, h: 100 }, '仲間を探す', '風のうわさをたどる', ['#6f9a52', '#35542c'], () => game.go('rumor'), { size: 36, badge: st.rumorsNew || daily });
     this.fancy(ctx, { x: bx, y: 186, w: 420, h: 100 }, '人間を攻める', '暮らしを返してもらいに', ['#c95a44', '#6a2622'], () => game.go('map'), { size: 36, enabled: game.hasScene('map') });
@@ -281,6 +282,18 @@ export class HomeScene {
     text(ctx, next.text, hint.x + 22, hint.y + 43, { size: 21, maxW: hint.w - 76 });
     text(ctx, '›', hint.x + hint.w - 26, hint.y + hint.h / 2, { size: 36, align: 'center', color: `rgba(255,225,150,${0.6 + 0.4 * Math.sin(t * 3)})` });
     ui.hit(hint, () => game.go(next.scene, next.args), 'つぎにやること', true);
+
+    // このあと（近いうちに起きることを、近い順に3件まで）
+    {
+      const sp = { x: 20, y: 72, w: 470, h: 40 + Math.max(1, soon.length) * 27 };
+      panel(ctx, sp, { fill: 'rgba(15,10,25,0.72)', stroke: 'rgba(191,234,255,0.35)', radius: 10 });
+      text(ctx, SOON.title, sp.x + 16, sp.y + 20, { size: 14, color: '#9fe0ff' });
+      if (!soon.length) text(ctx, SOON.none, sp.x + 16, sp.y + 48, { size: 16, bold: false, color: '#c9c0da', maxW: sp.w - 30 });
+      soon.forEach((e, i) => {
+        text(ctx, '・', sp.x + 20, sp.y + 48 + i * 27, { size: 16, align: 'center', color: '#9fe0ff' });
+        text(ctx, e.text, sp.x + 32, sp.y + 48 + i * 27, { size: 16, bold: false, maxW: sp.w - 46 });
+      });
+    }
 
     // もうすこし（いちばん近い称号を1つ。タップで称号の一覧へ）
     if (near) {
