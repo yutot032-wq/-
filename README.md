@@ -63,6 +63,8 @@ node tools/sim.mjs                     # 腕試しを「ルールを3つ守る�
 ```
 tools/check.sh                # 画面を自動操作して、腕試し・侵攻・街・育成の流れを確かめる（要: 上の http.server と Chrome）
 tools/check.sh new5.js        # 追加の5体が、図鑑・編成・育成・ホーム・家の中・街・腕試しに出るかを確かめる
+tools/check.sh evolve.js ushi.js  # 存在進化（条件・確認・演出・絵）と、以前のセーブの読み込み・丑三つの侵攻
+tools/check.sh rotate.js      # 建物の向きと、入口で住民が揺れないこと
 tools/check.sh full.js        # 新規開始から侵攻までの通し確認（冒頭→最初の戦闘→噂→調査→腕試し→街→生産→育成→形態変化→侵攻→セーブ）
 tools/shots.sh                # 主な画面を、PC（1280×720）とスマホ横持ち（844×390）の大きさで screenshots/ に保存する
 tools/shot.sh 出力先 trial.js home   # 途中の画面を画像にする
@@ -182,3 +184,11 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - 新しい能力（踏みとどまり、復活、攻撃のたびに強くなる、交互の弾、最後の一撃、眠り）は `js/battle.js`、新しいルールの種類5つは `js/rules.js`。
 - 好物5つのアイコンは `node tools/art/items.mjs`、家具23個の絵は `node tools/art/furniture2.mjs` で作り直せる。
 - 確認: `tools/check.sh new5.js` / `node tools/sim.mjs`（腕試し15種を、ルールを3つ守る遊び方で）/ `node tools/balance.mjs`。
+
+## 存在進化＝第4形態（追加仕様03）
+
+- 条件と倍率: `data/config.js` の `growth.form4Level`（40）/ `form4Need`（20体）/ `form4Mul`。IDKごとの能力と倍率は `data/idk.js` の `forms[3]`。
+- 仮の名前3体の第4形態も `data/names.js`（`form4`）。
+- 絵: `assets/idk/{id}_4.png`。河童は仮の絵（`python3 tools/art/kappa4_temp.py` で作ったもの）。本物が届いたら同じ名前で上書きする。
+- 深夜・丑三つの侵攻の強さと決まり: `data/stages.js`（`NIGHT_EARLY` / `NIGHT_SAME` / `NIGHT_REPEAT` / `USHI_*`）。
+- 確認: `node tools/form4test.mjs --n=100`（能力の決まり、深夜・丑三つでの勝率、ハメ、1種類だけの編成、コスト帯の開き）。`--fit` で第4形態の倍率を合わせ込む。結果は `docs/バランス検証_追加仕様03.md`。
