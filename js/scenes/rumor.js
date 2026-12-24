@@ -5,7 +5,7 @@ import { TRIALS } from '../../data/trials.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
-import { ensureRumors, refreshRumors } from '../progress.js';
+import { applyNothingResult, ensureRumors, refreshRumors } from '../progress.js';
 import { TIME_NAMES, timeOfDay, idkName, zukanEntry } from '../state.js';
 import { drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
@@ -103,6 +103,21 @@ export class RumorScene {
     if (this.selected) this.drawDetail(ctx, this.selected);
   }
 
+  // 調査を省いて、すぐ始める。うわさがガセなら、その結果になる（何も出ない／人間の待ち伏せ）
+  quick(r) {
+    const game = this.game;
+    const st = game.state;
+    if (r.truth === 'real') {
+      zukanEntry(st, r.idkId).seen = true;
+      game.go('battle', { mode: 'trial', rumor: r, bossId: r.idkId });
+    } else if (r.truth === 'ambush') game.go('battle', { mode: 'invasion', stageId: `ambush-${r.chapter}` });
+    else {
+      const summary = applyNothingResult(st, r);
+      game.save();
+      game.go('result', summary);
+    }
+  }
+
   // 出発前の確認
   drawDetail(ctx, r) {
     const game = this.game;
@@ -143,6 +158,17 @@ export class RumorScene {
     });
     if (!tools.length) text(ctx, r.cond === 'noItems' ? '（今日は使えない）' : '（なにも積んでいない）', p.x + 500, p.y + 345, { size: 18, color: '#c9c0da', bold: false });
 
+    // 3回仲間にした相手は、調査を省いてすぐ腕試しができる（ルールは3つとも開示済み）
+    const quick = !r.daily && z.befriended >= CONFIG.rumor.quickAfter;
+    if (quick) {
+      z.rules = [true, true, true];
+      text(ctx, `${y.name}は、もう${z.befriended}回仲間にした。調査を省いて、すぐ腕試しができる（ルールは3つともわかっている）`, W / 2, p.y + 440, { size: 16, align: 'center', bold: false, color: '#9fe0ff', maxW: p.w - 60 });
+      ui.button(ctx, { x: p.x + 40, y: p.y + 480, w: 190, h: 74 }, 'やめる', () => { this.selected = null; }, { size: 22 });
+      ui.button(ctx, { x: p.x + 244, y: p.y + 480, w: 190, h: 74 }, '編成を変える', () => game.go('formation', { returnTo: 'rumor' }), { size: 20, fill: '#5a4a80' });
+      ui.button(ctx, { x: p.x + 448, y: p.y + 480, w: 190, h: 74 }, '調べに行く', () => game.go('investigate', { rumor: r }), { size: 22, fill: '#7a5a48', id: '出発' });
+      ui.button(ctx, { x: p.x + 652, y: p.y + 480, w: 208, h: 74 }, 'すぐ腕試し', () => this.quick(r), { size: 24, fill: '#b0503f' });
+      return;
+    }
     ui.button(ctx, { x: p.x + 40, y: p.y + 480, w: 250, h: 74 }, 'やめる', () => { this.selected = null; }, { size: 24 });
     ui.button(ctx, { x: p.x + 325, y: p.y + 480, w: 250, h: 74 }, '編成を変える', () => game.go('formation', { returnTo: 'rumor' }), { size: 24, fill: '#5a4a80' });
     ui.button(ctx, { x: p.x + 610, y: p.y + 480, w: 250, h: 74 }, '出発', () => {

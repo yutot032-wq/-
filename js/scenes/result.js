@@ -93,7 +93,10 @@ export class ResultScene {
       this.reward(ctx, s.orbs, 490);
       this.evidence(ctx, s, 540);
     }
-    ui.button(ctx, { x: W / 2 - 170, y: 610, w: 340, h: 76 }, 'ホームへ', () => this.next(), { size: 28, fill: '#5a4a80' });
+    // 「もう一度」: 同じ戦いを、すぐやり直す（章の終わりの紙芝居があるときは出さない）
+    const again = s.again && !s.chapterDone ? s.again : null;
+    if (again) ui.button(ctx, { x: W / 2 - 350, y: 610, w: 340, h: 76 }, 'もう一度', () => this.game.go('battle', again), { size: 28, fill: '#b0503f' });
+    ui.button(ctx, { x: again ? W / 2 + 10 : W / 2 - 170, y: 610, w: 340, h: 76 }, 'ホームへ', () => this.next(), { size: 28, fill: '#5a4a80' });
   }
   reward(ctx, orbs, y, note = '') {
     text(ctx, '報酬', W / 2 - 150, y, { size: 22, color: '#c9c0da' });

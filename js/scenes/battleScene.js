@@ -109,6 +109,9 @@ export class BattleScene {
   finish() {
     const st = this.game.state;
     const summary = this.mode === 'trial' ? applyTrialResult(st, this.battle, this.rumor) : applyInvasionResult(st, this.battle, this.stage);
+    // 結果画面の「もう一度」: 侵攻はいつでも。腕試しは、3回仲間にした相手だけ（調査を省ける相手）。今日のうわさは、まだ勝っていないあいだ
+    if (this.mode === 'invasion') { if (!this.stage.ambush) summary.again = { mode: 'invasion', stageId: this.stage.id }; }
+    else if (this.rumor.daily ? !(st.daily && st.daily.done) : zukanEntry(st, this.bossId).befriended >= CONFIG.rumor.quickAfter) summary.again = { mode: 'trial', rumor: this.rumor, bossId: this.bossId };
     this.game.save();
     this.game.go('result', summary);
   }
@@ -480,7 +483,7 @@ export class BattleScene {
     text(ctx, b.enraged ? '敵が強化中' : `敵の強化まで ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 70, 44, { size: 14, bold: false, color: left < 60 ? '#ff9a8a' : '#c9c0da' });
     text(ctx, b.statusText(), 660, 30, { size: 18, align: 'center', color: b.bossSpawned || b.enraged ? '#ffb0a0' : '#f3e3b0', maxW: 640 });
     ui.button(ctx, HOME_BTN, 'ホーム', () => this.retreat(), { size: 18, fill: '#5a4a80' });
-    ui.button(ctx, SPEED_BTN, this.speed === 1 ? '速さ×1' : '速さ×2', () => { this.speed = this.speed === 1 ? 2 : 1; }, { size: 18, fill: this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' });
+    ui.button(ctx, SPEED_BTN, `速さ×${this.speed}`, () => { this.speed = (this.speed % 3) + 1; }, { size: 18, fill: this.speed === 3 ? '#a04a6a' : this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' }); // 1倍 → 2倍 → 3倍 → 1倍
     ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
     if (this.dailyCond) {
       panel(ctx, { x: 990, y: 62, w: 282, h: 30 }, { fill: 'rgba(60,20,30,0.85)', stroke: '#ff9a8a', radius: 15 });

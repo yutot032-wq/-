@@ -5,7 +5,7 @@ import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
 import { mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
-import { drawBadge, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
+import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -223,6 +223,16 @@ export class TrainingScene {
       ctx.beginPath();
       ctx.arc(p.x + 130, p.y + 140, 130 * (1.6 - this.flash), 0, Math.PI * 2);
       ctx.fill();
+    }
+    // 存在進化までの進み具合（レベルと、あと何体）
+    if (o.form < 4 && def.forms[3]) {
+      const bx = p.x + 30;
+      const need = Math.max(0, G.form4Need - spareCount(o));
+      text(ctx, o.form < 3 ? '存在進化まで（まず真の姿に）' : '存在進化まで', bx, p.y + 240, { size: 13, color: '#ffd35c' });
+      text(ctx, `レベル ${Math.min(o.level, G.form4Level)} / ${G.form4Level}`, bx, p.y + 259, { size: 13, bold: false, color: o.level >= G.form4Level ? '#6fd08c' : '#f4efe6' });
+      drawBar(ctx, bx + 104, p.y + 254, 110, 8, o.level / G.form4Level, '#6fc3e8');
+      text(ctx, need ? `同じ仲間 あと${need}体` : '同じ仲間 そろった', bx, p.y + 277, { size: 13, bold: false, color: need ? '#f4efe6' : '#6fd08c' });
+      drawBar(ctx, bx + 104, p.y + 272, 110, 8, spareCount(o) / G.form4Need, '#ffd35c');
     }
     text(ctx, u.name, p.x + 260, p.y + 44, { size: 30, maxW: 530 });
     drawRoleLabel(ctx, def.role, p.x + 260, p.y + 84, 18);

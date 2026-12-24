@@ -96,6 +96,7 @@ export const CONFIG = {
     nothingOrbs: 15, // ガセだったときの手間賃
     residentWeight: 2, // 住民が呼ぶ噂の出やすさの上乗せ
     ambushChance: 0.5, // ガセのうち「人間の待ち伏せ」になる割合
+    quickAfter: 3, // 同じIDKをこの回数仲間にすると、調査を省いてすぐ腕試しができる（ルールは3つとも開示）
   },
   investigate: {
     spots: 5,
