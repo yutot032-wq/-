@@ -171,8 +171,10 @@ export function buildUnit(id, o) {
   const f = formDef(def, o.form);
   let mul = levelMul(o.level) * (FIT.idk[id] ?? 1);
   if (o.form >= 2) mul *= g.form2Mul;
-  if (o.form >= 3) mul *= f.statMul ?? g.form3Mul;
-  mul *= 1 + g.dupBonus * Math.min(g.dupMax, (o.count || 1) - 1);
+  if (o.form >= 3) mul *= def.forms[2].statMul ?? g.form3Mul;
+  if (o.form >= 4) mul *= f.statMul ?? g.form4Mul;
+  // 存在進化で素材にした仲間のぶんは、重なりの伸びとして残る（進化で弱くならないように）
+  mul *= 1 + g.dupBonus * (o.form >= 4 ? g.dupMax : Math.min(g.dupMax, (o.count || 1) - 1));
   const third = o.form >= 3;
   return {
     ...def,
@@ -194,6 +196,18 @@ export function unitDef(state, id) {
 export function ownedIds(state) {
   return IDKS.map((y) => y.id).filter((id) => state.idk[id]);
 }
+// 本人のほかに持っている、同じ種類の仲間の数
+export const spareCount = (o) => Math.max(0, (o.count || 1) - 1);
+// 存在進化（第4形態）。素材の仲間を消して、本人を第4形態にする。できなければ false。
+// 同じ種類の仲間は「数」だけで持っているので（1体ずつのレベル・家・店は無い）、街に住み、編成に入り、レベルを持つのは残る本人だけ。
+export function evolve(state, id) {
+  const chk = formCheck(state, id);
+  if (!chk.ok || chk.next !== 4) return false;
+  const o = state.idk[id];
+  o.count -= CONFIG.growth.form4Need;
+  o.form = 4;
+  return true;
+}
 // 形態を解放できるか。できないときは理由を返す。
 export function formCheck(state, id) {
   const def = IDK_BY_ID[id];
@@ -213,7 +227,15 @@ export function formCheck(state, id) {
     if (!lacks.length) return { ok: true, next: 3 };
     return { ok: false, next: 3, reason: `足りないもの: ${lacks.join('・')}` };
   }
-  return { ok: false, reason: 'これが真の姿' };
+  if (o.form === 3 && def.forms[3]) {
+    // 存在進化: レベルと、本人のほかに同じ種類の仲間（素材として消える）
+    const lacks = [];
+    if (o.level < g.form4Level) lacks.push(`レベル${g.form4Level}`);
+    if (spareCount(o) < g.form4Need) lacks.push(`同じ仲間${g.form4Need}体`);
+    if (!lacks.length) return { ok: true, next: 4 };
+    return { ok: false, next: 4, reason: `足りないもの: ${lacks.join('・')}` };
+  }
+  return { ok: false, reason: o.form >= 4 ? 'うわさではなくなった姿' : 'これが真の姿' };
 }
 
 // ---- 持ち物 ----
@@ -255,6 +277,7 @@ export function zukanItems(state, id) {
     { label: '仲間にした', done: !!o },
     { label: '第2形態を見た', done: !!o && o.form >= 2 },
     { label: '真の姿を見た', done: !!o && o.form >= 3 },
+    { label: '存在進化を見た', done: !!o && o.form >= 4 },
   ];
 }
 export function zukanPercent(state, id) {

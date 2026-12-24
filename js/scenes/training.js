@@ -4,12 +4,13 @@ import { CONFIG, levelCost } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
-import { addEvidence, addItem, carInfo, formCheck, formDef, nextCar, ownedIds, unitDef, idkName } from '../state.js';
+import { addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
 import { drawBadge, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const H = CONFIG.screen.h;
 const G = CONFIG.growth;
+const EVO_TIME = 3; // 存在進化の演出の長さ（秒）
 
 export class TrainingScene {
   constructor(game) {
@@ -17,10 +18,13 @@ export class TrainingScene {
     this.t = 0;
     this.focus = game.state.party[0];
     this.flash = 0; // 形態変化の演出
+    this.evo = null; // 存在進化の確認 { id, step }（2回押して決める）
+    this.anim = null; // 存在進化の演出 { id, t }
   }
   update(dt) {
     this.t += dt;
     if (this.flash > 0) this.flash -= dt;
+    if (this.anim && (this.anim.t += dt) >= EVO_TIME + 1.6) this.anim = null;
   }
   levelUp(id) {
     const st = this.game.state;
@@ -49,6 +53,7 @@ export class TrainingScene {
     if (!chk.ok) return;
     const def = IDK_BY_ID[id];
     const o = st.idk[id];
+    if (chk.next === 4) { this.evo = { id, step: 1 }; this.game.sfx('tap'); return; } // 存在進化は取り消せないので、確認を2回はさむ
     if (chk.next === 3) {
       const req = def.forms[2].require;
       for (const [ev, n] of Object.entries(req.evidence)) addEvidence(st, ev, -n);
@@ -60,7 +65,107 @@ export class TrainingScene {
     this.game.sfx('level_up');
     this.game.save();
   }
+  // 存在進化を実行する（素材の仲間が消え、本人が第4形態になる）
+  doEvolve(id) {
+    const st = this.game.state;
+    this.evo = null;
+    if (!evolve(st, id)) return;
+    this.anim = { id, t: 0 };
+    this.game.sfx('level_up');
+    this.game.save();
+  }
   draw(ctx) {
+    this.drawMain(ctx);
+    if (this.evo) this.drawEvoConfirm(ctx);
+    if (this.anim) this.drawEvoAnim(ctx);
+  }
+  // 確認の窓: 残るIDKと、いなくなる数をはっきり出す。1回目「進化させる」→ 2回目「本当に進化させる」
+  drawEvoConfirm(ctx) {
+    const game = this.game;
+    const st = game.state;
+    const { id, step } = this.evo;
+    const def = IDK_BY_ID[id];
+    const o = st.idk[id];
+    const now = unitDef(st, id);
+    const after = buildUnit(id, { ...o, form: 4, count: o.count - G.form4Need });
+    ui.block(ctx, 0.82);
+    const r = { x: W / 2 - 400, y: 96, w: 800, h: 540 };
+    panel(ctx, r, { fill: '#2a2438', stroke: '#ffd35c' });
+    text(ctx, '存在進化', W / 2, r.y + 40, { size: 30, align: 'center', color: '#ffd35c' });
+    // 残るIDK
+    const a = { x: r.x + 30, y: r.y + 76, w: 360, h: 250 };
+    panel(ctx, a, { fill: '#1f2f26', stroke: '#6fd08c' });
+    text(ctx, '残るIDK（進化する）', a.x + a.w / 2, a.y + 26, { size: 20, align: 'center', color: '#6fd08c' });
+    drawIdk(ctx, { id, form: o.form, name: now.name, color: def.color, x: a.x + 84, y: a.y + 120, r: 56 });
+    text(ctx, '→', a.x + 180, a.y + 120, { size: 34, align: 'center', color: '#ffd35c' });
+    drawIdk(ctx, { id, form: 4, name: after.name, color: def.color, x: a.x + 276, y: a.y + 120, r: 56, silhouette: true });
+    text(ctx, `${now.name}　Lv${o.level}`, a.x + a.w / 2, a.y + 204, { size: 18, align: 'center', maxW: a.w - 20 });
+    text(ctx, 'レベル・家・店・編成はそのまま', a.x + a.w / 2, a.y + 230, { size: 14, align: 'center', bold: false, color: '#c9c0da' });
+    // いなくなる数
+    const b = { x: r.x + 410, y: r.y + 76, w: 360, h: 250 };
+    panel(ctx, b, { fill: '#3a2226', stroke: '#ff9a8a' });
+    text(ctx, 'いなくなる仲間（素材）', b.x + b.w / 2, b.y + 26, { size: 20, align: 'center', color: '#ff9a8a' });
+    for (let i = 0; i < G.form4Need; i++) drawIdk(ctx, { id, form: 1, name: def.name, color: def.color, x: b.x + 36 + (i % 10) * 32, y: b.y + 76 + Math.floor(i / 10) * 44, r: 15, silhouette: true });
+    text(ctx, `${def.name} ×${G.form4Need}体`, b.x + b.w / 2, b.y + 170, { size: 26, align: 'center', color: '#ffb0a0' });
+    text(ctx, `同じ仲間の数: ${spareCount(o)}体 → ${spareCount(o) - G.form4Need}体`, b.x + b.w / 2, b.y + 204, { size: 16, align: 'center', bold: false });
+    text(ctx, '家や店にいるのは残る本人だけ（素材は街にいない）', b.x + b.w / 2, b.y + 230, { size: 13, align: 'center', bold: false, color: '#c9c0da', maxW: b.w - 16 });
+    text(ctx, `体力 ${now.hp} → ${after.hp}　攻撃 ${now.atk} → ${after.atk}`, W / 2, r.y + 356, { size: 20, align: 'center', color: '#9fe0ff' });
+    wrapText(ctx, `「${after.name}」: ${after.abilityText}`, W / 2, r.y + 388, r.w - 80, 24, { size: 17, align: 'center', color: '#ffd35c' });
+    text(ctx, step === 1 ? '取り消しはできません。' : 'もう一度押すと、進化します。取り消しはできません。', W / 2, r.y + 446, { size: 17, align: 'center', color: step === 1 ? '#c9c0da' : '#ff9a8a' });
+    if (step === 1) ui.button(ctx, { x: r.x + 90, y: r.y + 468, w: 300, h: 56 }, '進化させる', () => { this.evo.step = 2; game.sfx('tap'); }, { size: 22, fill: '#8a6a2a', id: '進化させる' });
+    else ui.button(ctx, { x: r.x + 90, y: r.y + 468, w: 300, h: 56 }, `本当に進化させる（${G.form4Need}体が消える）`, () => this.doEvolve(id), { size: 18, fill: '#b0503f', id: '本当に進化させる' });
+    ui.button(ctx, { x: r.x + 410, y: r.y + 468, w: 300, h: 56 }, 'やめる', () => { this.evo = null; }, { size: 22, id: '進化をやめる' });
+  }
+  // 進化の演出（約3秒。タップで飛ばせる）: 暗くなり、20体の影が1体に集まり、金の輪が広がって新しい姿が現れる
+  drawEvoAnim(ctx) {
+    const st = this.game.state;
+    const { id, t } = this.anim;
+    const def = IDK_BY_ID[id];
+    const name = formDef(def, 4).name;
+    const cx = W / 2;
+    const cy = 330;
+    ctx.fillStyle = `rgba(6,4,14,${Math.min(0.94, t * 3)})`;
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => { if (this.anim.t < EVO_TIME) this.anim.t = EVO_TIME; else this.anim = null; }, '演出を飛ばす', true);
+    const gather = Math.min(1, t / 1.6); // 影が集まる
+    if (gather < 1) {
+      const e = gather * gather;
+      for (let i = 0; i < G.form4Need; i++) {
+        const ang = (i / G.form4Need) * Math.PI * 2 + t * 1.5;
+        const d = (1 - e) * (300 + (i % 3) * 60);
+        ctx.globalAlpha = 0.9;
+        drawIdk(ctx, { id, form: 1, name: def.name, color: def.color, x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d * 0.6, r: 26 * (1 - e * 0.5), silhouette: true });
+      }
+      ctx.globalAlpha = 1;
+      drawIdk(ctx, { id, form: 3, name: def.name, color: def.color, x: cx, y: cy, r: 80 });
+    } else {
+      const k = Math.min(1, (t - 1.6) / 1.4); // 金の輪が広がる
+      for (let i = 0; i < 3; i++) {
+        const rr = (k * 620 + i * 70) * (1 - i * 0.15);
+        ctx.strokeStyle = `rgba(255,211,92,${Math.max(0, 0.9 - k * 0.8)})`;
+        ctx.lineWidth = 10 - i * 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 260);
+      glow.addColorStop(0, `rgba(255,236,160,${0.75 * (1 - k * 0.6)})`);
+      glow.addColorStop(1, 'rgba(255,236,160,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - 260, cy - 260, 520, 520);
+      if (k < 0.25) {
+        ctx.fillStyle = `rgba(255,250,230,${1 - k * 4})`;
+        ctx.fillRect(FULL.x, 0, FULL.w, H);
+      }
+      drawIdk(ctx, { id, form: 4, name, color: def.color, x: cx, y: cy + Math.sin(t * 2) * 4, r: 60 + 40 * Math.min(1, k * 2) });
+      if (k > 0.35) {
+        text(ctx, name, cx, cy + 190, { size: 40, align: 'center', color: '#ffd35c', outline: true });
+        text(ctx, fill(SHORT.form4, { name: def.name }), cx, cy + 240, { size: 24, align: 'center' });
+      }
+    }
+    text(ctx, t < EVO_TIME ? 'タップで飛ばす' : 'タップでとじる', cx, H - 40, { size: 16, align: 'center', color: '#8f88a8', bold: false });
+  }
+  drawMain(ctx) {
     const game = this.game;
     const st = game.state;
     ctx.fillStyle = '#221c30';
@@ -120,7 +225,7 @@ export class TrainingScene {
     }
     text(ctx, u.name, p.x + 260, p.y + 44, { size: 30, maxW: 530 });
     drawRoleLabel(ctx, def.role, p.x + 260, p.y + 84, 18);
-    text(ctx, `第${o.form}形態${o.count > 1 ? `　重なり ${o.count}体（能力+${Math.round(G.dupBonus * Math.min(G.dupMax, o.count - 1) * 100)}%）` : ''}`, p.x + 380, p.y + 84, { size: 16, bold: false, color: '#c9c0da' });
+    text(ctx, `第${o.form}形態${o.form >= 4 ? `（存在進化）　取り込んだ仲間のぶん 能力+${Math.round(G.dupBonus * G.dupMax * 100)}%` : o.count > 1 ? `　重なり ${o.count}体（能力+${Math.round(G.dupBonus * Math.min(G.dupMax, o.count - 1) * 100)}%）` : ''}`, p.x + 380, p.y + 84, { size: 16, bold: false, color: '#c9c0da' });
     text(ctx, `レベル ${o.level} / ${G.maxLevel}`, p.x + 260, p.y + 126, { size: 26, color: '#9fe0ff' });
     text(ctx, `体力 ${u.hp}　攻撃 ${u.atk}`, p.x + 260, p.y + 166, { size: 22 });
     text(ctx, `霊力 ${u.cost}　再出撃 ${u.redeploy}秒　攻撃間隔 ${u.interval}秒`, p.x + 260, p.y + 198, { size: 17, bold: false, color: '#c9c0da' });
@@ -156,11 +261,17 @@ export class TrainingScene {
       text(ctx, `Lv ${o.level}/${G.form3Level}`, q.x + 20, q.y + 128, { size: 15, color: o.level >= G.form3Level ? '#6fd08c' : '#ff9a8a' });
       need(food.name, have, f3.require.food, def.food, q.x + 110, q.y + 128);
       text(ctx, '証拠は、調査・腕試し・侵攻（とくに研究所）で取り返せる', q.x + 20, q.y + 162, { size: 13, bold: false, color: '#c9c0da', maxW: q.w - 340 });
+    } else if (o.form === 3 && def.forms[3]) {
+      const f4 = def.forms[3];
+      text(ctx, `存在進化「${f4.name}」: ${f4.abilityText}（体力・攻撃 ×${G.form4Mul}）`, q.x + 20, q.y + 60, { size: 16, bold: false, maxW: q.w - 40 });
+      text(ctx, `Lv ${o.level}/${G.form4Level}`, q.x + 20, q.y + 96, { size: 16, color: o.level >= G.form4Level ? '#6fd08c' : '#ff9a8a' });
+      text(ctx, `同じ仲間 ${spareCount(o)}/${G.form4Need}体（本人とは別に。進化で消える）`, q.x + 130, q.y + 96, { size: 16, color: spareCount(o) >= G.form4Need ? '#6fd08c' : '#ff9a8a', maxW: q.w - 160 });
+      text(ctx, '同じ仲間は、腕試しでルール3つを守って勝つたびに1体増える', q.x + 20, q.y + 132, { size: 13, bold: false, color: '#c9c0da', maxW: q.w - 340 });
     } else {
-      text(ctx, `これが真の姿。${def.forms[2].look}。`, q.x + 20, q.y + 66, { size: 18, bold: false, maxW: q.w - 40 });
+      text(ctx, o.form >= 4 ? `うわさではなくなった姿。${formDef(def, 4).look}。` : `これが真の姿。${def.forms[2].look}。`, q.x + 20, q.y + 66, { size: 18, bold: false, maxW: q.w - 40 });
     }
     if (chk.next) {
-      ui.button(ctx, { x: q.x + q.w - 300, y: q.y + 122, w: 280, h: 54 }, chk.ok ? '解放する！' : chk.reason, () => this.changeForm(id), { size: chk.ok ? 22 : 14, fill: '#b0503f', enabled: chk.ok, id: '形態変化' });
+      ui.button(ctx, { x: q.x + q.w - 300, y: q.y + 122, w: 280, h: 54 }, chk.ok ? (chk.next === 4 ? '存在進化する' : '解放する！') : chk.reason, () => this.changeForm(id), { size: chk.ok ? 22 : 14, fill: '#b0503f', enabled: chk.ok, id: '形態変化' });
     }
   }
 }

@@ -206,7 +206,7 @@ for (const band of COST_BANDS) {
     if (y.role === 'ranged' && y.hp / y.cost > avg * 0.5 + 1e-9) problems.push(`${y.name}: 遠距離なのに体力が同コスト帯の半分を超えている`);
   }
 }
-const allowed = new Set(['dryAfter', 'dryDamageMul', 'dash', 'flying', 'splashRadius', 'hop', 'multiTarget', 'spawnCount', 'fullHpHaste', 'bonusVsRole', 'remoteHand', 'projectile',
+const allowed = new Set(['entryStun', 'splashEcho', 'killHeal', 'warp', 'echoCount', 'dryAfter', 'dryDamageMul', 'dash', 'flying', 'splashRadius', 'hop', 'multiTarget', 'spawnCount', 'fullHpHaste', 'bonusVsRole', 'remoteHand', 'projectile',
   'rampUp', 'echoHit', 'altShot', 'sleepBonus', 'lastStrike', 'secondWind', 'revive', 'sleep',
   'lifesteal', 'regen', 'auraHeal', 'wrap', 'dashStun', 'stunOnHit', 'knockback', 'energyRegenMul', 'energyCapAdd']);
 for (const y of [...IDKS, ...HUMANS]) {

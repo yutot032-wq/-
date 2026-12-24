@@ -78,10 +78,10 @@ export class ZukanScene {
     // 形態
     y.forms.forEach((f, i) => {
       const known = i === 0 || (o && o.form >= i + 1);
-      const x = p.x + 100 + i * 150;
-      drawIdk(ctx, { id, form: i + 1, name: f.name, color: y.color, x, y: p.y + 110, r: 54, silhouette: !known });
-      text(ctx, known ? f.name : '？？？', x, p.y + 186, { size: 14, align: 'center', color: known ? '#f4efe6' : '#6a7480', maxW: 144 });
-      text(ctx, i === 2 ? '真の姿' : `第${i + 1}形態`, x, p.y + 206, { size: 12, align: 'center', color: '#8fa0b0', bold: false });
+      const x = p.x + 82 + i * 122; // 4つ並べる（第4形態＝存在進化。未到達は黒い影）
+      drawIdk(ctx, { id, form: i + 1, name: f.name, color: y.color, x, y: p.y + 110, r: 46, silhouette: !known });
+      text(ctx, known ? f.name : '？？？', x, p.y + 186, { size: 13, align: 'center', color: known ? (i === 3 ? '#ffd35c' : '#f4efe6') : '#6a7480', maxW: 118 });
+      text(ctx, i === 3 ? '存在進化' : i === 2 ? '真の姿' : `第${i + 1}形態`, x, p.y + 206, { size: 12, align: 'center', color: i === 3 ? '#c9a84a' : '#8fa0b0', bold: false });
     });
     text(ctx, y.name, p.x + 560, p.y + 50, { size: 34 });
     text(ctx, y.lineage, p.x + 900, p.y + 54, { size: 18, color: '#c9c0da', bold: false });
@@ -112,8 +112,8 @@ export class ZukanScene {
     panel(ctx, q, { fill: 'rgba(15,10,25,0.5)' });
     text(ctx, '解明度の内訳', q.x + 20, q.y + 30, { size: 18, color: '#ffd35c' });
     zukanItems(st, id).forEach((it, i) => {
-      text(ctx, it.done ? '○' : '・', q.x + 30, q.y + 70 + i * 36, { size: 20, align: 'center', color: it.done ? '#6fd08c' : '#6a7480' });
-      text(ctx, it.label, q.x + 56, q.y + 70 + i * 36, { size: 18, bold: false, color: it.done ? '#f4efe6' : '#8fa0b0' });
+      text(ctx, it.done ? '○' : '・', q.x + 30, q.y + 66 + i * 33, { size: 20, align: 'center', color: it.done ? '#6fd08c' : '#6a7480' });
+      text(ctx, it.label, q.x + 56, q.y + 66 + i * 33, { size: 18, bold: false, color: it.done ? '#f4efe6' : '#8fa0b0' });
     });
   }
 }

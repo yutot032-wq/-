@@ -296,6 +296,21 @@ export class BattleScene {
       let y = L.groundY + u.yOff - u.radius;
       if (u.flying) y -= CONFIG.flyHeight + Math.sin(this.t * 3 + u.uid) * 6;
       else if (u.moving) y -= Math.abs(Math.sin(u.age * 9)) * 4; // 歩行時の上下の揺れ
+      // 第4形態（存在進化）: 足元に金色の輪を1つ
+      if (u.form >= 4 && u.side === 'ally') {
+        const gy = L.groundY + u.yOff;
+        const rw = u.radius * 1.25;
+        ctx.save();
+        ctx.globalAlpha = (u.down > 0 ? 0.35 : 0.75) + Math.sin(this.t * 4 + u.uid) * 0.15;
+        ctx.strokeStyle = '#ffd35c';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#ffe9a0';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.ellipse(u.x, gy, rw, rw * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       const atkP = Math.max(0, u.atkAnim) / 0.28;
       if (u.ab.hop && atkP > 0) y -= Math.sin(atkP * Math.PI) * 46;
 

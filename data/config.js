@@ -56,6 +56,10 @@ export const CONFIG = {
     form3Level: 30,
     form2Mul: 1.2, // 第2形態の体力・攻撃の倍率
     form3Mul: 1.2, // 第3形態で更にかかる倍率の基本（IDKごとに forms[2].statMul で上書き。能力が強いほど小さくする）
+    // 存在進化（第4形態）。条件: 第3形態・レベル form4Level 以上・同じ種類を本人のほかに form4Need 体（素材として消える）
+    form4Level: 40,
+    form4Need: 20,
+    form4Mul: 1.25, // 第3形態の数値に、さらにかかる倍率
     dupBonus: 0.03, // 同じIDKを重ねて仲間にしたときの伸び（1体ごと）
     dupMax: 10,
     foodPerLevel: 2, // 好物をこの数あげると、霊玉なしでレベルが1上がる
@@ -152,5 +156,6 @@ export const BUDGET = {
     energyRegenMul: 0.5, energyCapAdd: 0.1, wrap: 0.4, knockback: 0.2, lifesteal: 0.2, splashRadius: 0.35, regen: 0.2,
     flying: 0.1, dash: 0.05, dryAfter: -0.1, stunOnHit: 0.25, dashStun: 0.15, auraHeal: 0.25, multiTarget: 0.4, spawnCount: 0.5, fullHpHaste: 0.1,
     echoHit: 0.15, rampUp: 0.25, altShot: 0.2, lastStrike: 0.15, sleep: 0.35, sleepBonus: 0.15, secondWind: 0.15, revive: 0.5,
+    entryStun: 0.3, splashEcho: 0.3, killHeal: 0.1, warp: 0.1, echoCount: 0.1, // 第4形態の能力
   },
 };

@@ -190,7 +190,7 @@ export class Battle {
     if (this.result || this.choice) return 'over';
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
     const n = def.ability.spawnCount || 1;
-    if (this.allyCount(id) + n > R.sameMax) return 'same';
+    if (this.allyCount(id) + n > Math.max(R.sameMax, n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
     if (this.allyCount() + n > R.fieldMax) return 'full';
     if (this.energy < def.cost) return 'energy';
     return null;
@@ -207,7 +207,20 @@ export class Battle {
     for (let i = 0; i < n; i++) {
       const u = this.makeUnit('ally', def, { defId: id });
       u.x -= i * 24;
+      // 出撃した瞬間に前線へ現れる（いちばん手前の敵の少し手前まで）
+      if (u.ab.warp) {
+        let front = this.nest.x - this.nest.radius;
+        for (const t of this.units) if (t.alive && t.side === 'enemy' && t.down <= 0 && t.x - t.radius < front) front = t.x - t.radius;
+        u.x = clampX(Math.max(u.x, front - u.range - u.radius - 30 - i * 24));
+        this.effects.push({ type: 'poof', x: u.x, y: L.groundY - u.radius, r: u.radius, t: 0.4, max: 0.4 });
+      }
       this.units.push(u);
+    }
+    // 出撃した瞬間、場の敵全体を短く足止め（1回の出撃で1度。足止めの決まり＝耐性5秒・ボスと大型は半分 はそのまま）
+    if (def.ability.entryStun) {
+      let hit = 0;
+      for (const t of this.units) if (t.alive && t.side === 'enemy' && this.stun(t, def.ability.entryStun, 'flinch')) hit++;
+      if (hit) this.say('わたし、きれい？', L.carX + 260, L.groundY - 190, true);
     }
     this.sounds.push('deploy');
     this.emit('onDeploy', def);
@@ -521,16 +534,24 @@ export class Battle {
     if (u.ab.sleep) {
       u.sleepCd -= dt;
       if (u.sleepCd <= 0) {
-        let back = null;
-        for (const t of this.units) {
-          if (!t.alive || t.side === u.side || t.down > 0 || t.ccImmune > 0 || t.stunKind === 'happy') continue;
-          if (!back || (u.side === 'ally' ? t.x > back.x : t.x < back.x)) back = t;
+        // 後ろから順に targets 体まで（無ければ1体）
+        let slept = 0;
+        const used = [];
+        for (let k = 0; k < (u.ab.sleep.targets || 1); k++) {
+          let back = null;
+          for (const t of this.units) {
+            if (!t.alive || t.side === u.side || t.down > 0 || t.ccImmune > 0 || t.stunKind === 'happy' || used.includes(t)) continue;
+            if (!back || (u.side === 'ally' ? t.x > back.x : t.x < back.x)) back = t;
+          }
+          if (!back) break;
+          used.push(back);
+          if (this.stun(back, u.ab.sleep.duration, 'dream')) {
+            slept++;
+            this.say('すやぁ…', back.x, L.groundY - 100);
+            if (u.isBoss && this.trial) this.emit('onAllySlept', back);
+          }
         }
-        if (back && this.stun(back, u.ab.sleep.duration, 'dream')) {
-          u.sleepCd = u.ab.sleep.cooldown;
-          this.say('すやぁ…', back.x, L.groundY - 100);
-          if (u.isBoss && this.trial) this.emit('onAllySlept', back);
-        } else u.sleepCd = 1;
+        u.sleepCd = slept ? u.ab.sleep.cooldown : 1;
       }
     }
     // ボスの号令（手下を呼ぶ）
@@ -655,7 +676,9 @@ export class Battle {
       if (alt) amount *= spark ? alt.sparkMul : alt.fireMul;
       if (u.ab.sleepBonus && t.stunKind === 'dream') amount *= u.ab.sleepBonus; // 眠っている相手の夢を食べる
       dealt += this.damage(t, amount, u);
-      if (u.ab.echoHit && t.alive) dealt += this.damage(t, amount * u.ab.echoHit, u); // 残像の2回目（吹き飛ばしは1回分だけ）
+      for (let k = 0; k < (u.ab.echoHit ? u.ab.echoCount || 1 : 0) && t.alive; k++) dealt += this.damage(t, amount * u.ab.echoHit, u); // 残像の2回目以降（吹き飛ばしは1回分だけ）
+      if (u.ab.splashEcho && t.alive) dealt += this.damage(t, amount * u.ab.splashEcho, u); // 八つの頭の2回目（威力半分）
+      if (u.ab.killHeal && !t.alive && t.kind === 'unit') this.heal(u, u.maxHp * u.ab.killHeal); // 倒すと回復（毎秒の上限は heal が守る）
       if (spark && t.alive && t.kind === 'unit') this.stun(t, alt.stun, 'flinch');
       this.effects.push({ type: 'hit', x: t.x - dir * Math.min(t.radius, 30), y: L.groundY - t.radius, t: 0.18, max: 0.18 });
       if (!t.alive || t.kind !== 'unit') continue;
@@ -677,6 +700,22 @@ export class Battle {
     if (!near) return;
     const ls = u.ab.lastStrike;
     this.effects.push({ type: 'ball', x: u.x, x2: near.x, t: 0.3, max: 0.3 });
+    if (ls.both) {
+      // 両方が出る: いちばん近い敵を足止め、その次に近い敵を吹き飛ばす（別々の敵に1体ずつ。敵が1体だけなら足止めだけ）
+      let second = null;
+      for (const t of this.units) {
+        if (t !== near && t.alive && t.side !== u.side && t.down <= 0 && (!second || Math.abs(t.x - u.x) < Math.abs(second.x - u.x))) second = t;
+      }
+      this.stun(near, ls.stun, 'flinch');
+      this.say('びりびり！', near.x, L.groundY - 120);
+      if (second) {
+        this.effects.push({ type: 'ball', x: u.x, x2: second.x, t: 0.3, max: 0.3 });
+        this.knock(second, ls.knockback, u.side === 'ally' ? 1 : -1);
+        this.damage(second, u.atk * ls.mul, u);
+        this.say('ぼうっ！', second.x, L.groundY - 140);
+      }
+      return;
+    }
     if (this.rng() < 0.5) {
       this.stun(near, ls.stun, 'flinch');
       this.say('びりびり！', near.x, L.groundY - 120);
