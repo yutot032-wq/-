@@ -10,6 +10,7 @@ import { allCleared, currentChapter, ensureRumors, nextStep } from '../progress.
 import { TINT, drawBadge, drawCar, drawIdk, drawSky, panel, text, wrapText } from '../draw.js';
 import { ui, drawDialog, drawOrbs } from '../ui.js';
 import { dailyOpen } from '../daily.js';
+import { requestList } from '../requests.js';
 
 const H = CONFIG.screen.h;
 const GROUND = 560;
@@ -29,7 +30,7 @@ export class HomeScene {
   // ヒントとお知らせの印は、1秒に1回だけ調べる（毎フレーム調べ直さない）
   refresh() {
     const st = this.game.state;
-    this.info = { daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
+    this.info = { daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0 || requestList(st).length > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
     this.infoT = 1;
   }
   update(dt) {

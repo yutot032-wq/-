@@ -8,6 +8,7 @@ import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { NEXT, fill } from '../data/text.js';
 import { dailyOpen } from './daily.js';
+import { requestList, requestState } from './requests.js';
 import { addEvidence, addItem, bump, formCheck, mark, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
 
 function weightedPick(entries, rng) {
@@ -241,6 +242,8 @@ export function nextStep(state) {
   const jobless = owned.find((id) => !cells.some((c) => c.worker === id));
   if (closed && jobless) return go(fill(NEXT.work, { shop: BUILDING_BY_ID[closed.type].name, name: name(jobless) }), 'town');
   if (cells.reduce((n, c) => n + (c.stock || 0), 0) >= 6) return go(NEXT.stock, 'town');
+  const rq = requestList(state).find((r) => r.kind !== 'furniture' && requestState(state, r).ok); // すぐかなえられるおねがい
+  if (rq) return go(fill(NEXT.request, { name: name(rq.id) }), 'town');
   if (target) {
     // 弱点の道具がわかっているのに、持っていない・積んでいない
     const weak = TRIALS[target].rules[0];

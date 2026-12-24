@@ -28,6 +28,8 @@ export function newState() {
     tutorial: 0,
     battleTip: false, // 最初の戦闘の説明を見たか
     townName: null, // 市役所で付けた街の名前
+    requests: null, // 住民のおねがい { day, made, orbs, nextAt, list }（js/requests.js）
+    cheer: {}, // おねがいをかなえてもらって機嫌がいい住民 id → いつまで（ミリ秒）
     daily: null, // 今日のうわさ { day, id, cond, done }（js/daily.js）
     stats: {}, // 数えているもの（称号などに使う）
     guide: { done: false, flags: {}, tips: {} }, // はじめの案内（flags=済んだ一歩）と、初回の説明（tips=見たもの）

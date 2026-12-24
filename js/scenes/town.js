@@ -17,6 +17,8 @@ import { LAND_COLORS, buildingImage, drawBuilding, drawGround } from '../buildin
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 
+import { REQUEST, fill, quote } from '../../data/text.js';
+import { declineRequest, fulfilRequest, requestLine, requestList, requestState, tickRequests } from '../requests.js';
 const H = CONFIG.screen.h;
 const T = CONFIG.town;
 const PALETTE_PER_PAGE = 7;
@@ -46,7 +48,9 @@ export class TownScene {
     this.ground = null; // 地面と、地面に敷くものを描いておいた絵
     this.train = null; // 線路を走る電車 { path, pos, dir }
     this.facts = townFacts(game.state); // 街のようす（1秒に1回だけ作り直す）
+    this.reqOpen = false; // 住民のおねがいの窓
     tickTown(game.state);
+    tickRequests(game.state);
     this.cam.zoom = Math.max(0.12, Math.min(1.3, 610 / (townSize(game.state) * T.tile))); // はじめは街ぜんたいが見える大きさ
   }
 
@@ -57,6 +61,7 @@ export class TownScene {
       // 1秒に1回だけ: 生産を進め、時間割から住民の行き先を決め、立ち話の相手を探す
       this.tick = 0;
       tickTown(this.game.state);
+      tickRequests(this.game.state);
       this.planWalkers();
       this.chat();
     }
@@ -331,6 +336,80 @@ export class TownScene {
     this.game.save();
   }
 
+  // ---- 住民のおねがい ----
+  // 印を出す場所（街のマス）。外にいれば本人の頭の上、建物の中にいれば家の上
+  requestMarks() {
+    const st = this.game.state;
+    return requestList(st).map((r) => {
+      const w = this.walkers[r.id];
+      if (w && !(w.inside && !w.moving)) return { r, x: w.x, y: w.y, cell: null };
+      const home = this.facts.homeBy[r.id] || (w && w.dest);
+      return home ? { r, x: home.x + sizeOf(home) / 2, y: home.y, cell: home } : null;
+    }).filter(Boolean);
+  }
+  // 印（ふきだしに「！」。かなえられるものは緑の「♪」）。タップで、おねがいの窓が開く
+  drawRequestMark(ctx, m, x, y) {
+    const ok = requestState(this.game.state, m.r).ok;
+    const bob = Math.sin(this.t * 4 + m.r.uid) * 3;
+    const rad = 15;
+    ctx.fillStyle = ok ? '#c8f5cf' : '#fff2b8';
+    ctx.strokeStyle = '#1d1826';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y + bob, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y + bob + rad - 2); ctx.lineTo(x, y + bob + rad + 8); ctx.lineTo(x + 5, y + bob + rad - 2);
+    ctx.fill();
+    text(ctx, ok ? '♪' : '！', x, y + bob + 1, { size: 19, align: 'center', color: ok ? '#1f7a3a' : '#c0443a' });
+    if (this.mode === 'view') ui.hit({ x: x - 26, y: y - 26, w: 52, h: 56 }, () => { this.reqOpen = true; this.game.sfx('tap'); }, `おねがい:${m.r.id}`);
+  }
+  drawRequests(ctx) {
+    const game = this.game;
+    const st = game.state;
+    const Q = CONFIG.requests;
+    const list = requestList(st);
+    ui.block(ctx);
+    const p = { x: W / 2 - 480, y: 62, w: 960, h: 600 };
+    panel(ctx, p, { fill: '#2a2438' });
+    text(ctx, REQUEST.title, p.x + 30, p.y + 36, { size: 26, color: '#ffd35c' });
+    text(ctx, REQUEST.note, p.x + 30, p.y + 70, { size: 15, bold: false, color: '#c9c0da', maxW: p.w - 60 });
+    list.forEach((r, i) => {
+      const y = IDK_BY_ID[r.id];
+      const s = requestState(st, r);
+      const row = { x: p.x + 24, y: p.y + 92 + i * 140, w: p.w - 48, h: 130 };
+      panel(ctx, row, { fill: s.ok ? '#2f4a3a' : '#3a3350', stroke: s.ok ? '#6fd08c' : 'rgba(255,255,255,0.25)' });
+      drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, name: idkName(st, r.id), color: y.color, x: row.x + 58, y: row.y + 58, r: 40 });
+      text(ctx, y.name, row.x + 58, row.y + 114, { size: 14, align: 'center', maxW: 110 });
+      wrapText(ctx, quote(requestLine(r)), row.x + 122, row.y + 30, row.w - 430, 26, { size: 19, bold: true });
+      text(ctx, s.need, row.x + 122, row.y + 88, { size: 16, color: '#bfeaff', maxW: row.w - 430 });
+      if (s.how) text(ctx, s.how, row.x + 122, row.y + 112, { size: 14, bold: false, color: '#ffb0a0', maxW: row.w - 430 });
+      const done = () => {
+        const res = fulfilRequest(st, r);
+        if (!res) return;
+        game.toast(`${y.name}${quote(res.line)}　霊玉+${res.orbs}${res.evidence ? `・証拠「${res.evidence}」` : ''}`, 4);
+        if (res.capped) game.toast(REQUEST.capped, 4);
+        if (res.evidence) game.tip('evidence');
+        const w = this.walkers[r.id];
+        if (w) { w.say = '♪'; w.sayT = 3; }
+        this.tick = 1;
+        game.sfx('get');
+        game.save();
+      };
+      ui.button(ctx, { x: row.x + row.w - 296, y: row.y + 30, w: 160, h: 70 }, s.cost ? `かなえる（霊玉${s.cost}）` : 'かなえる', done, { size: s.cost ? 15 : 22, fill: '#3d7a52', enabled: s.ok, id: `かなえる:${r.id}` });
+      ui.button(ctx, { x: row.x + row.w - 126, y: row.y + 30, w: 112, h: 70 }, 'ことわる', () => {
+        declineRequest(st, r);
+        game.toast(fill(REQUEST.declined, { name: y.name }));
+        game.save();
+      }, { size: 18, id: `ことわる:${r.id}` });
+    });
+    if (!list.length) text(ctx, 'いまは、だれも困っていないようだ', W / 2, p.y + 250, { size: 22, align: 'center', color: '#c9c0da', bold: false });
+    const R = st.requests || { orbs: 0, made: 0 };
+    text(ctx, `今日もらったお礼の霊玉 ${R.orbs} / ${Q.orbCap}　今日のおねがい ${R.made} / ${Q.perDay}件（同時に${Q.max}件まで）`, p.x + 30, p.y + p.h - 44, { size: 16, bold: false, color: '#c9c0da', maxW: p.w - 280 });
+    ui.button(ctx, { x: p.x + p.w - 230, y: p.y + p.h - 74, w: 200, h: 56 }, 'とじる', () => { this.reqOpen = false; }, { size: 20, id: 'おねがいをとじる' });
+  }
+
   // ---- 描画 ----
   // 草地と、地面に敷くもの（道・土・池・線路）は、1枚の絵に描いておいて毎フレームはそれを貼るだけにする。
   // 設置物を動かしたとき・拡大率が変わったときだけ作り直す。大きすぎるときは作り置きせず、見えている所だけ直接描く。
@@ -541,6 +620,8 @@ export class TownScene {
       panel(ctx, b, { fill: '#f4efe6', stroke: '#1d1826', radius: 12 });
       text(ctx, w.say, x, b.y + 14, { size: 14, align: 'center', color: '#1d1826' });
     }
+    // 住民のおねがいの印
+    if (!this.photo) for (const m of this.requestMarks()) this.drawRequestMark(ctx, m, o.x + m.x * ts, o.y + m.y * ts - (m.cell ? ts * 0.55 : r * 2.6 + 44));
     if (this.mode === 'build' || this.mode === 'move') {
       const d = BUILDING_BY_ID[this.mode === 'build' ? this.buildType : this.selected.type];
       const big = d && d.size > 1 ? `（${d.name}は ${d.size}×${d.size}マス。タップした所がまんなかになります）` : '';
@@ -571,6 +652,7 @@ export class TownScene {
     if (this.mode === 'view' && this.selected) this.drawCellPanel(ctx, this.selected);
     if (this.chooser === 'owner' || this.chooser === 'worker') this.drawIdkChooser(ctx);
     if (this.chooser === 'product') this.drawProductChooser(ctx);
+    if (this.reqOpen) this.drawRequests(ctx);
     if (this.confirmRemove) {
       const c = this.selected;
       const def = BUILDING_BY_ID[c.type];
@@ -604,6 +686,9 @@ export class TownScene {
         }
       }, { size: 19, enabled: st.orbs >= cost, id: '土地を買う' });
     }
+    // 住民のおねがい（出ているときだけ）
+    const reqs = requestList(st).length;
+    if (reqs) ui.button(ctx, { x, y: canBuyLand(st) ? 264 : 200, w: 220, h: 56 }, `おねがい（${reqs}件）`, () => { this.reqOpen = true; }, { size: 20, fill: '#8a6a2a', id: 'おねがい' });
   }
 
   drawPalette(ctx) {

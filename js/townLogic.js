@@ -304,7 +304,7 @@ export const isFriend = (a, b) => !!FRIENDS[a] && FRIENDS[a].has(b);
 const friendNames = (id) => friendsOf(id).map((f) => IDK_BY_ID[f].name).join('か');
 
 // ================= 機嫌 =================
-// 機嫌は、いま満たしている条件の数（10個）。同居で上がるのは「相性の良い組み合わせ」だけで、ほかの組み合わせに効果は無い。
+// 機嫌は、いま満たしている条件の数（11個）。同居で上がるのは「相性の良い組み合わせ」だけで、ほかの組み合わせに効果は無い。
 // 影響するのは仕事（生産）の速さだけ。戦闘には関係しない。
 export function mood(state, id, facts = townFacts(state)) {
   const def = IDK_BY_ID[id];
@@ -323,6 +323,7 @@ export function mood(state, id, facts = townFacts(state)) {
     { label: '好みの家具を贈られた', ok: liked },
     { label: '銭湯（営業している）', ok: facts.fun.some((c) => c.type === 'bathhouse') },
     { label: '映画館（営業中・2体以上住む）', ok: facts.fun.some((c) => c.type === 'cinema') && facts.residents >= 2 },
+    { label: 'おねがいをかなえてもらった（1日のあいだ）', ok: ((state.cheer || {})[id] || 0) > Date.now() },
   ];
   return { level: items.filter((i) => i.ok).length, max: items.length, items };
 }

@@ -262,6 +262,37 @@ export const IDK_LINES = {
   },
 };
 
+// ================= 住民のおねがい（id ごと。そのIDKの口調で） =================
+// item … 品物がほしい（{what}=品物の名前）／ furniture … 家具がほしい（{what}=家具の名前）
+// live … だれかと同じ家に住みたい（{who}=相手の名前）／ work … その店で働きたい（{shop}=店の名前）／ thanks … かなえたときのお礼
+export const REQUEST_LINES = {
+  jinmenken: { item: '……{what}、あるか。いや、なきゃいいんだ', furniture: '{what}が、ありゃあな。……ひとりごとだ', live: '{who}と同じ屋根なら、まあ、静かでいい', work: '{shop}なら、文句は言わねえ', thanks: '……わるいな。おぼえとく' },
+  kappa: { item: '{what}を分けてもらえないかな。皿が、さみしがっていて', furniture: 'できれば{what}がほしいんだ。無理は言わないよ', live: '{who}と同じ家に住めたら、うれしいな', work: '{shop}で働いてみたいんだ。水仕事なら得意だよ', thanks: 'ありがとう。こんど相撲で返すよ' },
+  zashiki: { item: 'あのね、{what}、ほしいの', furniture: '{what}、おへやにほしいな', live: '{who}と、おなじおうちがいい', work: '{shop}で、おてつだいしたい', thanks: 'わあい。ありがと' },
+  ittan: { item: '{what}が要る。風の便りに、そう聞いた', furniture: '部屋に{what}がほしい。わたしに似合うはずだ', live: '{who}と同じ屋根がいい。風通しの問題だ', work: '{shop}で、働いてやってもいい', thanks: 'うむ。風向きがよくなった' },
+  kuchisake: { item: '{what}、もらえる？ ……もらえるわよね？', furniture: '{what}がほしいの。おかしい？', live: '{who}と同じ家に住みたいの。だめ？', work: '{shop}で働きたいの。似合うと思わない？', thanks: 'ありがとう。……うれしい顔、わかる？' },
+  hanako: { item: '……{what}、ほしい', furniture: '……{what}。……置いて', live: '……{who}と、いっしょがいい', work: '……{shop}で、はたらく', thanks: '……ありがと。……三回言う？' },
+  tsuchinoko: { item: 'ひっく。{what}、ないか。あると助かる', furniture: '{what}がほしい。寝ころぶのに、ちょうどいい', live: '{who}と同じ家がいい。飲み友だちだ', work: '{shop}で働かせろ。味見つきでな', thanks: 'うい。恩に着る。ひっく' },
+  chupacabra: { item: '{what}、ある？ あったらうれしいな', furniture: '{what}がほしいんだ。かじらないよ、たぶん', live: '{who}といっしょに住みたいな。にぎやかだし', work: '{shop}で働きたいな。おなかもすくし', thanks: 'やった。きみ、いいひとだね' },
+  bigfoot: { item: '{what}。……ほしい', furniture: '{what}。……部屋に、置きたい', live: '{who}と、同じ家。……いいか', work: '{shop}。……働きたい', thanks: '……たすかる。いいやつだ' },
+  nessie: { item: '……{what}、ほしいな。……いそがないけど', furniture: '……{what}があると、よく眠れそう', live: '……{who}と同じ家がいい。……しずかだから', work: '……{shop}で働こうかな。……そのうち', thanks: '……ありがとう。……おやすみ' },
+  turbo_baba: { item: '{what}だよ、{what}！ 早いとこ頼むよ！', furniture: '{what}がほしいね！ 置いたらすぐ出かけるけど！', live: '{who}と同じ家がいいね！ 話が早いからさ！', work: '{shop}で働かせとくれ！ 足には自信があるよ！', thanks: 'ありがとよ！ もう使ったよ！' },
+  suit_gaikotsu: { item: '恐れ入りますが、{what}をご手配いただけますでしょうか', furniture: '{what}の設置を、ご検討いただければ幸いです', live: '{who}様との同居を、希望いたします', work: '{shop}への配属を、希望いたします', thanks: 'ご対応、ありがとうございます。骨身にしみます' },
+  kinniku_neko: { item: '{what}がほしいニャ！ 筋肉が呼んでるニャ！', furniture: '{what}を置きたいニャ！ 持ち上げて鍛えるニャ！', live: '{who}と同じ家がいいニャ！ 朝練の相手ニャ！', work: '{shop}で働くニャ！ 力仕事はまかせるニャ！', thanks: '恩に着るニャ！ 筋肉で返すニャ！' },
+  nekoinu: { item: '{what}、ほしいよ　ほしいね', furniture: '{what}、おきたいよ　ならんですわるよ', live: '{who}といっしょがいいよ　いっしょがいいね', work: '{shop}で、はたらくよ　ふたりでひとりぶんだよ', thanks: 'ありがとう！　ありがとう！' },
+  yumeotoko: { item: '……{what}を、いただけますか。……夢で見たもので', furniture: '……{what}が、部屋にあった気がするんです。……夢で', live: '……{who}と同じ家に、住んでいた気がします。……夢で', work: '……{shop}で、働いていた気がするんです', thanks: '……ありがとうございます。……今夜、お礼にうかがいます' },
+};
+// おねがいの窓に出す短い文
+export const REQUEST = {
+  title: '住民のおねがい',
+  note: 'かなえると、機嫌が上がり、霊玉を少しもらえる。断っても、放っておいても、なにも減りません。',
+  done: '{name}のおねがいを、かなえた',
+  declined: '{name}は、とくに気にしていないようだ',
+  capped: '今日のお礼の霊玉は、もういっぱい。気持ちだけ、もらっておく',
+  howLive: '{who}の家の「住人」で、{name}をえらぶ',
+  howWork: '{shop}の「店員」で、{name}をえらぶ',
+};
+
 // 街の立ち話のうち、相性の良い仲間どうし（話が弾む）と、公園などで一緒に遊んでいるときの短い言葉（どのIDKも同じ）
 export const FRIEND_LINES = ['ひさしぶり！', 'それそれ！', 'あはは', 'またやろう', 'さすが'];
 export const PLAY_LINES = ['♪', 'わーい', 'それっ', 'もう一回'];

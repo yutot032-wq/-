@@ -129,6 +129,18 @@ export const CONFIG = {
     trainSpeed: 3, // 線路の上を走る電車の速さ（マス/秒）
     chatDistance: 2.2, // この距離（マス）以内にいると立ち話をする
   },
+  // ---- 住民のおねがい ----
+  requests: {
+    max: 3, // 同時に出ている数
+    perDay: 3, // 1日に新しく出る数
+    gap: [120, 420], // 次のおねがいが出るまでの秒数（この間のどこか）
+    life: 86400, // 放っておくと消えるまでの秒数（何も失わない）
+    baseOrbs: 30, // お礼の霊玉 = baseOrbs + perChapter × いまの章
+    perChapter: 12,
+    orbCap: 300, // 1日にもらえる霊玉の合計の上限（育成が速くなりすぎないように）
+    evidenceChance: 0.15, // たまに証拠ももらえる
+    cheer: 86400, // かなえたあと、機嫌が1つ上がっている秒数
+  },
   // 時間帯の境目（時）
   time: { morning: 5, day: 10, evening: 16, night: 19 },
 };

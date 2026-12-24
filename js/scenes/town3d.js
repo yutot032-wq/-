@@ -269,6 +269,12 @@ export class Town3DScene extends TownScene {
       text(ctx, `${c.stock}`, p.x + r * 0.8, p.y + bob - r * 0.7 + 1, { size: 13, align: 'center', color: '#fff' });
       if (free) ui.hit({ x: p.x - 28, y: p.y - 28, w: 56, h: 56 }, () => this.collect(c), `受け取る:${c.type}`);
     }
+    // 住民のおねがいの印（外にいれば頭の上、中にいれば家の屋根の上）
+    if (!this.photo) for (const m of this.requestMarks()) {
+      const box = m.cell && v.boxes.find((b) => b.cell === m.cell);
+      const p = box ? proj(v, (box.box.min.x + box.box.max.x) / 2, box.box.max.y + 1.0, (box.box.min.z + box.box.max.z) / 2) : proj(v, m.x - n / 2, 1.25, m.y - n / 2);
+      if (p && p.y > 80 && p.y < H && p.x > 0 && p.x < W) this.drawRequestMark(ctx, m, p.x, p.y);
+    }
     // 視点のボタン（左上）
     if (free || this.mode !== 'view') {
       ui.button(ctx, { x: 12, y: 72, w: 150, h: 50 }, '90度回す', () => { this.yawTo = (Math.round(v.cam.yaw / (Math.PI / 2)) + 1) * (Math.PI / 2); }, { size: 18 });
