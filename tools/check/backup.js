@@ -20,7 +20,7 @@ export default async function({g,ui,frames,tap,at,log,q}){
   // こわれたデータを、控えに回さない
   min(11); saveState(re); log('こわれたデータは控えに回らない: 控え '+listBackups().map(b=>b.orbs).join('/'));
   // タイトルの「つづきから」でも戻る
-  localStorage.setItem(KEY,'{'); g.go('title'); frames(2); log('こわれていても「つづきから」が押せる '+ui.labels().includes('つづきから')); tap('つづきから'); frames(3);
+  localStorage.setItem(KEY,'{'); g.go('title'); frames(2); log('こわれていても「つづきから」が押せる '+ui.labels().includes('つづきから')); tap('つづきから'); frames(3); if(g.scene.constructor.name==='AwayScene'){ tap('るすをとじる'); frames(2); } // 時刻を進めているので、先に「るすのあいだ」が出る
   log('つづきから → '+g.scene.constructor.name+' 霊玉 '+g.state.orbs+' お知らせ「'+(g.toasts[0]?.msg||'')+'」');
   // 3. 設定から、控えをえらんで戻す
   min(11); g.state.orbs=7777; g.save(); min(11); g.state.orbs=8888; g.save(); tap('設定'); frames(2); tap('控えから戻す'); frames(2); const list=listBackups(); log('設定の一覧 '+list.map(b=>b.gen+'つ前=霊玉'+b.orbs).join(' ')); at('list');

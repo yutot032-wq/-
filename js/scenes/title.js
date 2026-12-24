@@ -7,6 +7,7 @@ import { hasSave, loadState, newState, restoredFrom } from '../state.js';
 const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; };
 import { drawSky, drawIdk, text } from '../draw.js';
 import { ui, drawConfirm } from '../ui.js';
+import { AWAY_MIN, lastSeenOf } from '../away.js';
 
 const H = CONFIG.screen.h;
 
@@ -50,7 +51,9 @@ export class TitleScene {
       const s = loadState();
       if (s) {
         game.state = s;
-        game.go('home');
+        // 30分以上あけて開いたときは、ホームの前に「るすのあいだ」を出す
+        const from = lastSeenOf(s);
+        if (from && Date.now() - from >= AWAY_MIN) game.go('away', { from }); else game.go('home');
         // 読み込みに失敗して、控えから戻したとき
         if (restoredFrom) { game.toast(`セーブデータが読めなかったので、${restoredFrom.gen}つ前の控え（${stamp(restoredFrom.t)}）から戻しました`, 8); game.save(); }
       } else game.toast('セーブデータを読めませんでした');

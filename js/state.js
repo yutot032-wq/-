@@ -30,6 +30,8 @@ export function newState() {
     townName: null, // 市役所で付けた街の名前
     requests: null, // 住民のおねがい { day, made, orbs, nextAt, list }（js/requests.js）
     cheer: {}, // おねがいをかなえてもらって機嫌がいい住民 id → いつまで（ミリ秒）
+    diary: [], // るすのあいだの報告（新しい順に20件まで。js/away.js）
+    lastSeen: 0, // 最後に遊んでいた時刻
     daily: null, // 今日のうわさ { day, id, cond, done }（js/daily.js）
     stats: {}, // 数えているもの（称号などに使う）
     titles: {}, // 取った称号（data/titles.js）

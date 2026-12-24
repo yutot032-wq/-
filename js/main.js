@@ -9,6 +9,7 @@ import { ui } from './ui.js';
 import { SCENES } from './scenes/index.js';
 import { drawGuide, drawTip, queueTip } from './guide.js';
 import { checkTitles } from './titles.js';
+import { AWAY_MIN } from './away.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -83,6 +84,7 @@ const game = {
     if (got.length > 2) this.toast(`称号を${got.length}個もらった（霊玉+${got.reduce((s, t) => s + t.orbs, 0)}）。図鑑の「称号」で見られる`, 4);
     else for (const t of got) this.toast(`称号「${t.name}」をもらった（霊玉+${t.orbs}）`, 3.5);
     if (got.length) this.sfx('get');
+    if (this.state && this.scene && this.scene.constructor.name !== 'TitleScene') this.state.lastSeen = Date.now(); // 最後に遊んでいた時刻（るすのあいだ）
     saveState(this.state);
   },
   sfx(name) { const s = this.state ? this.state.settings : null; playSfx(name, s ? (s.sfxMute ? 0 : s.volume) : 0.5); },
@@ -216,7 +218,13 @@ document.getElementById('transfer-close').addEventListener('click', () => { tr.b
 
 // ---- 自動保存 ----
 setInterval(() => game.save(), 10000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) game.save(); pauseAudio(document.hidden); });
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { game.save(); hiddenAt = Date.now(); }
+  // 閉じずに裏へ回していたときも、30分以上あいてホームに戻ってきたら「るすのあいだ」を出す
+  else if (hiddenAt && game.state && Date.now() - hiddenAt >= AWAY_MIN && game.scene.constructor.name === 'HomeScene') game.go('away', { from: hiddenAt });
+  pauseAudio(document.hidden);
+});
 window.addEventListener('pagehide', () => game.save());
 
 // ---- 毎フレーム ----

@@ -13,6 +13,7 @@ import { titleList } from '../titles.js';
 import { TITLES } from '../../data/titles.js';
 import { HUMAN_LORE, LORE, LORE_STEPS } from '../../data/lore.js';
 import { SHINY } from '../../data/shiny.js';
+import { spanText } from './away.js';
 
 const H = CONFIG.screen.h;
 
@@ -33,10 +34,12 @@ export class ZukanScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '図鑑');
     const total = Math.round(IDKS.reduce((s, y) => s + zukanPercent(st, y.id), 0) / IDKS.length);
-    text(ctx, this.tab === 'title' ? `称号 ${Object.keys(st.titles || {}).length} / ${TITLES.length}` : `全体の解明度 ${total}%`, 300, 31, { size: 20, color: '#ffd35c' });
+    text(ctx, this.tab === 'diary' ? `にっき ${(st.diary || []).length}件` : this.tab === 'title' ? `称号 ${Object.keys(st.titles || {}).length} / ${TITLES.length}` : `全体の解明度 ${total}%`, 300, 31, { size: 20, color: '#ffd35c' });
     ui.button(ctx, { x: 520, y: 9, w: 150, h: 42 }, 'IDK', () => { this.tab = 'idk'; }, { size: 20, fill: this.tab === 'idk' ? '#b0503f' : '#3d3552', id: '図鑑IDK' });
     ui.button(ctx, { x: 680, y: 9, w: 150, h: 42 }, '人間', () => { this.tab = 'human'; this.open = null; }, { size: 20, fill: this.tab === 'human' ? '#b0503f' : '#3d3552', id: '図鑑人間' });
     ui.button(ctx, { x: 840, y: 9, w: 150, h: 42 }, '称号', () => { this.tab = 'title'; this.open = null; }, { size: 20, fill: this.tab === 'title' ? '#b0503f' : '#3d3552', id: '図鑑称号' });
+    ui.button(ctx, { x: 1000, y: 9, w: 110, h: 42 }, 'にっき', () => { this.tab = 'diary'; this.open = null; this.page = 0; }, { size: 18, fill: this.tab === 'diary' ? '#b0503f' : '#3d3552', id: '図鑑にっき' });
+    if (this.tab === 'diary') { this.drawDiary(ctx); return; }
     if (this.tab === 'human') { this.drawHumans(ctx); return; }
     if (this.tab === 'title') { this.drawTitles(ctx); return; }
 
@@ -55,6 +58,27 @@ export class ZukanScene {
       if (z.seen) ui.hit(r, () => { this.open = y.id; this.lore = false; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);
+  }
+
+  // にっき: 「るすのあいだ」の報告を、新しい順に20件まで読める
+  drawDiary(ctx) {
+    const list = this.game.state.diary || [];
+    const per = 3;
+    const pages = Math.max(1, Math.ceil(list.length / per));
+    this.page = Math.min(this.page || 0, pages - 1);
+    const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; };
+    if (!list.length) text(ctx, 'まだ、なにも書かれていない。しばらく留守にすると、ここに残る', W / 2, 340, { size: 20, align: 'center', color: '#8fa0b0', bold: false });
+    list.slice(this.page * per, this.page * per + per).forEach((d, i) => {
+      const r = { x: 40, y: 72 + i * 196, w: W - 80, h: 188 };
+      panel(ctx, r, { fill: '#f1e8d0', stroke: '#b0a080', radius: 6 });
+      text(ctx, `${stamp(d.to)}　${spanText(d.to - d.from)}ぶりに戻った`, r.x + 20, r.y + 22, { size: 16, color: '#a0401f' });
+      d.lines.forEach((line, k) => text(ctx, `・${line}`, r.x + 20, r.y + 52 + k * 27, { size: 16, bold: false, color: '#3a2a20', maxW: r.w - 40 }));
+    });
+    if (pages > 1) {
+      ui.button(ctx, { x: W / 2 - 190, y: 664, w: 120, h: 46 }, '◀ 新しい', () => { this.page = Math.max(0, this.page - 1); }, { size: 16, enabled: this.page > 0, id: 'にっき前' });
+      text(ctx, `${this.page + 1} / ${pages}`, W / 2, 688, { size: 16, align: 'center' });
+      ui.button(ctx, { x: W / 2 + 70, y: 664, w: 120, h: 46 }, '古い ▶', () => { this.page = Math.min(pages - 1, this.page + 1); }, { size: 16, enabled: this.page < pages - 1, id: 'にっき次' });
+    }
   }
 
   // 称号の一覧（取ったものは名前が出る。まだのものは条件だけ）

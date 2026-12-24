@@ -15,6 +15,7 @@ import { ZukanScene } from './zukan.js';
 import { StoryScene } from './story.js';
 import { MapScene } from './map.js';
 import { HowtoScene } from './howto.js';
+import { AwayScene } from './away.js';
 
 export const SCENES = {
   title: TitleScene,
@@ -33,4 +34,5 @@ export const SCENES = {
   story: StoryScene,
   map: MapScene,
   howto: HowtoScene,
+  away: AwayScene,
 };
