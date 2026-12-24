@@ -53,7 +53,7 @@ export class FormationScene {
       panel(ctx, r, { fill: id ? '#463c60' : '#2a2438' });
       if (id) {
         const d = IDK_BY_ID[id];
-        drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: r.x + r.w / 2, y: r.y + 48, r: 34 });
+        drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x: r.x + r.w / 2, y: r.y + 48, r: 34 });
         text(ctx, d.name, r.x + r.w / 2, r.y + 100, { size: 16, align: 'center', maxW: r.w - 8 });
         ui.hit(r, () => this.toggleYokai(id), `外す:${id}`);
       } else text(ctx, '空き', r.x + r.w / 2, r.y + r.h / 2, { size: 18, align: 'center', color: '#6a6480', bold: false });
@@ -66,7 +66,7 @@ export class FormationScene {
       const owned = st.idk[d.id];
       const inParty = st.party.includes(d.id);
       panel(ctx, r, { fill: inParty ? '#3d5048' : '#2a2438', stroke: this.focus === d.id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawIdk(ctx, { id: d.id, form: owned ? owned.form : 1, name: owned ? idkName(st, d.id) : d.name, color: d.color, x: r.x + r.w / 2, y: r.y + 52, r: 27, silhouette: !owned });
+      drawIdk(ctx, { id: d.id, form: owned ? owned.form : 1, shiny: !!(owned && owned.shinyOn), name: owned ? idkName(st, d.id) : d.name, color: d.color, x: r.x + r.w / 2, y: r.y + 52, r: 27, silhouette: !owned });
       if (owned) {
         text(ctx, `Lv${owned.level}`, r.x + 7, r.y + 14, { size: 13, color: '#c9c0da' });
         drawRoleLabel(ctx, d.role, r.x + 20, r.y + 104, 13);

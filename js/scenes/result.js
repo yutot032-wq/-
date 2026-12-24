@@ -17,6 +17,15 @@ export class ResultScene {
     this.s = summary;
     this.t = 0;
     if (summary.evidence || summary.photo) game.tip('evidence'); // はじめての「証拠」の説明
+    // 報酬は、1つずつ順にめくって見せる。めずらしい物（尾ひれ・色違い）は、めくる前に一瞬の間と光を入れる。タップで全部まとめて見られる
+    this.cards = [{ kind: 'orbs' }];
+    if (summary.evidence) this.cards.push({ kind: 'ev', id: summary.evidence, rare: summary.evidence === 'tail' });
+    if (summary.photo) this.cards.push({ kind: 'ev', id: 'photo' });
+    if (summary.gotShiny) this.cards.push({ kind: 'shiny', rare: true });
+    let at = 0.5;
+    for (const c of this.cards) { if (c.rare) at += 0.55; c.at = at; at += 0.45; }
+    this.doneAt = at + 0.2;
+    this.revealAll = false;
     if (summary.joined) game.sfx('recruit');
     else if (summary.kind === 'invasion' && summary.first) game.sfx('get');
   }
@@ -30,6 +39,7 @@ export class ResultScene {
   }
   draw(ctx) {
     const s = this.s;
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => { this.revealAll = true; }, 'めくる'); // タップで、全部まとめて見る
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#1b1530');
     g.addColorStop(1, '#4a2f55');
@@ -38,7 +48,7 @@ export class ResultScene {
 
     if (s.kind === 'nothing') {
       text(ctx, SHORT.rumorFalse, W / 2, 200, { size: 44, align: 'center', maxW: W - 120 });
-      this.reward(ctx, s.orbs, 360);
+      this.drawCards(ctx, 360);
     } else if (s.kind === 'invasion') {
       text(ctx, s.win ? `${s.stageName}を落とした！` : `${s.stageName}: 敗北…`, W / 2, 110, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8', maxW: W - 80 });
       const q = { x: 240, y: 190, w: 800, h: 190 };
@@ -52,12 +62,11 @@ export class ResultScene {
       text(ctx, line, q.x + 30, q.y + 56, { size: 32, maxW: q.w - 60 });
       text(ctx, sub, q.x + 30, q.y + 110, { size: 20, bold: false, color: '#d8d0e8', maxW: q.w - 60 });
       if (s.chapterDone) text(ctx, `第${s.chapterDone}章をすべて落とした！ 新しいうわさが届く。`, q.x + 30, q.y + 154, { size: 20, color: '#ffd35c', maxW: q.w - 60 });
-      this.reward(ctx, s.orbs, 440, s.first ? '（はじめて落とした分は2倍）' : '');
-      this.evidence(ctx, s, 500);
+      this.drawCards(ctx, 470, s.first ? '（はじめて落とした分は2倍）' : '');
     } else {
       const y = IDK_BY_ID[s.bossId];
       text(ctx, `${s.daily ? '今日のうわさ' : '腕試し'}: ${s.win ? '勝利！' : '敗北…'}`, W / 2, 70, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8' });
-      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1 });
+      drawIdk(ctx, { id: y.id, shiny: !!s.shiny, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1 });
       text(ctx, y.name, 250, 400, { size: 26, align: 'center' });
       // 相手のひとこと: ルール3つを守って勝てば「仲間」、ルールを破って勝てば「不合格」の台詞（data/text.js）
       const say = !s.win ? '' : s.joined ? IDK_LINES[y.id].join : IDK_LINES[y.id].fail;
@@ -86,17 +95,66 @@ export class ResultScene {
       let sub = 'ルールを3つとも守って勝つと、認められてかならず仲間になる。';
       if (s.joined && s.duplicate) { line = fill(SHORT.joinedAgain, { name: y.name }); sub = '同じIDKが重なると、能力が少し上がる。'; }
       else if (s.joined) { line = fill(SHORT.joined, { name: y.name }); sub = '街に家を建てて住まわせ、店で働いてもらおう。'; }
+      if (s.gotShiny && this.allDone()) { line = fill(SHORT.joinedShiny, { name: y.name }); sub = '色違いは、見た目だけがちがう。育成の画面で、姿を切り替えられる。'; }
       else if (!s.win) { line = SHORT.lose; sub = '失ったのは、使った道具だけ。仲間を育てたり道具を用意したりして、また挑もう。'; }
       text(ctx, line, q.x + 24, q.y + 36, { size: 24, color: s.joined ? '#fff6d8' : '#f4efe6', maxW: q.w - 48 });
       text(ctx, sub, q.x + 24, q.y + 72, { size: 18, bold: false, color: '#d8d0e8', maxW: q.w - 48 });
 
-      this.reward(ctx, s.orbs, 490);
-      this.evidence(ctx, s, 540);
+      this.drawCards(ctx, 520, '', 850, 760); // 左の吹き出しをよけて、右に寄せる
     }
     // 「もう一度」: 同じ戦いを、すぐやり直す（章の終わりの紙芝居があるときは出さない）
+    if (!this.allDone()) { text(ctx, 'タップで、まとめて見る', W / 2, 652, { size: 16, align: 'center', color: '#8f88a8', bold: false }); return; }
     const again = s.again && !s.chapterDone ? s.again : null;
     if (again) ui.button(ctx, { x: W / 2 - 350, y: 610, w: 340, h: 76 }, 'もう一度', () => this.game.go('battle', again), { size: 28, fill: '#b0503f' });
     ui.button(ctx, { x: again ? W / 2 + 10 : W / 2 - 170, y: 610, w: 340, h: 76 }, 'ホームへ', () => this.next(), { size: 28, fill: '#5a4a80' });
+  }
+  allDone() { return this.revealAll || this.t >= this.doneAt; }
+  // 報酬の札を横に並べ、順にめくる
+  drawCards(ctx, y, note = '', mid = W / 2, maxW = 1100) {
+    const s = this.s;
+    const n = this.cards.length;
+    const cw = Math.min(250, Math.floor((maxW - 14 * (n - 1)) / n));
+    const x0 = mid - (n * (cw + 14) - 14) / 2;
+    this.cards.forEach((c, i) => {
+      const p = this.revealAll ? 1 : Math.max(0, Math.min(1, (this.t - c.at) / 0.26));
+      const r = { x: x0 + i * (cw + 14), y: y - 34, w: cw, h: 68 };
+      const cx = r.x + cw / 2;
+      if (p > 0 && !c.shown) { c.shown = true; if (!this.revealAll) this.game.sfx(c.rare ? 'get' : 'tap'); }
+      // めずらしい物は、めくる前に札がふるえて光がたまり、めくった瞬間に光が広がる
+      const wait = c.rare && !this.revealAll ? Math.max(0, Math.min(1, (this.t - (c.at - 0.55)) / 0.55)) : 0;
+      if (c.rare && (wait > 0 || p > 0)) {
+        const k = p > 0 ? 1 + (1 - p) * 0.8 : wait;
+        const g = ctx.createRadialGradient(cx, y, 6, cx, y, 150 * k);
+        g.addColorStop(0, `rgba(255,225,130,${0.55 * (p > 0 ? 1 : wait)})`);
+        g.addColorStop(1, 'rgba(255,225,130,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - 170, y - 150, 340, 300);
+      }
+      ctx.save();
+      ctx.translate(cx + (wait > 0 && p <= 0 ? Math.sin(this.t * 70) * 3 * wait : 0), y);
+      ctx.scale(Math.max(0.03, Math.abs(1 - 2 * p)), 1); // 札が裏から表へ返る
+      ctx.translate(-cx, -y);
+      if (p < 0.5) {
+        panel(ctx, r, { fill: c.rare ? '#4a3a20' : '#2a2438', stroke: c.rare ? '#ffd35c' : 'rgba(255,255,255,0.3)', radius: 10 });
+        text(ctx, '？', cx, y + 1, { size: 30, align: 'center', color: c.rare ? '#ffd35c' : '#6a6480' });
+      } else {
+        panel(ctx, r, { fill: c.rare ? '#5a4a22' : 'rgba(15,10,25,0.75)', stroke: c.rare ? '#ffd35c' : 'rgba(255,255,255,0.35)', radius: 10 });
+        if (c.kind === 'orbs') {
+          drawOrb(ctx, r.x + 34, y, 14);
+          text(ctx, `霊玉 +${s.orbs}`, r.x + 58, y - (note ? 9 : 0), { size: 26, color: '#bfeaff', maxW: cw - 66 });
+          if (note) text(ctx, note, r.x + 58, y + 18, { size: 12, bold: false, color: '#c9c0da', maxW: cw - 66 });
+        } else if (c.kind === 'ev') {
+          drawItem(ctx, c.id, r.x + 34, y, 18);
+          text(ctx, `証拠「${EVIDENCE_BY_ID[c.id].name}」`, r.x + 60, y - 9, { size: 18, color: c.rare ? '#ffe9a0' : '#f4efe6', maxW: cw - 68 });
+          text(ctx, c.rare ? 'めずらしい。真の姿に要る' : '取り返した', r.x + 60, y + 16, { size: 13, bold: false, color: '#c9c0da', maxW: cw - 68 });
+        } else {
+          text(ctx, '★', r.x + 34, y, { size: 30, align: 'center', color: '#ffd35c' });
+          text(ctx, '色違い', r.x + 60, y - 9, { size: 22, color: '#ffe9a0' });
+          text(ctx, 'そのままの色で、仲間になった', r.x + 60, y + 16, { size: 12, bold: false, color: '#c9c0da', maxW: cw - 68 });
+        }
+      }
+      ctx.restore();
+    });
   }
   reward(ctx, orbs, y, note = '') {
     text(ctx, '報酬', W / 2 - 150, y, { size: 22, color: '#c9c0da' });

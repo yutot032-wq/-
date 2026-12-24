@@ -17,7 +17,8 @@ export class Battle {
   // party: 出撃できるIDK（state.unitDef の結果）/ items: [{id, count}] / car: { hp, cap, regen }
   // power: 敵の強さの補正（省略すると data/fit.js の値）
   // mods: その戦闘だけの条件（今日のうわさ）。regenMul=霊力の回復の倍率 / roleOnly=この役割しか出せない / fieldMax=場に出せる数 / enrageAfter=敵が強化されるまでの秒数
-  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false, mods = {} }) {
+  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false, mods = {}, bossShiny = false }) {
+    this.bossShiny = bossShiny; // 腕試しの相手が色違い（見た目だけ。能力は同じ）
     this.mods = mods;
     this.fieldMax = mods.fieldMax ?? R.fieldMax;
     this.enrageAfter = mods.enrageAfter ?? R.enrageAfter;
@@ -81,7 +82,7 @@ export class Battle {
     const hp = Math.round(src.hp);
     return {
       uid: this.uid++, side, kind: 'unit',
-      name: src.name, color: src.color, role: src.role, tags: src.tags || [], form: src.form || 1,
+      name: src.name, color: src.color, role: src.role, tags: src.tags || [], form: src.form || 1, shiny: !!src.shiny,
       large: (src.tags || []).includes('large'),
       x: side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset,
       yOff: this.rng() * 18 - 9,
@@ -355,7 +356,7 @@ export class Battle {
     if (this.trial) {
       const b = this.stage.boss;
       this.boss = this.makeUnit('enemy',
-        { ...b, hp: b.hp * this.scale, atk: b.atk * this.scale, name: d.name, color: d.color, role: d.role, tags: d.tags, ability: b.ability || {} },
+        { ...b, hp: b.hp * this.scale, atk: b.atk * this.scale, name: d.name + (this.bossShiny ? '★' : ''), shiny: this.bossShiny, color: d.color, role: d.role, tags: d.tags, ability: b.ability || {} },
         { defId: this.bossId, isBoss: true, yOff: 0, stationary: !!b.stationary });
       if (b.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
       if (b.submerge) {

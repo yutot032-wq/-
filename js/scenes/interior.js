@@ -86,7 +86,7 @@ export class InteriorScene {
   person(ctx, id, x, feet, r, facing = 1, working = false) {
     const st = this.game.state;
     const d = IDK_BY_ID[id];
-    drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x, y: feet - r * 1.3, r, facing });
+    drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x, y: feet - r * 1.3, r, facing });
     if (!this.gifting && !this.detail) ui.hit({ x: x - r, y: feet - r * 2.6, w: r * 2, h: r * 2.6 }, () => {
       const l = IDK_LINES[id];
       this.line = working ? l.work : l.chat[Math.floor(Math.random() * l.chat.length)];
@@ -287,7 +287,7 @@ export class InteriorScene {
       ctx.translate(bedX + 10 * k, feet - 62 * k - r * 0.55);
       ctx.rotate(-Math.PI / 2);
       ctx.scale(b, 1);
-      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x: 0, y: 0, r, facing: 1 });
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x: 0, y: 0, r, facing: 1 });
       ctx.restore();
       drawThing(ctx, 'blanket', { name: '', w: 170, h: 50, color: '#7a8ac0' }, bedX + 40 * k, feet - 30 * k, k);
       text(ctx, 'Z z z', bedX + 60 * k, feet - 62 * k - r * 1.5 + Math.sin(this.t * 2 + i) * 6, { size: Math.round(34 * Math.max(k, 0.6)), color: '#cfd8f0', outline: true });
@@ -302,7 +302,7 @@ export class InteriorScene {
     const st = this.game.state;
     const cell = this.cell;
     panel(ctx, { ...STRIP, x: FULL.x, w: FULL.w }, { fill: 'rgba(15,10,25,0.9)', radius: 0, stroke: null });
-    const face = (id, x) => drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: STRIP.y + 26, r: 18 });
+    const face = (id, x) => drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: STRIP.y + 26, r: 18 });
     const cy = STRIP.y + 27;
     if (!this.house) {
       if (BUILDING_BY_ID[cell.type].enter) {
@@ -343,7 +343,7 @@ export class InteriorScene {
     ui.block(ctx);
     const p = { x: 190, y: 90, w: 900, h: 540 };
     panel(ctx, p);
-    drawIdk(ctx, { id: who, form: st.idk[who].form, name: idkName(st, who), color: d.color, x: p.x + 80, y: p.y + 86, r: 52 });
+    drawIdk(ctx, { id: who, form: st.idk[who].form, shiny: !!st.idk[who].shinyOn, name: idkName(st, who), color: d.color, x: p.x + 80, y: p.y + 86, r: 52 });
     text(ctx, `${this.house ? '住人' : '店員'}: ${idkName(st, who)}`, p.x + 160, p.y + 50, { size: 30, maxW: 520 });
     text(ctx, `いま: ${ACTIVITY_NAMES[this.states[who].act]} ／ ${this.states[who].status}`, p.x + 160, p.y + 92, { size: 20, color: '#ffd35c', maxW: 700 });
     text(ctx, lifeText(who), p.x + 160, p.y + 126, { size: 17, bold: false, color: '#d8d0e8', maxW: 700 });

@@ -194,7 +194,7 @@ export class HomeScene {
       const y = GROUND + (i ? -6 : 4) + Math.sin(t * 2 + i * 1.3) * 3;
       if (!i) ly = y;
       shadow(x, GROUND + (i ? 34 : 54), r * 0.9);
-      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y, r, facing: 1 });
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y, r, facing: 1 });
     }
     ui.hit({ x: lx - 55, y: ly - 60, w: 110, h: 120 }, () => {
       this.speech = IDK_LINES[leadId].home; // ホームでタップしたときの台詞（data/text.js）

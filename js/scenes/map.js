@@ -113,7 +113,7 @@ export class MapScene {
     text(ctx, '出撃する仲間', p.x + 520, p.y + 34, { size: 17, color: '#ffd35c' });
     st.party.forEach((id, i) => {
       const d = IDK_BY_ID[id];
-      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: p.x + 554 + i * 78, y: p.y + 90, r: 30 });
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x: p.x + 554 + i * 78, y: p.y + 90, r: 30 });
       text(ctx, `Lv${st.idk[id].level}`, p.x + 554 + i * 78, p.y + 136, { size: 14, align: 'center', color: st.idk[id].level >= s.level - 2 ? '#c9c0da' : '#ff9a8a' });
     });
     ui.button(ctx, { x: p.x + 520, y: p.y + 170, w: 230, h: 72 }, '編成を変える', () => game.go('formation', { returnTo: 'map' }), { size: 22, fill: '#5a4a80' });

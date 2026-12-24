@@ -26,6 +26,7 @@ export function titleFacts(state) {
     facilities: types(FACILITIES, false), facilityTotal: FACILITIES.length,
     cells: cells.length,
     size: townSize(state),
+    shiny: Object.values(state.zukan).filter((z) => z.shiny).length, // 色違いを仲間にしたことのある種類
     rules: Object.values(state.zukan).reduce((n, z) => n + z.rules.filter(Boolean).length, 0),
     maxForm: Math.max(...own.map((o) => o.form)),
     maxLevel: Math.max(...own.map((o) => o.level)),

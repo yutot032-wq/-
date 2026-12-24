@@ -7,6 +7,7 @@ import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { NEXT, fill } from '../data/text.js';
+import { SHINY } from '../data/shiny.js';
 import { dailyOpen } from './daily.js';
 import { requestList, requestState } from './requests.js';
 import { addEvidence, addItem, bump, formCheck, mark, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
@@ -67,6 +68,7 @@ function makeRumor(state, idkId, cred, rng, timed = null) {
   if (rng() > CONFIG.rumor.realChance[cred]) truth = rng() < CONFIG.rumor.ambushChance ? 'ambush' : 'nothing';
   return {
     idkId, cred, truth,
+    shiny: truth === 'real' && rng() < SHINY.chance, // 色違い（見た目だけ。先に決めておき、遭遇の演出をそれに合わせる）
     danger: trial.danger,
     orbs: Math.round(trial.reward.orbs * CONFIG.rumor.rewardMul[cred] * (timed ? timed.rewardMul : 1)),
     text: timed ? timed.text : trial.rumor,
@@ -147,6 +149,7 @@ export function applyTrialResult(state, battle, rumor) {
   const daily = !!rumor.daily; // 今日のうわさ: 負けたときの手間賃は出ない（何度でも挑めるため）。勝つと証拠が必ず1つ出る
   let orbs = battle.retreated ? 0 : Math.round(rumor.orbs * (win ? 1 : daily ? 0 : CONFIG.rewards.loseRatio));
   let joined = false;
+  let gotShiny = false;
   let duplicate = false;
   let evidence = null;
   if (win) {
@@ -158,6 +161,14 @@ export function applyTrialResult(state, battle, rumor) {
         state.idk[id].count++;
         duplicate = true;
       } else state.idk[id] = { count: 1, level: 1, form: 1 };
+      // 色違いは、色違いのまま仲間になる。はじめての色違いなら、本人をその姿にする（育成の画面で、いつでも切り替えられる）
+      if (rumor.shiny) {
+        const o = state.idk[id];
+        o.shiny = (o.shiny || 0) + 1;
+        if (o.shiny === 1) o.shinyOn = true;
+        z.shiny = true;
+        gotShiny = true;
+      }
       orbs = Math.round(orbs * CONFIG.rewards.befriendBonus);
     }
     if (Math.random() < CONFIG.rewards.trialEvidenceChance) evidence = rollEvidence();
@@ -180,7 +191,7 @@ export function applyTrialResult(state, battle, rumor) {
   common(state, battle);
   if (!daily) refreshRumors(state);
   return {
-    kind: 'trial', daily, win, bossId: id, orbs, joined, duplicate, evidence,
+    kind: 'trial', daily, win, bossId: id, orbs, joined, duplicate, evidence, shiny: !!rumor.shiny, gotShiny,
     photo: battle.photoTaken,
     rules: battle.rules.map((r, i) => ({ kind: r.kind, text: r.text, status: r.status, known: z.rules[i] })),
     time: battle.time,

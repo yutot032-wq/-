@@ -10,11 +10,13 @@ import { applyNothingResult, rollEvidence } from '../progress.js';
 import { addEvidence, zukanEntry } from '../state.js';
 import { drawCar, drawHuman, drawIdk, drawItem, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
+import { pickStaging } from '../encounter.js';
+import { bump } from '../state.js';
 
 const H = CONFIG.screen.h;
 const INV = CONFIG.investigate;
 const TRAVEL_TIME = 2.6;
-const STEP_TIME = 1.5;
+const STEP_TIME = 1.1; // 遭遇の1段階の長さ（秒）
 
 export class InvestigateScene {
   // args: { rumor }
@@ -31,6 +33,10 @@ export class InvestigateScene {
     this.stepT = 0;
     // ガセ（何も出ない）は、物音か影のところで終わる
     this.failAt = rumor.truth === 'nothing' ? 1 + Math.floor(Math.random() * 2) : -1;
+    // 遭遇の演出: 結果（本物・ガセ・色違い）は、うわさができたときに決まっている。ここでは、それに合わせて演出の強さをえらぶ（data/shiny.js の表）
+    this.staging = pickStaging(rumor);
+    this.canSkip = (game.state.stats.encounters || 0) >= 1; // 早送りは、2回目から
+    this.counted = false;
 
     // 5か所のうち3か所が当たり（ルールの痕跡）
     const contents = this.actualId ? [0, 1, 2, null, null] : [null, null, null, null, null];
@@ -56,6 +62,7 @@ export class InvestigateScene {
   nextStep() {
     this.step++;
     this.stepT = 0;
+    if (this.step === 3 && !this.counted) { this.counted = true; bump(this.game.state, 'encounters'); }
     if (this.step === 3) this.game.sfx('boss');
   }
 
@@ -179,42 +186,87 @@ export class InvestigateScene {
 
   drawEncounter(ctx) {
     const game = this.game;
-    ctx.fillStyle = '#0b0810';
-    ctx.fillRect(FULL.x, 0, FULL.w, H);
+    const sg = this.staging;
     const p = this.stepT / STEP_TIME;
     const failed = this.step === this.failAt && this.stepT >= STEP_TIME;
-    // 霧
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = `rgba(120,100,160,${0.05 + 0.02 * this.step})`;
+    if (failed && !this.counted) { this.counted = true; bump(game.state, 'encounters'); }
+    ctx.save();
+    // 物音が大きいときは、画面が小さく揺れる
+    if (this.step === 1 && sg.oto && !failed && game.state.settings.shake !== false) ctx.translate(Math.sin(this.t * 60) * 3 * (1 - Math.min(1, p)), 0);
+    ctx.fillStyle = '#0b0810';
+    ctx.fillRect(FULL.x - 10, 0, FULL.w + 20, H);
+    // 霧（気配が濃いときは、濃く明るい霧がゆっくり脈打つ）
+    const thick = sg.kehai;
+    for (let i = 0; i < (thick ? 8 : 5); i++) {
+      ctx.fillStyle = thick ? `rgba(170,150,220,${0.07 + 0.02 * this.step + 0.02 * Math.sin(this.t * 2 + i)})` : `rgba(120,100,160,${0.05 + 0.02 * this.step})`;
       ctx.beginPath();
-      ctx.ellipse(W / 2 + Math.sin(this.t * 0.5 + i * 2) * 260, 380 + i * 30, 420, 60, 0, 0, Math.PI * 2);
+      ctx.ellipse(W / 2 + Math.sin(this.t * 0.5 + i * 2) * 260, 380 + i * 30 - (thick ? 60 : 0), thick ? 480 : 420, thick ? 80 : 60, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (this.step === 0 && thick) {
+      for (let i = 0; i < 3; i++) {
+        const k = ((this.t * 0.6 + i / 3) % 1);
+        ctx.strokeStyle = `rgba(200,180,255,${0.35 * (1 - k)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(W / 2, 400, 80 + k * 360, 20 + k * 90, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
     if (this.step === 1 && !failed) {
-      // 物音: 草が揺れる
+      // 物音: 草が揺れる（大きいときは、草が多く、大きく揺れる）
+      const big = sg.oto;
       ctx.strokeStyle = '#3a5a40';
-      ctx.lineWidth = 5;
-      for (let i = 0; i < 9; i++) {
-        const x = W / 2 - 120 + i * 30;
+      ctx.lineWidth = big ? 7 : 5;
+      const n = big ? 17 : 9;
+      for (let i = 0; i < n; i++) {
+        const x = W / 2 - (n - 1) * 15 + i * 30;
+        const sway = Math.sin(this.t * (big ? 30 : 22) + i) * (big ? 1.9 : 1);
         ctx.beginPath();
         ctx.moveTo(x, 470);
-        ctx.quadraticCurveTo(x + Math.sin(this.t * 22 + i) * 14, 430, x + Math.sin(this.t * 22 + i) * 22, 395);
+        ctx.quadraticCurveTo(x + sway * 14, 430, x + sway * 22, big ? 372 : 395);
         ctx.stroke();
       }
     }
     const ambush = this.rumor.truth === 'ambush';
     const y = IDK_BY_ID[this.rumor.idkId];
     if (this.step === 2 && !failed) {
-      const x = -100 + Math.min(1, p) * (W + 200);
-      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x, y: 380, r: 80, facing: 1, silhouette: true });
+      const x = -140 + Math.min(1, p) * (W + 280);
+      const r = sg.kage ? 124 : 80;
+      if (sg.gold) {
+        // 金色に光る影（色違いのときだけ出る）
+        const g = ctx.createRadialGradient(x, 370, 10, x, 370, r * 2.1);
+        g.addColorStop(0, 'rgba(255,220,110,0.75)');
+        g.addColorStop(0.5, 'rgba(255,200,80,0.3)');
+        g.addColorStop(1, 'rgba(255,200,80,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r * 2.2, 370 - r * 2.2, r * 4.4, r * 4.4);
+        for (let i = 0; i < 7; i++) {
+          const a = this.t * 3 + i * 0.9;
+          text(ctx, '✦', x + Math.cos(a) * r * (1.1 + 0.2 * Math.sin(a * 2)), 370 + Math.sin(a * 1.3) * r, { size: 18 + (i % 3) * 6, align: 'center', color: '#ffe9a0' });
+        }
+      }
+      drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x, y: sg.kage ? 350 : 380, r, facing: 1, silhouette: true });
     }
     if (this.step === 3) {
       const s = Math.min(1, p * 2.5);
       if (ambush) for (let i = -1; i <= 1; i++) drawHuman(ctx, { id: 'ryoshi', name: '人間', color: '#6a8a5a', x: W / 2 + i * 150, y: 370 - Math.sin(this.t * 2 + i) * 6, r: 40 + 40 * s, facing: -1 });
-      else drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
+      else {
+        if (this.rumor.shiny) {
+          const g = ctx.createRadialGradient(W / 2, 360, 10, W / 2, 360, 260);
+          g.addColorStop(0, `rgba(255,220,110,${0.45 + 0.15 * Math.sin(this.t * 4)})`);
+          g.addColorStop(1, 'rgba(255,200,80,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(W / 2 - 270, 90, 540, 540);
+        }
+        drawIdk(ctx, { id: y.id, shiny: !!this.rumor.shiny, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
+      }
     }
+    ctx.restore();
 
     let msg = SHORT.encounter[this.step]; // 遭遇の4段階（data/text.js）
+    const strong = [sg.kehai, sg.oto, sg.gold ? 'gold' : sg.kage][this.step];
+    if (strong && this.step < 3) msg = strong === 'gold' ? SHORT.encounterGold : SHORT.encounterStrong[this.step];
     if (failed) msg = SHORT.encounterMiss;
     text(ctx, msg, W / 2, 130, { size: 40, align: 'center', outline: true, color: this.step === 3 ? '#ffb0a0' : '#f4efe6' });
     ['気配', '物音', '影', '出現'].forEach((label, i) => {
@@ -229,7 +281,7 @@ export class InvestigateScene {
       }, { size: 26, fill: '#5a4a80' });
     } else if (this.step === 3) {
       // 4段階目: 相手の名前（待ち伏せなら、人間だったこと）を少し遅れて出す
-      if (this.stepT > 0.4) text(ctx, ambush ? SHORT.ambush : y.name, W / 2, 196, { size: 26, align: 'center', color: '#f4efe6', outline: true });
+      if (this.stepT > 0.4) text(ctx, ambush ? SHORT.ambush : this.rumor.shiny ? `${y.name}★　${SHORT.shinyAppear}` : y.name, W / 2, 196, { size: 26, align: 'center', color: '#f4efe6', outline: true });
       if (this.stepT > 0.6) {
         ui.button(ctx, { x: W / 2 - 160, y: 640, w: 320, h: 64 }, '戦う', () => {
           if (ambush) { game.go('battle', { mode: 'invasion', stageId: `ambush-${this.rumor.chapter}` }); return; }
@@ -237,8 +289,10 @@ export class InvestigateScene {
           game.go('battle', { mode: 'trial', rumor: this.rumor, bossId: this.actualId });
         }, { size: 28, fill: '#b0503f' });
       }
-    } else {
+    } else if (this.canSkip) {
+      // 2回目からは、タップで早送りできる
       ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => { if (this.step !== this.failAt) this.nextStep(); else this.stepT = STEP_TIME; }, 'スキップ');
+      text(ctx, 'タップで早送り', W / 2, 676, { size: 15, align: 'center', color: '#6a6480', bold: false });
     }
   }
 }

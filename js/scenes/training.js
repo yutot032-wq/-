@@ -4,7 +4,7 @@ import { CONFIG, levelCost } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
-import { mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
+import { shinyShort, spareKinds, toggleShiny, mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
 import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
@@ -70,7 +70,7 @@ export class TrainingScene {
   doEvolve(id) {
     const st = this.game.state;
     this.evo = null;
-    if (!evolve(st, id)) return;
+    if (!evolve(st, id, true)) return; // 色違いを素材にするときは、ここへ来る前に確認を1回多く出している
     this.anim = { id, t: 0 };
     this.game.sfx('level_up');
     this.game.save();
@@ -97,7 +97,7 @@ export class TrainingScene {
     const a = { x: r.x + 30, y: r.y + 76, w: 360, h: 250 };
     panel(ctx, a, { fill: '#1f2f26', stroke: '#6fd08c' });
     text(ctx, '残るIDK（進化する）', a.x + a.w / 2, a.y + 26, { size: 20, align: 'center', color: '#6fd08c' });
-    drawIdk(ctx, { id, form: o.form, name: now.name, color: def.color, x: a.x + 84, y: a.y + 120, r: 56 });
+    drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: now.name, color: def.color, x: a.x + 84, y: a.y + 120, r: 56 });
     text(ctx, '→', a.x + 180, a.y + 120, { size: 34, align: 'center', color: '#ffd35c' });
     drawIdk(ctx, { id, form: 4, name: after.name, color: def.color, x: a.x + 276, y: a.y + 120, r: 56, silhouette: true });
     text(ctx, `${now.name}　Lv${o.level}`, a.x + a.w / 2, a.y + 204, { size: 18, align: 'center', maxW: a.w - 20 });
@@ -113,7 +113,11 @@ export class TrainingScene {
     text(ctx, `体力 ${now.hp} → ${after.hp}　攻撃 ${now.atk} → ${after.atk}`, W / 2, r.y + 356, { size: 20, align: 'center', color: '#9fe0ff' });
     wrapText(ctx, `「${after.name}」: ${after.abilityText}`, W / 2, r.y + 388, r.w - 80, 24, { size: 17, align: 'center', color: '#ffd35c' });
     text(ctx, step === 1 ? '取り消しはできません。' : 'もう一度押すと、進化します。取り消しはできません。', W / 2, r.y + 446, { size: 17, align: 'center', color: step === 1 ? '#c9c0da' : '#ff9a8a' });
-    if (step === 1) ui.button(ctx, { x: r.x + 90, y: r.y + 468, w: 300, h: 56 }, '進化させる', () => { this.evo.step = 2; game.sfx('tap'); }, { size: 22, fill: '#8a6a2a', id: '進化させる' });
+    // 色違いを素材にしないと足りないとき: 自動では選ばないので、確認を1回多く出す
+    const short = shinyShort(o);
+    if (short > 0) text(ctx, `ふつうの個体が足りないため、色違い★を${short}体、素材にします（色違いは${spareKinds(o).shiny}体 → ${spareKinds(o).shiny - short}体）`, W / 2, r.y + 424, { size: 15, align: 'center', color: '#ffd35c', maxW: r.w - 40 });
+    if (step === 1) ui.button(ctx, { x: r.x + 90, y: r.y + 468, w: 300, h: 56 }, '進化させる', () => { this.evo.step = short > 0 ? 1.5 : 2; game.sfx('tap'); }, { size: 22, fill: '#8a6a2a', id: '進化させる' });
+    else if (step === 1.5) ui.button(ctx, { x: r.x + 90, y: r.y + 468, w: 300, h: 56 }, `色違い★${short}体も素材にする`, () => { this.evo.step = 2; game.sfx('tap'); }, { size: 18, fill: '#8a4a2a', id: '色違いも素材にする' });
     else ui.button(ctx, { x: r.x + 90, y: r.y + 468, w: 300, h: 56 }, `本当に進化させる（${G.form4Need}体が消える）`, () => this.doEvolve(id), { size: 18, fill: '#b0503f', id: '本当に進化させる' });
     ui.button(ctx, { x: r.x + 410, y: r.y + 468, w: 300, h: 56 }, 'やめる', () => { this.evo = null; }, { size: 22, id: '進化をやめる' });
   }
@@ -138,7 +142,7 @@ export class TrainingScene {
         drawIdk(ctx, { id, form: 1, name: def.name, color: def.color, x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d * 0.6, r: 26 * (1 - e * 0.5), silhouette: true });
       }
       ctx.globalAlpha = 1;
-      drawIdk(ctx, { id, form: 3, name: def.name, color: def.color, x: cx, y: cy, r: 80 });
+      drawIdk(ctx, { id, form: 3, shiny: !!st.idk[id].shinyOn, name: def.name, color: def.color, x: cx, y: cy, r: 80 });
     } else {
       const k = Math.min(1, (t - 1.6) / 1.4); // 金の輪が広がる
       for (let i = 0; i < 3; i++) {
@@ -158,7 +162,7 @@ export class TrainingScene {
         ctx.fillStyle = `rgba(255,250,230,${1 - k * 4})`;
         ctx.fillRect(FULL.x, 0, FULL.w, H);
       }
-      drawIdk(ctx, { id, form: 4, name, color: def.color, x: cx, y: cy + Math.sin(t * 2) * 4, r: 60 + 40 * Math.min(1, k * 2) });
+      drawIdk(ctx, { id, form: 4, shiny: !!st.idk[id].shinyOn, name, color: def.color, x: cx, y: cy + Math.sin(t * 2) * 4, r: 60 + 40 * Math.min(1, k * 2) });
       if (k > 0.35) {
         text(ctx, name, cx, cy + 190, { size: 40, align: 'center', color: '#ffd35c', outline: true });
         text(ctx, fill(SHORT.form4, { name: def.name }), cx, cy + 240, { size: 24, align: 'center' });
@@ -183,7 +187,7 @@ export class TrainingScene {
       const o = st.idk[id];
       const r = { x: 24 + (i % 2) * 200, y: 72 + Math.floor(i / 2) * rowH, w: 190, h: rowH - 6 };
       panel(ctx, r, { fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawIdk(ctx, { id, form: o.form, name: idkName(st, id), color: d.color, x: r.x + 46, y: r.y + r.h / 2, r: Math.min(30, r.h * 0.34) });
+      drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: idkName(st, id), color: d.color, x: r.x + 46, y: r.y + r.h / 2, r: Math.min(30, r.h * 0.34) });
       text(ctx, d.name, r.x + 88, r.y + (tight ? 22 : 28), { size: 16, maxW: r.w - 92 });
       text(ctx, `Lv${o.level}`, r.x + 88, r.y + (tight ? 48 : 56), { size: tight ? 18 : 20, color: '#9fe0ff' });
       if (o.count > 1) text(ctx, `×${o.count}`, tight ? r.x + 150 : r.x + 88, r.y + (tight ? 48 : 80), { size: 14, color: '#c9c0da', bold: false });
@@ -217,7 +221,7 @@ export class TrainingScene {
     const p = { x: 440, y: 76, w: 816, h: 628 };
     panel(ctx, p, { fill: 'rgba(15,10,25,0.6)' });
     const big = 84 * (this.flash > 0 ? 1 + Math.sin(this.flash * 12) * 0.08 : 1);
-    drawIdk(ctx, { id, form: o.form, name: u.name, color: def.color, x: p.x + 130, y: p.y + 140 + Math.sin(this.t * 2) * 4, r: big });
+    drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: u.name, color: def.color, x: p.x + 130, y: p.y + 140 + Math.sin(this.t * 2) * 4, r: big });
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255,240,180,${Math.min(0.8, this.flash)})`;
       ctx.beginPath();
@@ -242,6 +246,12 @@ export class TrainingScene {
     text(ctx, `霊力 ${u.cost}　再出撃 ${u.redeploy}秒　攻撃間隔 ${u.interval}秒`, p.x + 260, p.y + 198, { size: 17, bold: false, color: '#c9c0da' });
     wrapText(ctx, `固有能力: ${u.abilityText}`, p.x + 260, p.y + 232, 530, 24, { size: 17, color: '#ffd35c' });
 
+    // 色違いを持っていれば、本人の姿を切り替えられる（見た目だけ）
+    if (o.shiny > 0) {
+      const only = o.shinyOn && o.shiny >= (o.count || 1);
+      ui.button(ctx, { x: p.x + 30, y: p.y + 20, w: 200, h: 34 }, o.shinyOn ? (only ? '色違い★の姿' : '色違い★の姿（切り替え）') : 'ふつうの姿（切り替え）', () => { if (toggleShiny(st, id)) { game.sfx('tap'); game.save(); } }, { size: 13, fill: o.shinyOn ? '#8a6a2a' : '#3d3552', enabled: !only, id: '色違いの切り替え' });
+      text(ctx, `色違い★ ${o.shiny}体`, p.x + 236, p.y + 64, { size: 13, color: '#ffd35c' });
+    }
     // レベルを上げる
     const cost = levelCost(o.level);
     const maxed = o.level >= G.maxLevel;

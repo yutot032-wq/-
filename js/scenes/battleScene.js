@@ -62,7 +62,7 @@ export class BattleScene {
     this.title = daily ? `${DAILY.title}: ${this.stage.site.name}` : mode === 'trial' ? `腕試し: ${this.stage.site.name}` : this.stage.name;
     this.known = mode === 'trial' ? zukanEntry(st, bossId).rules : [];
     this.battle = new Battle({
-      mode, stage: this.stage, bossId,
+      mode, stage: this.stage, bossId, bossShiny: !!(rumor && rumor.shiny),
       party: st.party.map((id) => unitDef(st, id)),
       items: daily && daily.noItems ? [] : st.loadout.filter((id) => (st.items[id] || 0) > 0).map((id) => ({ id, count: Math.min(st.items[id], R.itemCarry) })),
       car: carInfo(st),
@@ -211,7 +211,7 @@ export class BattleScene {
 
   // 台詞の帯を出す。who は data/idk.js か data/enemies.js の1体ぶん
   speak(who, line, human = false) {
-    if (line) this.speech = { id: who.id, name: who.name, color: who.color, human, text: line, t: 4.5 };
+    if (line) this.speech = { id: who.id, name: who.name, color: who.color, human, text: line, t: 4.5, shiny: !human && !!(this.rumor && this.rumor.shiny) && who.id === this.bossId };
   }
 
   // 撤退してホームへ（1タップで戻れる。失うのは使った道具だけ。報酬は出ない）
@@ -286,7 +286,7 @@ export class BattleScene {
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, s.t * 2, (4.5 - s.t) * 4));
     panel(ctx, r, { fill: 'rgba(244,239,230,0.96)', stroke: '#1d1826', radius: 26 });
-    const face = { id: s.id, name: s.name, color: s.color, x: r.x + 30, y: r.y + r.h / 2, r: 19, facing: 1 };
+    const face = { id: s.id, name: s.name, color: s.color, x: r.x + 30, y: r.y + r.h / 2, r: 19, facing: 1, shiny: s.shiny };
     if (s.human) drawHuman(ctx, face); else drawIdk(ctx, face);
     text(ctx, `${s.name}${quote(s.text)}`, r.x + 60, r.y + r.h / 2 + 1, { size: 22, color: '#1d1826', maxW: r.w - 80 });
     ctx.restore();
@@ -523,7 +523,7 @@ export class BattleScene {
         ctx.globalAlpha = 0.55;
         ctx.translate(u.x, L.groundY + u.yOff - u.radius * 0.45);
         ctx.rotate(-facing * Math.PI / 2);
-        drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
+        drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
         ctx.restore();
         text(ctx, `あと${Math.max(1, Math.ceil(u.down))}秒で立ち上がる`, u.x, L.groundY + u.yOff - u.radius * 1.5, { size: 15, align: 'center', color: '#b8f0c8', outline: true });
         continue;
@@ -554,7 +554,7 @@ export class BattleScene {
         drawShadow(ctx, 0, 0, u.radius, this.t + u.uid);
         if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.8})`; ctx.beginPath(); ctx.arc(0, 0, u.radius, 0, Math.PI * 2); ctx.fill(); }
       } else if (u.human) drawHuman(ctx, { id: u.defId, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash });
-      else drawIdk(ctx, { id: u.defId, form: u.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
+      else drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
       if (u.stun > 0) {
         // 足止め中のしるし
         ctx.strokeStyle = '#f4efe6';
@@ -763,7 +763,7 @@ export class BattleScene {
       if (pop > 0) { ctx.save(); ctx.globalAlpha = pop * 0.5; panel(ctx, r, { fill: '#fff6d8', stroke: '#ffe9a0', radius: 10 }); ctx.restore(); }
       ctx.save();
       if (block) ctx.globalAlpha = 0.5;
-      drawIdk(ctx, { id: def.id, form: def.form, name: def.name, color: def.color, x: r.x + 42, y: r.y + r.h / 2, r: 30, facing: 1 });
+      drawIdk(ctx, { id: def.id, form: def.form, shiny: def.shiny, name: def.name, color: def.color, x: r.x + 42, y: r.y + r.h / 2, r: 30, facing: 1 });
       text(ctx, def.name, r.x + 80, r.y + 22, { size: 19, maxW: r.w - 86 });
       drawRoleLabel(ctx, def.role, r.x + 80, r.y + 46, 14);
       text(ctx, `霊力 ${def.cost}`, r.x + 80, r.y + 68, { size: 18, color: b.energy >= def.cost ? '#9fe0ff' : '#e08a8a' });
@@ -854,7 +854,7 @@ export class BattleScene {
     if (b.choice) {
       ui.block(ctx, 0.6);
       const boss = IDK_BY_ID[this.bossId];
-      drawIdk(ctx, { id: boss.id, name: boss.name, color: boss.color, x: W / 2, y: 190, r: 70, facing: -1 });
+      drawIdk(ctx, { id: boss.id, shiny: !!(this.rumor && this.rumor.shiny), name: boss.name, color: boss.color, x: W / 2, y: 190, r: 70, facing: -1 });
       text(ctx, quote(b.choice.question), W / 2, 310, { size: 40, align: 'center', outline: true });
       b.choice.options.forEach((opt, i) => {
         ui.button(ctx, { x: W / 2 - 480 + i * 330, y: 380, w: 300, h: 80 }, opt, () => {

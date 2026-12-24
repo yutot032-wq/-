@@ -1,5 +1,6 @@
 // 描画の共通部品。画像が無いときは仮の絵（色付きの図形＋名前の文字）を出す。
 import { IDK_BY_ID, ROLES } from '../data/idk.js';
+import { SHINY } from '../data/shiny.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../data/items.js';
 
 const cache = new Map();
@@ -89,6 +90,52 @@ function shrunk(o, px) {
     g.imageSmoothingQuality = 'high';
     g.drawImage(o.canvas, 0, 0, c.width, c.height);
   }
+  return c;
+}
+
+// ---- 色違い（data/shiny.js）: いまの絵の色を変えた絵を作る。一度作ったら使い回す ----
+// 白・灰色・黒（輪郭線）と肌の色は変えない。第1・第2形態は差し色だけを決まった色に、第3・第4形態は全体の色相を回す。
+const shinyCache = new Map();
+export function shinyCanvas(img, id, form) {
+  const key = `${id}_${form}_${img.width}`;
+  let c = shinyCache.get(key);
+  if (c) return c;
+  const def = SHINY.colors[IDK_BY_ID[id]?.art || id] || SHINY.colors[id] || { hue: 200, shift: 150 };
+  c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height);
+  const d = data.data;
+  const rotate = form >= 3 || def.rotate12;
+  const tint = (def.tint || []).includes(form); // 差し色の無い絵: 灰色の所に、うすく色をのせる
+  const toRgb = (nh, s, l) => {
+    const cc = (1 - Math.abs(2 * l - 1)) * s;
+    const x = cc * (1 - Math.abs(((nh / 60) % 2) - 1));
+    const m = l - cc / 2;
+    const [r2, g2, b2] = nh < 60 ? [cc, x, 0] : nh < 120 ? [x, cc, 0] : nh < 180 ? [0, cc, x] : nh < 240 ? [0, x, cc] : nh < 300 ? [x, 0, cc] : [cc, 0, x];
+    return [Math.round((r2 + m) * 255), Math.round((g2 + m) * 255), Math.round((b2 + m) * 255)];
+  };
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 8) continue;
+    const r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+    const max = Math.max(r, gr, b), min = Math.min(r, gr, b);
+    const l = (max + min) / 2;
+    const dlt = max - min;
+    const s = dlt < 0.001 ? 0 : dlt / (1 - Math.abs(2 * l - 1) || 1);
+    if (s < 0.2 || dlt < 0.06 || l < 0.13 || l > 0.93) {
+      // 白・灰色・黒は変えない。ただし差し色の無い絵は、中くらいの灰色（模様や影）に色をのせる
+      if (tint && l > 0.3 && l < 0.84 && s < 0.2) [d[i], d[i + 1], d[i + 2]] = toRgb(def.hue, 0.42, l);
+      continue;
+    }
+    let h = max === r ? ((gr - b) / dlt) % 6 : max === gr ? (b - r) / dlt + 2 : (r - gr) / dlt + 4;
+    h = (h * 60 + 360) % 360;
+    if (!def.noSkin && h >= 10 && h <= 38 && l >= 0.6) continue; // 肌の色は変えない
+    [d[i], d[i + 1], d[i + 2]] = toRgb((rotate ? h + def.shift : def.hue) % 360, s, l);
+  }
+  g.putImageData(data, 0, 0);
+  shinyCache.set(key, c);
   return c;
 }
 
@@ -228,7 +275,7 @@ export function drawStars(ctx, n, max, x, y, size = 18, color = '#ffd35c') {
 // IDKを1体描く。(x, y) は体の中心、r は半径、facing は 1=右向き / -1=左向き。
 // form は形態番号。silhouette=true で黒塗り（未発見）。
 // 仮の絵の色の決まり: 第1・第2形態は白黒＋差し色1色。第3形態は多色＋光の縁取り。
-export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false, flash = 0 }) {
+export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false, flash = 0, shiny = false }) {
   const art = IDK_BY_ID[id]?.art || id; // 絵のファイル名（ほかのIDKの絵を借りるときは data/idk.js の art）
   let img = getImage(`assets/idk/${art}_${form}.png`);
   let key = `${art}_${form}`;
@@ -236,6 +283,8 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     img = getImage(`assets/idk/${art}_1.png`);
     key = `${art}_1`;
   }
+  // 色違い: 色を変えた絵を使う（黒い影のときは、ふつうと同じ）
+  if (img && shiny && !sil) { img = shinyCanvas(img, id, form); key += '_s'; }
   if (img) {
     ctx.save();
     ctx.translate(x, y);

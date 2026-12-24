@@ -382,14 +382,18 @@ export class TownView {
 
   // ---- IDK（常にカメラの方を向く板）----
   // ghost=true は足元を半透明にする（花子さん）
-  spriteMat(path, ghost) {
-    let m = this.spriteMats.get(path);
+  // recolor … 読みこんだ絵を作り変える（色違い）。そのときは、別の絵として覚えておく
+  spriteMat(path, ghost, recolor = null) {
+    const key = recolor ? `${path}#s` : path;
+    let m = this.spriteMats.get(key);
     if (m) return m;
     // 絵の中でキャラが描かれている範囲（足元を地面に付けるため）。読み込めたら調べる
     m = { mat: null, box: { top: 1, bottom: 0 } };
     const tex = new THREE.Texture();
     const img = new Image();
-    img.onload = () => {
+    const raw = new Image();
+    raw.onload = () => {
+      const img = recolor ? recolor(raw) : raw;
       const cv = document.createElement('canvas');
       cv.width = cv.height = 64;
       const g = cv.getContext('2d', { willReadFrequently: true });
@@ -415,10 +419,10 @@ export class TownView {
       } else tex.image = img;
       tex.needsUpdate = true;
     };
-    img.src = path;
+    raw.src = path;
     tex.colorSpace = THREE.SRGBColorSpace;
     m.mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: ghost ? 0.08 : 0.5, transparent: !!ghost, depthWrite: !ghost, side: THREE.DoubleSide, color: this.spriteTint.clone() });
-    this.spriteMats.set(path, m);
+    this.spriteMats.set(key, m);
     return m;
   }
   // list: [{ id, path, x, z, face, hop, ghost, scale }]（x, z は街のまんなかを原点にした位置）
@@ -430,7 +434,7 @@ export class TownView {
     for (const w of list) {
       seen.add(w.id);
       let s = this.sprites.get(w.id);
-      const m = this.spriteMat(w.path, w.ghost);
+      const m = this.spriteMat(w.path, w.ghost, w.recolor);
       if (!s) {
         s = new THREE.Mesh(this.spriteGeo, m.mat);
         s.rotation.order = 'YXZ';

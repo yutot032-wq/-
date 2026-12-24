@@ -256,7 +256,11 @@ export function formDef(def, form) {
 // 図鑑や一覧で使う表示名
 export function idkName(state, id) {
   const o = state.idk[id];
-  return o ? formDef(IDK_BY_ID[id], o.form).name : IDK_BY_ID[id].name;
+  return o ? formDef(IDK_BY_ID[id], o.form).name + (o.shinyOn ? '★' : '') : IDK_BY_ID[id].name; // 色違いは、名前の横に小さな星
+}
+// その仲間（本人）が色違いの姿か。色違いは見た目だけで、能力はふつうの個体と同じ
+export function isShiny(state, id) {
+  return !!(state.idk[id] && state.idk[id].shinyOn);
 }
 // レベル・形態・重なりから、戦闘で使う能力をつくる（o = { count, level, form }）
 export function buildUnit(id, o) {
@@ -272,7 +276,8 @@ export function buildUnit(id, o) {
   const third = o.form >= 3;
   return {
     ...def,
-    name: f.name,
+    name: f.name + (o.shinyOn ? '★' : ''),
+    shiny: !!o.shinyOn, // 色違い（見た目だけ）
     form: o.form,
     level: o.level,
     hp: Math.round(def.hp * mul),
@@ -294,12 +299,34 @@ export function ownedIds(state) {
 export const spareCount = (o) => Math.max(0, (o.count || 1) - 1);
 // 存在進化（第4形態）。素材の仲間を消して、本人を第4形態にする。できなければ false。
 // 同じ種類の仲間は「数」だけで持っているので（1体ずつのレベル・家・店は無い）、街に住み、編成に入り、レベルを持つのは残る本人だけ。
-export function evolve(state, id) {
+// 素材の選び方: 自動では、色違いは選ばない（ふつうの個体から先に使う）。ふつうの個体だけでは足りないときは、
+// useShiny=true（確認を出して、手でえらんだとき）だけ、足りない分を色違いから出す。色違いの本人は、進化後も色違いのまま。
+export function evolve(state, id, useShiny = false) {
   const chk = formCheck(state, id);
   if (!chk.ok || chk.next !== 4) return false;
   const o = state.idk[id];
+  const short = shinyShort(o);
+  if (short > 0 && !useShiny) return false;
   o.count -= CONFIG.growth.form4Need;
+  if (short > 0) o.shiny -= short;
   o.form = 4;
+  return true;
+}
+// 本人のほかにいる、ふつうの個体と色違いの個体の数
+export function spareKinds(o) {
+  const shinySpare = Math.max(0, (o.shiny || 0) - (o.shinyOn ? 1 : 0));
+  return { shiny: shinySpare, normal: Math.max(0, spareCount(o) - shinySpare) };
+}
+// 存在進化で、ふつうの個体だけでは足りない数（＝色違いを素材にしないと進化できない数）
+export function shinyShort(o) {
+  return Math.max(0, CONFIG.growth.form4Need - spareKinds(o).normal);
+}
+// 本人の姿を、色違いとふつうで切り替える（色違いを1体でも持っているとき）。ふつうの個体が1体もいなければ、色違いのまま
+export function toggleShiny(state, id) {
+  const o = state.idk[id];
+  if (!o || !(o.shiny > 0)) return false;
+  if (o.shinyOn && o.shiny >= (o.count || 1)) return false;
+  o.shinyOn = !o.shinyOn;
   return true;
 }
 // 形態を解放できるか。できないときは理由を返す。

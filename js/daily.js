@@ -5,6 +5,7 @@ import { IDKS, IDK_BY_ID } from '../data/idk.js';
 import { TRIALS } from '../data/trials.js';
 import { DAILY_FIT } from '../data/dailyFit.js';
 import { DAILY, fill } from '../data/text.js';
+import { SHINY } from '../data/shiny.js';
 
 // その日だけの条件（文は data/text.js の DAILY.conds）。mods は js/battle.js に渡す
 export const DAILY_CONDS = [
@@ -62,7 +63,7 @@ export function dailyRumor(state, date = new Date()) {
   const d = ensureDaily(state, date);
   const level = topLevel(state);
   return {
-    daily: true, idkId: d.id, cond: d.cond, level, truth: 'real', cred: 3, danger: TRIALS[d.id].danger,
+    daily: true, idkId: d.id, cond: d.cond, level, truth: 'real', shiny: hash(`${d.day}*`) % Math.round(1 / SHINY.chance) === 0, // 色違いの日もある（日付で決まる） cred: 3, danger: TRIALS[d.id].danger,
     orbs: dailyOrbs(level),
     text: fill(DAILY.rumor, { name: IDK_BY_ID[d.id].name }) + DAILY.conds[d.cond].rumor,
   };

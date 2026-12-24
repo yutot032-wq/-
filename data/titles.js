@@ -35,6 +35,8 @@ export const TITLES = [
   { id: 'req1', name: 'お人よし', cond: '住民のおねがいを1つかなえる', orbs: 50, prog: (f) => upTo(f.stats.requests || 0, 1) },
   { id: 'req20', name: '世話やき', cond: '住民のおねがいを20かなえる', orbs: 400, prog: (f) => upTo(f.stats.requests || 0, 20) },
   { id: 'photo', name: '写真家', cond: '立体の街で、写真を1枚撮る', orbs: 50, prog: (f) => upTo(f.stats.photos || 0, 1) },
+  { id: 'shiny1', name: 'はじめての色違い', cond: '色違いのIDKを、はじめて仲間にする', orbs: 300, prog: (f) => upTo(f.shiny, 1) },
+  { id: 'shiny5', name: '色違い5種', cond: '色違いを5種類、仲間にする', orbs: 1000, prog: (f) => upTo(f.shiny, 5) },
   { id: 'night_owl', name: '夜ふかし', cond: '夜中の0時から4時のあいだに遊ぶ', orbs: 50, prog: (f) => upTo(f.stats.lateNight || 0, 1) },
 ];
 export const TITLE_BY_ID = Object.fromEntries(TITLES.map((t) => [t.id, t]));

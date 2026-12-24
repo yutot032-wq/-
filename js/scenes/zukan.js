@@ -12,6 +12,7 @@ import { ui, drawHeader } from '../ui.js';
 import { titleList } from '../titles.js';
 import { TITLES } from '../../data/titles.js';
 import { HUMAN_LORE, LORE, LORE_STEPS } from '../../data/lore.js';
+import { SHINY } from '../../data/shiny.js';
 
 const H = CONFIG.screen.h;
 
@@ -44,12 +45,13 @@ export class ZukanScene {
       const o = st.idk[y.id];
       const r = { x: 30 + (i % 5) * 246, y: 70 + Math.floor(i / 5) * 215, w: 236, h: 207 }; // 5列×3段（15体）
       panel(ctx, r, { fill: z.seen ? '#2f3a4a' : '#20262e' });
-      drawIdk(ctx, { id: y.id, form: o ? o.form : 1, name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + 70 + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: 46, silhouette: !z.seen });
+      drawIdk(ctx, { id: y.id, form: o ? o.form : 1, shiny: !!(o && o.shinyOn), name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + 70 + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: 46, silhouette: !z.seen });
       text(ctx, z.seen ? y.name : '？？？', r.x + r.w / 2, r.y + 142, { size: 20, align: 'center', color: z.seen ? '#f4efe6' : '#6a7480', maxW: r.w - 12 });
       const pct = zukanPercent(st, y.id);
       drawBar(ctx, r.x + 30, r.y + 164, r.w - 60, 10, pct / 100, '#6fc3e8');
       text(ctx, `解明度 ${pct}%`, r.x + r.w / 2, r.y + 188, { size: 16, align: 'center', color: '#bfeaff' });
       if (o) text(ctx, '仲間', r.x + r.w - 12, r.y + 18, { size: 15, align: 'right', color: '#6fd08c' });
+      if (z.shiny) text(ctx, '★色違い', r.x + 10, r.y + 18, { size: 14, color: '#ffd35c' });
       if (z.seen) ui.hit(r, () => { this.open = y.id; this.lore = false; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);
@@ -146,6 +148,14 @@ export class ZukanScene {
       text(ctx, known ? f.name : '？？？', x, p.y + 186, { size: 13, align: 'center', color: known ? (i === 3 ? '#ffd35c' : '#f4efe6') : '#6a7480', maxW: 118 });
       text(ctx, i === 3 ? '存在進化' : i === 2 ? '真の姿' : `第${i + 1}形態`, x, p.y + 206, { size: 12, align: 'center', color: i === 3 ? '#c9a84a' : '#8fa0b0', bold: false });
     });
+    // 色違いの欄（仲間にしたことがあれば、その姿が見られる。まだなら影）
+    {
+      const sx = p.x + 1010;
+      const got = !!z.shiny;
+      drawIdk(ctx, { id, form: o ? o.form : 1, shiny: true, name: y.name, color: y.color, x: sx, y: p.y + 176, r: 30, silhouette: !got });
+      text(ctx, got ? `★色違い（${SHINY.colors[id].name}）` : '★色違い ？？？', sx + 40, p.y + 166, { size: 14, color: got ? '#ffd35c' : '#6a7480' });
+      text(ctx, got ? (o && o.shiny ? `いま ${o.shiny}体` : '見つけた') : 'まだ見つけていない', sx + 40, p.y + 188, { size: 12, bold: false, color: '#8fa0b0' });
+    }
     text(ctx, y.name, p.x + 560, p.y + 50, { size: 34 });
     text(ctx, y.lineage, p.x + 900, p.y + 54, { size: 18, color: '#c9c0da', bold: false });
     drawRoleLabel(ctx, y.role, p.x + 560, p.y + 92, 18);

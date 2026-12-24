@@ -43,7 +43,7 @@ export class RumorScene {
       panel(ctx, b, { fill: done ? '#cfc4a8' : '#f6e7b4', stroke: '#b07a1a', radius: 6 });
       ctx.fillStyle = '#c0443a';
       ctx.fillRect(b.x, b.y, 10, b.h);
-      drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, name: y.name, color: y.color, x: b.x + 52, y: b.y + b.h / 2, r: 25, facing: 1 });
+      drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, shiny: !!st.idk[y.id].shinyOn, name: y.name, color: y.color, x: b.x + 52, y: b.y + b.h / 2, r: 25, facing: 1 });
       text(ctx, DAILY.title, b.x + 90, b.y + 20, { size: 17, color: '#a0401f' });
       text(ctx, done ? DAILY.done : `条件: ${DAILY.conds[d.cond].name}`, b.x + 218, b.y + 20, { size: 16, color: done ? '#5a4a38' : '#7a2b2b', maxW: 420 });
       text(ctx, done ? DAILY.doneSub : d.text, b.x + 90, b.y + 46, { size: 16, bold: false, color: '#3a2a20', maxW: b.w - 400 });
@@ -147,7 +147,7 @@ export class RumorScene {
     text(ctx, '出撃する仲間', p.x + 40, p.y + 290, { size: 20, color: '#ffd35c' });
     st.party.forEach((id, i) => {
       const d = IDK_BY_ID[id];
-      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: d.color, x: p.x + 80 + i * 84, y: p.y + 350, r: 32 });
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x: p.x + 80 + i * 84, y: p.y + 350, r: 32 });
     });
     text(ctx, '朧車に積む道具', p.x + 500, p.y + 290, { size: 20, color: '#ffd35c' });
     const tools = r.cond === 'noItems' ? [] : st.loadout.filter((id) => (st.items[id] || 0) > 0);

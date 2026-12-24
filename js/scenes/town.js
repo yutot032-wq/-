@@ -380,7 +380,7 @@ export class TownScene {
       const s = requestState(st, r);
       const row = { x: p.x + 24, y: p.y + 92 + i * 140, w: p.w - 48, h: 130 };
       panel(ctx, row, { fill: s.ok ? '#2f4a3a' : '#3a3350', stroke: s.ok ? '#6fd08c' : 'rgba(255,255,255,0.25)' });
-      drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, name: idkName(st, r.id), color: y.color, x: row.x + 58, y: row.y + 58, r: 40 });
+      drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, shiny: !!st.idk[r.id].shinyOn, name: idkName(st, r.id), color: y.color, x: row.x + 58, y: row.y + 58, r: 40 });
       text(ctx, y.name, row.x + 58, row.y + 114, { size: 14, align: 'center', maxW: 110 });
       wrapText(ctx, quote(requestLine(r)), row.x + 122, row.y + 30, row.w - 430, 26, { size: 19, bold: true });
       text(ctx, s.need, row.x + 122, row.y + 88, { size: 16, color: '#bfeaff', maxW: row.w - 430 });
@@ -536,7 +536,7 @@ export class TownScene {
         depth: w.y,
         draw: () => {
           const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 0.06 * ts : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 0.12 * ts : 0;
-          drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: y - r * 1.3 - hop, r, facing: w.face });
+          drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: y - r * 1.3 - hop, r, facing: w.face });
           if (w.act === 'sleep' && !w.moving) text(ctx, 'Zzz', x + r, y - r * 2.8, { size: Math.max(9, Math.round(0.3 * ts)), color: '#cfe0ff', outline: true });
         },
       });
@@ -739,7 +739,7 @@ export class TownScene {
         const y = IDK_BY_ID[r.id];
         const x = 24 + i * 190;
         const m = mood(st, r.id, this.facts);
-        drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, name: idkName(st, r.id), color: y.color, x: x + 28, y: 652, r: 26 });
+        drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, shiny: !!st.idk[r.id].shinyOn, name: idkName(st, r.id), color: y.color, x: x + 28, y: 652, r: 26 });
         text(ctx, idkName(st, r.id), x + 62, 634, { size: 17, maxW: 124 });
         text(ctx, ACTIVITY_NAMES[activityAt(r.id, !!this.facts.jobBy[r.id])], x + 62, 658, { size: 13, bold: false, color: '#ffd35c', maxW: 124 });
         text(ctx, `機嫌 ${m.level}/${m.max}`, x + 62, 680, { size: 13, bold: false, color: '#c9c0da', maxW: 124 });
@@ -751,7 +751,7 @@ export class TownScene {
         const y = IDK_BY_ID[who];
         const act = activityOf(st, who);
         const m = mood(st, who, this.facts);
-        drawIdk(ctx, { id: who, form: st.idk[who].form, name: idkName(st, who), color: y.color, x: 50, y: 652, r: 28 });
+        drawIdk(ctx, { id: who, form: st.idk[who].form, shiny: !!st.idk[who].shinyOn, name: idkName(st, who), color: y.color, x: 50, y: 652, r: 28 });
         text(ctx, `${role}: ${idkName(st, who)}（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}）`, 92, 626, { size: 19, maxW: 470 });
         text(ctx, `いま: ${ACTIVITY_NAMES[act]}　機嫌 ${m.level}/${m.max}　休日 ${holidayText(who)}曜`, 92, 654, { size: 15, bold: false, color: '#ffd35c', maxW: 470 });
         if (!production(cell)) {
@@ -815,7 +815,7 @@ export class TownScene {
       const good = aff === 'good';
       panel(ctx, r, { fill: here ? '#3d5048' : full ? '#2a2438' : '#463c60', stroke: here ? '#ffd35c' : good || pal ? '#6fd08c' : 'rgba(255,255,255,0.25)' });
       if (pal) text(ctx, '相性◎', r.x + r.w - 8, r.y + 16, { size: 13, align: 'right', color: '#6fd08c' });
-      drawIdk(ctx, { id, form: st.idk[id].form, name: idkName(st, id), color: y.color, x: r.x + r.w / 2, y: r.y + 50, r: 34 });
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: y.color, x: r.x + r.w / 2, y: r.y + 50, r: 34 });
       text(ctx, y.name, r.x + r.w / 2, r.y + 100, { size: 17, align: 'center', maxW: r.w - 8 });
       text(ctx, owner ? `好み: ${y.wish.text}` : `相性: ${AFFINITY_NAMES[aff]}（速さ×${T.affinity[aff]}）`, r.x + r.w / 2, r.y + 124, { size: 12, align: 'center', bold: false, color: good ? '#6fd08c' : aff === 'bad' ? '#ff9a8a' : '#ffd35c', maxW: r.w - 8 });
       text(ctx, here ? (owner ? 'ここに住んでいる（タップで出る）' : 'ここで働いている') : place ? `いまは${BUILDING_BY_ID[place.type].name}${owner ? `（${place.residents.length}体）` : ''}` : owner ? '家なし' : '働いていない', r.x + r.w / 2, r.y + 146, { size: 12, align: 'center', bold: false, color: '#c9c0da', maxW: r.w - 8 });
