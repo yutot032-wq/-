@@ -189,6 +189,6 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 
 - 条件と倍率: `data/config.js` の `growth.form4Level`（40）/ `form4Need`（20体）/ `form4Mul`。IDKごとの能力と倍率は `data/idk.js` の `forms[3]`。
 - 仮の名前3体の第4形態も `data/names.js`（`form4`）。
-- 絵: `assets/idk/{id}_4.png`。河童は仮の絵（`python3 tools/art/kappa4_temp.py` で作ったもの）。本物が届いたら同じ名前で上書きする。
+- 絵: `assets/idk/{id}_4.png`（15体ぶん）。
 - 深夜・丑三つの侵攻の強さと決まり: `data/stages.js`（`NIGHT_EARLY` / `NIGHT_SAME` / `NIGHT_REPEAT` / `USHI_*`）。
 - 確認: `node tools/form4test.mjs --n=100`（能力の決まり、深夜・丑三つでの勝率、ハメ、1種類だけの編成、コスト帯の開き）。`--fit` で第4形態の倍率を合わせ込む。結果は `docs/バランス検証_追加仕様03.md`。
