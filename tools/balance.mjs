@@ -181,6 +181,7 @@ if (args.fit || args.refit) {
   const body = `// 検証機能（tools/balance.mjs --fit）が書き出す、強さの補正。手で書き換えてもよい。
 // stage / trial … そのステージ・腕試しの敵の体力と攻撃にかかる倍率
 // idk … そのIDKの体力と攻撃にかかる倍率
+// boss … ボスとの相性。そのボス戦（昼の侵攻）でだけ、そのIDKの体力と攻撃にかかる倍率（tools/bosstest.mjs --fit が書き出す）
 export const FIT = ${JSON.stringify(FIT, null, 2)};
 `;
   fs.writeFileSync(new URL('../data/fit.js', import.meta.url), body);

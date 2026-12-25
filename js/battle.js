@@ -30,6 +30,10 @@ export class Battle {
     this.bossDef = this.trial ? IDK_BY_ID[bossId] : stage.boss ? ENEMY_BY_ID[stage.boss] : null;
     const fit = this.trial ? FIT.trial[bossId] : FIT.stage[stage.baseId || stage.id];
     this.scale = levelMul(stage.level) * (power ?? fit ?? 1) * (stage.powerMul || 1);
+    // ボスとの相性（data/fit.js の boss）: そのボス戦でだけ、仲間ごとに体力と攻撃へ小さな補正がかかる。
+    // 連れていく仲間による勝率の開きを小さくするための数値（tools/bosstest.mjs --fit が合わせる）。出撃前の画面に、得意・苦手として出す。
+    const affinity = !this.trial && FIT.boss ? FIT.boss[stage.id] : null;
+    if (affinity) party = party.map((p) => (affinity[p.id] ? { ...p, hp: Math.round(p.hp * affinity[p.id]), atk: Math.round(p.atk * affinity[p.id]) } : p));
     this.party = party;
     this.partyById = Object.fromEntries(party.map((p) => [p.id, p]));
     this.items = items.map((i) => ({ ...i, cd: 0 }));

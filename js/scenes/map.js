@@ -9,6 +9,8 @@ import { idkName } from '../state.js';
 import { drawHuman, drawIdk, drawOrb, drawRole, panel, text } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
+import { FIT } from '../../data/fit.js';
+
 const H = CONFIG.screen.h;
 
 export class MapScene {
@@ -111,10 +113,16 @@ export class MapScene {
     });
     // 出撃する仲間
     text(ctx, '出撃する仲間', p.x + 520, p.y + 34, { size: 17, color: '#ffd35c' });
+    // ボスとの相性（data/fit.js の boss）: 得意な仲間は少し強く、苦手な仲間は少し弱くなる。昼のボス戦だけ
+    const aff = (FIT.boss || {})[s.id] || null;
+    if (aff) text(ctx, 'ボスとの相性あり（得意は少し強く、苦手は少し弱くなる）', p.x + 640, p.y + 35, { size: 13, bold: false, color: '#c9c0da', maxW: 560 });
     st.party.forEach((id, i) => {
       const d = IDK_BY_ID[id];
       drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x: p.x + 554 + i * 78, y: p.y + 90, r: 30 });
       text(ctx, `Lv${st.idk[id].level}`, p.x + 554 + i * 78, p.y + 136, { size: 14, align: 'center', color: st.idk[id].level >= s.level - 2 ? '#c9c0da' : '#ff9a8a' });
+      const m = aff && aff[id];
+      if (m && m >= 1.05) text(ctx, '得意', p.x + 554 + i * 78, p.y + 154, { size: 13, align: 'center', color: '#6fd08c' });
+      if (m && m <= 0.95) text(ctx, '苦手', p.x + 554 + i * 78, p.y + 154, { size: 13, align: 'center', color: '#ff9a8a' });
     });
     ui.button(ctx, { x: p.x + 520, y: p.y + 170, w: 230, h: 72 }, '編成を変える', () => game.go('formation', { returnTo: 'map' }), { size: 22, fill: '#5a4a80' });
     ui.button(ctx, { x: p.x + 770, y: p.y + 170, w: 230, h: 72 }, '出撃', () => game.go('battle', { mode: 'invasion', stageId: s.id }), { size: 30, fill: '#b0503f' });
