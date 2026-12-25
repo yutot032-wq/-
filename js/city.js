@@ -113,3 +113,88 @@ export function giftCost(state, f) {
 // 土地を買う霊玉の割引（市役所の段階）と、うわさを集めなおす霊玉の倍率（郵便局を増築していると半分）
 export const landCut = (state) => U.facility.landCut[facilityStage(state, 'cityhall')] || 0;
 export const refreshMul = (state) => (facilityStage(state, 'post') >= 2 ? 0.5 : 1);
+
+// ================= B. となり同士の効果 =================
+const N = CITY.near;
+const sizeOf = (c) => BUILDING_BY_ID[c.type].size || 1;
+// 2つの設置物のあいだのすきま（斜めも1歩と数える。となり合っていれば0）
+function gap(a, b) {
+  const sa = sizeOf(a), sb = sizeOf(b);
+  return Math.max(0, a.x - (b.x + sb), b.x - (a.x + sa), a.y - (b.y + sb), b.y - (a.y + sa));
+}
+const isHouseCell = (c) => BUILDING_BY_ID[c.type].kind === 'house';
+const isStore = (c) => { const d = BUILDING_BY_ID[c.type]; return d.kind === 'shop' && !d.facility; }; // 店（施設はふくまない。工房はふくむ）
+// 街ぜんたいの効果をまとめて調べる。Map(建物 → { prod, cap, mood, list: [{ key, sign }] })
+// cells を渡すと、その並びで調べる（建てる・動かす前の下見に使う）
+export function nearEffects(state, cells = state.town.cells) {
+  const by = {};
+  for (const c of cells) (by[c.type] ||= []).push(c);
+  const roads = new Set((by.road || []).map((c) => c.x * 1000 + c.y));
+  const onRoad = (c) => {
+    const s = sizeOf(c);
+    for (let i = 0; i < s; i++) if (roads.has((c.x + i) * 1000 + c.y - 1) || roads.has((c.x + i) * 1000 + c.y + s) || roads.has((c.x - 1) * 1000 + c.y + i) || roads.has((c.x + s) * 1000 + c.y + i)) return true;
+    return false;
+  };
+  const stores = cells.filter(isStore);
+  // 商店街: 道沿いの店を、近いものどうしでつないで、かたまりの大きさを数える
+  const street = stores.filter(onRoad);
+  const group = new Map();
+  for (const s of street) {
+    if (group.has(s)) continue;
+    const g = [s];
+    group.set(s, g);
+    for (let i = 0; i < g.length; i++) for (const t of street) if (!group.has(t) && gap(g[i], t) <= N.arcade.gap) { group.set(t, g); g.push(t); }
+  }
+  const smoke = N.smoke.types.flatMap((t) => by[t] || []);
+  const supply = N.supply.types.flatMap((t) => by[t] || []);
+  const stations = (by.station || []).filter((c) => c.worker);
+  const baths = (by.bathhouse || []).filter((c) => c.worker);
+  const greens = [...(by.pond || []), ...(by.park || []), ...(by.swing || [])];
+  const trees = [...(by.tree || []).map((c) => [c, 1]), ...(by.forest || []).map((c) => [c, 3])];
+  const out = new Map();
+  for (const c of cells) {
+    const store = isStore(c);
+    const house = isHouseCell(c);
+    if (!store && !house) continue;
+    const list = [];
+    let prod = 0, cap = 1, mood = 0;
+    if (store) {
+      const g = group.get(c);
+      if (g && g.length >= N.arcade.big) { prod += N.arcade.bigBonus; list.push({ key: 'arcadeBig', sign: 1 }); }
+      else if (g && g.length >= N.arcade.min) { prod += N.arcade.bonus; list.push({ key: 'arcade', sign: 1 }); }
+      if ((by[c.type] || []).some((o) => o !== c && gap(o, c) <= N.same.gap)) { prod += N.same.penalty; list.push({ key: 'same', sign: -1 }); }
+      if (supply.some((o) => o !== c && gap(o, c) <= N.supply.dist)) { prod += N.supply.bonus; list.push({ key: 'supply', sign: 1 }); }
+      let best = 0;
+      for (const o of stations) if (gap(o, c) <= ((o.stage || 1) >= 2 ? N.station.dist2 : N.station.dist)) best = Math.max(best, (o.stage || 1) >= 3 ? N.station.cap3 : N.station.cap);
+      if (best) { cap += best; list.push({ key: best >= N.station.cap3 ? 'station3' : 'station', sign: 1 }); }
+    } else {
+      let n = 0;
+      for (const [t, k] of trees) if (gap(t, c) <= N.green.dist) n += k;
+      if (n >= N.green.trees || greens.some((o) => gap(o, c) <= N.green.dist)) { mood += 1; list.push({ key: 'green', sign: 1 }); }
+      if (smoke.some((o) => gap(o, c) <= N.smoke.dist)) { mood -= 1; list.push({ key: 'smoke', sign: -1 }); }
+      if (baths.some((o) => gap(o, c) <= ((o.stage || 1) >= 2 ? N.bath.dist2 : N.bath.dist))) { mood += 1; list.push({ key: 'bath', sign: 1 }); }
+    }
+    out.set(c, { prod: Math.max(-N.prodMax, Math.min(N.prodMax, prod)), cap, mood, list });
+  }
+  return out;
+}
+const NONE = { prod: 0, cap: 1, mood: 0, list: [] };
+// いちばん新しく調べた効果（js/townLogic.js の townFacts が、1秒に1回入れ直す）
+let lastFx = new Map();
+export const setNear = (map) => { lastFx = map; };
+export const nearOf = (cell) => lastFx.get(cell) || NONE;
+// 下見: その種類のものを (x, y) に置いたら、そこに付く効果と、まわりの建物に付く・消える効果。moving = 動かしている建物
+// { own: [{ key, sign }], around: [{ key, sign, n }] }
+export function previewNear(state, type, x, y, moving = null) {
+  const cells = state.town.cells.filter((c) => c !== moving);
+  const ghost = { ...(moving || {}), type, x, y, residents: moving ? moving.residents : [], worker: moving ? moving.worker : (BUILDING_BY_ID[type].kind === 'shop' ? 'x' : null) };
+  const before = nearEffects(state, cells);
+  const after = nearEffects(state, [...cells, ghost]);
+  const count = {};
+  for (const c of cells) {
+    const a = new Set((before.get(c)?.list || []).map((e) => e.key));
+    for (const e of after.get(c)?.list || []) if (!a.has(e.key)) { const k = `${e.key}|${e.sign}`; count[k] = (count[k] || 0) + 1; }
+  }
+  return { own: after.get(ghost)?.list || [], around: Object.entries(count).map(([k, n]) => { const [key, sign] = k.split('|'); return { key, sign: Number(sign), n }; }) };
+}
+export const nearLabel = (e) => `${e.sign > 0 ? '＋' : '−'}${CITY.nearText[e.key][0]}`;

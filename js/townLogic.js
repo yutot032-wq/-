@@ -9,7 +9,7 @@ import { LUNCH_HOURS, WEEKDAYS } from '../data/schedule.js';
 import { STAGES } from '../data/stages.js';
 import { addItem } from './state.js';
 import { CITY } from '../data/city.js';
-import { capMul, facilityStage, houseCap, humanity, landCut, workersOf, worksAt, workerMax } from './city.js';
+import { capMul, facilityStage, houseCap, humanity, landCut, nearEffects, nearOf, setNear, workersOf, worksAt, workerMax } from './city.js';
 
 const T = CONFIG.town;
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -293,6 +293,7 @@ export function townFacts(state) {
   const byType = cells.reduce((m, c) => { (m[c.type] ||= []).push(c); return m; }, {});
   if (byType.swing) byType.park = [...(byType.park || []), ...byType.swing]; // すべり台もブランコも「遊び場」
   const human = humanity(state);
+  setNear(nearEffects(state)); // となり同士の効果（商店街・緑のそば など）を調べ直す
   return {
     homeBy, jobBy, byType,
     map: tileMap(state), // マス → そこにあるもの
@@ -350,7 +351,14 @@ export function mood(state, id, facts = townFacts(state)) {
     { label: '映画館（営業中・2体以上住む）', ok: facts.fun.some((c) => c.type === 'cinema') && (facts.residents >= 2 || facilityStage(state, 'cinema') >= 2) },
     { label: 'おねがいをかなえてもらった（1日のあいだ）', ok: ((state.cheer || {})[id] || 0) > Date.now() },
   ];
-  return { level: items.filter((i) => i.ok).length, max: items.length, items };
+  // となり同士の効果（家の場所で決まる）: 緑のそば・湯のそば は上がり、煙のそば は下がる（bad の項目は、当てはまると機嫌が1つ下がる）
+  const fx = home ? nearOf(home).list : [];
+  items.push({ label: '緑のそば（池・遊び場・木3本が近い）', ok: fx.some((e) => e.key === 'green') });
+  items.push({ label: '湯のそば（銭湯が近い）', ok: fx.some((e) => e.key === 'bath') });
+  items.push({ label: '煙のそば（工場・製材所が近い）', ok: fx.some((e) => e.key === 'smoke'), bad: true });
+  const good = items.filter((i) => !i.bad);
+  const level = Math.max(0, good.filter((i) => i.ok).length - items.filter((i) => i.bad && i.ok).length);
+  return { level, max: good.length, items };
 }
 
 // ================= 生産 =================
@@ -359,13 +367,13 @@ export function production(cell) {
   const def = BUILDING_BY_ID[cell.type];
   if (def.kind !== 'shop' || !def.products.length) return null; // 施設は品物を作らない
   const id = def.products.includes(cell.product) ? cell.product : def.products[0];
-  return { id, name: ITEM_BY_ID[id].name, time: ITEM_BY_ID[id].time, cap: Math.round(def.cap * capMul(cell)) }; // 在庫の上限は、建て替えの段階で増える
+  return { id, name: ITEM_BY_ID[id].name, time: ITEM_BY_ID[id].time, cap: Math.round(def.cap * capMul(cell) * nearOf(cell).cap) }; // 在庫の上限は、建て替えの段階と「駅前」で増える
 }
 // 生産の速さ = 店との相性（得意1.0・普通0.7・苦手0.4）×（1 + 機嫌の分）
 // 店員が2体以上いる店は、店員ごとに生産する（2体目からは、data/city.js の helperRate 倍）
 export function workerRate(state, cell, id, facts = townFacts(state)) {
   const first = cell.worker === id;
-  return T.affinity[affinityOf(id, cell.type)] * (1 + T.moodSpeed * mood(state, id, facts).level) * (first ? 1 : CITY.upgrade.shop.helperRate);
+  return T.affinity[affinityOf(id, cell.type)] * (1 + T.moodSpeed * mood(state, id, facts).level) * (first ? 1 : CITY.upgrade.shop.helperRate) * (1 + nearOf(cell).prod); // 商店街・資材のそば・同業のとなり
 }
 // 店員が全員働いているときの速さ（画面に出す数字）
 export function productionRate(state, cell, facts = townFacts(state)) {
@@ -376,7 +384,7 @@ export function productionRate(state, cell, facts = townFacts(state)) {
 // 時間を進めて生産する。店員が勤務していた時間だけ進む（閉じていた間のぶんも、時間割と休日から計算する）。
 export function tickTown(state, now = Date.now()) {
   const maxMs = T.offlineMaxDays * 86400000;
-  let facts = null;
+  let facts = townFacts(state); // となり同士の効果（在庫の上限・生産の速さ）を、いまの街で調べ直してから進める
   for (const cell of state.town.cells) {
     const p = production(cell);
     const from = Math.max(cell.last || now, now - maxMs);

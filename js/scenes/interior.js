@@ -368,7 +368,7 @@ export class InteriorScene {
     const st = this.game.state;
     const d = IDK_BY_ID[who];
     ui.block(ctx);
-    const p = { x: 190, y: 90, w: 900, h: 540 };
+    const p = { x: 190, y: 66, w: 900, h: 596 };
     panel(ctx, p);
     drawIdk(ctx, { id: who, form: st.idk[who].form, shiny: !!st.idk[who].shinyOn, name: idkName(st, who), color: d.color, x: p.x + 80, y: p.y + 86, r: 52 });
     text(ctx, `${this.house ? '住人' : '店員'}: ${idkName(st, who)}`, p.x + 160, p.y + 50, { size: 30, maxW: 520 });
@@ -380,7 +380,7 @@ export class InteriorScene {
     const m = mood(st, who, this.facts);
     text(ctx, `機嫌 ${m.level} / ${m.max}（良いほど仕事が速い。戦いには関係しない）`, p.x + 40, p.y + 254, { size: 22, color: '#ffd35c' });
     m.items.forEach((it, i) => {
-      text(ctx, `${it.ok ? '○' : '・'} ${it.label}`, p.x + 40 + (i % 2) * 420, p.y + 292 + Math.floor(i / 2) * 34, { size: 18, bold: false, color: it.ok ? '#f4efe6' : '#8a84a0', maxW: 400 });
+      text(ctx, `${it.bad ? (it.ok ? '×' : '・') : it.ok ? '○' : '・'} ${it.label}`, p.x + 40 + (i % 2) * 420, p.y + 292 + Math.floor(i / 2) * 30, { size: 17, bold: false, color: it.bad && it.ok ? '#ff9a8a' : it.ok ? '#f4efe6' : '#8a84a0', maxW: 400 }); // bad=当てはまると機嫌が下がるもの
     });
     ui.button(ctx, { x: p.x + p.w - 200, y: p.y + p.h - 78, w: 170, h: 60 }, 'とじる', () => { this.detail = false; }, { size: 22 });
   }

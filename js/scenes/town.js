@@ -19,7 +19,7 @@ import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 
 import { REQUEST, fill, quote } from '../../data/text.js';
 import { CITY } from '../../data/city.js';
-import { cityStage, downgrade, downgradeBlock, houseCap, maxStage, stageName, stageOf, upgrade, upgradeCheck, usage, workerMax, workersOf, worksAt } from '../city.js';
+import { nearLabel, nearOf, previewNear, cityStage, downgrade, downgradeBlock, houseCap, maxStage, stageName, stageOf, upgrade, upgradeCheck, usage, workerMax, workersOf, worksAt } from '../city.js';
 import { declineRequest, fulfilRequest, requestLine, requestList, requestState, tickRequests } from '../requests.js';
 const H = CONFIG.screen.h;
 const T = CONFIG.town;
@@ -52,6 +52,9 @@ export class TownScene {
     this.facts = townFacts(game.state); // 街のようす（1秒に1回だけ作り直す）
     this.reqOpen = false; // 住民のおねがいの窓
     this.upg = false; // 建て替えの窓
+    this.showFx = false; // 「効果を見る」: となり同士の効果の付いている建物を、色で示す
+    this.hoverG = null; // カーソルの下のマス（建てる・動かすときの下見）
+    this.pre = null; // 下見の結果 { key, own, around }
     tickTown(game.state);
     tickRequests(game.state);
     this.cam.zoom = Math.max(0.12, Math.min(1.3, 610 / (townSize(game.state) * T.tile))); // はじめは街ぜんたいが見える大きさ
@@ -257,7 +260,9 @@ export class TownScene {
       if (!canPlace(st, def, a.x, a.y)) { game.toast(def.size > 1 ? `そこには置けません（${def.size}×${def.size}マスの空きが要ります）` : 'そこには置けません'); return; }
       if (st.orbs < def.cost) { game.toast('霊玉が足りません'); return; }
       st.orbs -= def.cost;
+      const fxNew = this.preview(def.id, a.x, a.y); // 置く前に、その場所で付く効果を調べておく
       st.town.cells.push(newCell(st, def.id, a.x, a.y, { product: def.products ? def.products[0] : null, rot: def.kind === 'ground' ? 0 : this.buildRot }));
+      if (fxNew.text) game.toast(`${def.name}: ${fxNew.text}`, 3);
       this.rev++;
       game.sfx('deploy');
       game.save();
@@ -265,8 +270,10 @@ export class TownScene {
       const def = BUILDING_BY_ID[this.selected.type];
       const a = this.anchor(def, g);
       if (!canPlace(st, def, a.x, a.y, this.selected)) { game.toast(def.size > 1 ? `そこには置けません（${def.size}×${def.size}マスの空きが要ります）` : 'そこには置けません'); return; }
+      const fxNew = this.preview(def.id, a.x, a.y, this.selected);
       this.selected.x = a.x;
       this.selected.y = a.y;
+      if (fxNew.text) game.toast(`${def.name}: ${fxNew.text}`, 3);
       this.rev++;
       this.mode = 'view';
       this.tick = 1;
@@ -346,6 +353,34 @@ export class TownScene {
     this.chooser = null;
     this.tick = 1;
     this.game.save();
+  }
+
+  // ---- となり同士の効果 ----
+  // 下見: その種類のものをその場所に置いたときに付く効果（＋／−）。同じ場所なら、調べ直さない
+  preview(type, x, y, moving = null) {
+    const key = `${type}|${x}|${y}|${moving ? moving.uid : 0}|${this.rev}`;
+    if (this.pre && this.pre.key === key) return this.pre;
+    const r = previewNear(this.game.state, type, x, y, moving);
+    const parts = [...r.own.map(nearLabel), ...r.around.map((e) => `まわりの${e.n}軒に${nearLabel(e)}`)];
+    return (this.pre = { key, ...r, text: parts.join('　') });
+  }
+  onHover(x, y) { this.hoverG = y > 60 ? this.toGrid(x, y) : null; }
+  // 建てる・動かすとき: カーソルの下（指の端末では、最後にタップした所）に置いたら付く効果を、上に出す
+  drawPreview(ctx) {
+    const def = BUILDING_BY_ID[this.mode === 'build' ? this.buildType : this.selected && this.selected.type];
+    const g = this.hoverG || this.hover || this.tapped;
+    if (!def || !g || g.x < -50) return;
+    const a = this.anchor(def, g);
+    const pre = this.preview(def.id, a.x, a.y, this.mode === 'move' ? this.selected : null);
+    if (!pre.text) return;
+    const parts = [...pre.own.map((e) => [nearLabel(e), e.sign]), ...pre.around.map((e) => [`まわりの${e.n}軒に${nearLabel(e)}`, e.sign])];
+    let x = W / 2 - parts.reduce((s2, [t]) => s2 + t.length * 17 + 30, 0) / 2;
+    for (const [t, sign] of parts) {
+      const w = t.length * 17 + 22;
+      panel(ctx, { x, y: 104, w, h: 32 }, { fill: sign > 0 ? 'rgba(30,70,45,0.92)' : 'rgba(90,30,30,0.92)', stroke: sign > 0 ? '#6fd08c' : '#ff9a8a', radius: 16 });
+      text(ctx, t, x + w / 2, 121, { size: 16, align: 'center', color: sign > 0 ? '#c8f5cf' : '#ffd0c8' });
+      x += w + 8;
+    }
   }
 
   // ---- 建て替え（同じ場所で上へ育てる。元に戻すこともできる）----
@@ -641,6 +676,18 @@ export class TownScene {
     things.sort((a, b) => a.depth - b.depth);
     for (const th of things) th.draw();
 
+    // 「効果を見る」: 効果の付いている建物を色で示し、名前を添える
+    if (this.showFx && !this.photo) {
+      for (const c of st.town.cells) {
+        const fx = nearOf(c);
+        if (!fx.list.length) continue;
+        const sz = sizeOf(c) * ts;
+        const net = fx.list.reduce((a, e) => a + e.sign, 0);
+        ctx.fillStyle = net > 0 ? 'rgba(111,208,140,0.42)' : net < 0 ? 'rgba(255,106,106,0.42)' : 'rgba(255,211,92,0.42)';
+        ctx.fillRect(o.x + c.x * ts, o.y + c.y * ts, sz, sz);
+        if (ts >= 20) fx.list.forEach((e, i) => text(ctx, nearLabel(e), o.x + c.x * ts + sz / 2, o.y + c.y * ts + 12 + i * 15, { size: 12, align: 'center', color: e.sign > 0 ? '#d8ffe0' : '#ffd8d0', outline: true }));
+      }
+    }
     // えらんでいるもの・置こうとしている場所の枠
     if (this.selected && this.mode !== 'move') {
       const s = sizeOf(this.selected) * ts;
@@ -729,6 +776,7 @@ export class TownScene {
         else { this.buildRot = (this.buildRot + 1) % 4; game.sfx('tap'); }
       }, { size: 20, fill: '#5a4a80', id: '向き' });
     }
+    if (this.mode !== 'view') this.drawPreview(ctx);
     if (this.mode === 'view' && this.selected) this.drawCellPanel(ctx, this.selected);
     if (this.chooser === 'owner' || this.chooser === 'worker') this.drawIdkChooser(ctx);
     if (this.chooser === 'product') this.drawProductChooser(ctx);
@@ -767,6 +815,8 @@ export class TownScene {
         }
       }, { size: 19, enabled: st.orbs >= cost, id: '土地を買う' });
     }
+    // 「効果を見る」: となり同士の効果の付いている建物を、色で示す（緑=上がる / 赤=下がる）
+    ui.button(ctx, { x: x - 168, y: 72, w: 160, h: 56 }, this.showFx ? '効果をかくす' : '効果を見る', () => { this.showFx = !this.showFx; }, { size: 18, fill: this.showFx ? '#3d7a52' : '#3d3552', id: '効果を見る' });
     // 住民のおねがい（出ているときだけ）
     const reqs = requestList(st).length;
     if (reqs) ui.button(ctx, { x, y: canBuyLand(st) ? 264 : 200, w: 220, h: 56 }, `おねがい（${reqs}件）`, () => { this.reqOpen = true; }, { size: 20, fill: '#8a6a2a', id: 'おねがい' });
@@ -812,6 +862,10 @@ export class TownScene {
     ui.hit(bar, () => {}, '');
     text(ctx, def.name, 24, 588, { size: 26 });
     if (stageOf(cell) > 1) text(ctx, stageName(cell), 24, 610, { size: 13, color: '#ffd35c' }); // 建て替えの段階
+    { // となり同士の効果（この建物に付いているもの）
+      let fx0 = 330;
+      for (const e of nearOf(cell).list) { const t = nearLabel(e); text(ctx, t, fx0, 590, { size: 14, color: e.sign > 0 ? '#6fd08c' : '#ff9a8a' }); fx0 += t.length * 15 + 12; }
+    }
     const who = cell.worker;
     if (isHouse(cell)) {
       // 家: 住人全員の顔と名前、空きの数

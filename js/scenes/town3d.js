@@ -12,7 +12,7 @@ import { bump, timeOfDay } from '../state.js';
 import { activityAt, canBuild, canPlace, cellAt, production, sizeOf, townSize, unlockText } from '../townLogic.js';
 import { drawItem, panel, shinyCanvas, text } from '../draw.js';
 import { ui } from '../ui.js';
-import { workersOf } from '../city.js';
+import { nearLabel, nearOf, workersOf } from '../city.js';
 import { TownScene } from './town.js';
 
 const H = CONFIG.screen.h;
@@ -152,6 +152,7 @@ export class Town3DScene extends TownScene {
   }
   onHover(x, y) {
     this.hover = this.view && y > 60 ? this.toGrid(x, y) : null;
+    this.hoverG = null; // 下見は hover（立体の街のマス）を使う
   }
   onTap(x, y) {
     if (!this.view || this.photo) return;
@@ -294,6 +295,15 @@ export class Town3DScene extends TownScene {
       if (m && m.front) marks.push(m.front);
     }
     if (!this.photo && this.mode === 'view' && this.selected && BUILDING_BY_ID[this.selected.type].kind !== 'ground') marks.push(frontMark(this.selected.x, this.selected.y, sizeOf(this.selected), this.selected.rot));
+    // 「効果を見る」: 効果の付いている建物の足元を色で示す
+    if (this.showFx && !this.photo) {
+      for (const c of st.town.cells) {
+        const fx = nearOf(c);
+        if (!fx.list.length) continue;
+        const net = fx.list.reduce((a, e) => a + e.sign, 0);
+        marks.push({ x: c.x, y: c.y, w: sizeOf(c), h: sizeOf(c), c: net > 0 ? '#6fd08c' : net < 0 ? '#ff6a6a' : '#ffd35c' });
+      }
+    }
     v.mark(marks);
     const dpr = ctx.canvas.height / H;
     ctx.imageSmoothingEnabled = true;
@@ -342,6 +352,14 @@ export class Town3DScene extends TownScene {
       ctx.fill();
       text(ctx, `${c.stock}`, p.x + r * 0.8, p.y + bob - r * 0.7 + 1, { size: 13, align: 'center', color: '#fff' });
       if (free) ui.hit({ x: p.x - 28, y: p.y - 28, w: 56, h: 56 }, () => this.collect(c), `受け取る:${c.type}`);
+    }
+    // 「効果を見る」: 効果の名前を、建物の上に出す
+    if (this.showFx) for (const b of v.boxes) {
+      const fx = nearOf(b.cell);
+      if (!fx.list.length) continue;
+      const p = proj(v, (b.box.min.x + b.box.max.x) / 2, b.box.max.y + 0.2, (b.box.min.z + b.box.max.z) / 2);
+      if (!p || p.y < 80 || p.y > H || p.x < 0 || p.x > W) continue;
+      fx.list.forEach((e, i) => text(ctx, nearLabel(e), p.x, p.y - i * 16, { size: 13, align: 'center', color: e.sign > 0 ? '#d8ffe0' : '#ffd8d0', outline: true }));
     }
     // 建て替えの演出: 足場が組まれて、外れる（建物の箱のまわりに、足場の線を重ねる）
     {
