@@ -20,6 +20,7 @@ import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 import { REQUEST, fill, quote } from '../../data/text.js';
 import { CITY } from '../../data/city.js';
 import { CITY_CHAT, HUMAN_CHAT, LIKE_HUMANS, SILENCE } from '../../data/cityText.js';
+import { buildLines, findCrossings, gateDown, isRush, newTrain, planCommute, stepTrain } from '../transit.js';
 import { drawHumanGauge, humanLines } from '../cityUi.js';
 import { cityStoryDue, nearLabel, nearOf, previewNear, cityStage, downgrade, downgradeBlock, houseCap, maxStage, stageName, stageOf, upgrade, upgradeCheck, usage, workerMax, workersOf, worksAt } from '../city.js';
 import { declineRequest, fulfilRequest, requestLine, requestList, requestState, tickRequests } from '../requests.js';
@@ -50,7 +51,11 @@ export class TownScene {
     this.walkers = {}; // 住民 id → { x, y, tx, ty, inside, act, say, sayT }
     this.rev = 0; // 設置物を動かすたびに増やす（地面の作り置きと線路の道すじを作り直す目印）
     this.ground = null; // 地面と、地面に敷くものを描いておいた絵
-    this.train = null; // 線路を走る電車 { path, pos, dir }
+    this.train = null; // 線路を走る電車 { path, pos, dir }（駅が1つだけのとき。路線が無い街の、今までどおりの電車）
+    this.lines = []; // 路線（駅を2つ以上、線路でつないだもの。3本まで）
+    this.trains = []; // 路線ごとの電車
+    this.crossings = []; // 踏切
+    this.downs = []; // いま遮断機が下りている踏切
     this.facts = townFacts(game.state); // 街のようす（1秒に1回だけ作り直す）
     this.reqOpen = false; // 住民のおねがいの窓
     this.upg = false; // 建て替えの窓
@@ -87,10 +92,12 @@ export class TownScene {
     }
     for (const w of Object.values(this.walkers)) {
       if (w.sayT > 0) w.sayT -= dt;
+      // 電車に乗っている間は、電車といっしょに動く（姿は見えない）
+      if (w.riding) { w.x = w.riding.x; w.y = w.riding.y; w.moving = false; continue; }
       const d = Math.hypot(w.tx - w.x, w.ty - w.y);
       w.moving = d > 0.03;
       if (!w.moving) continue;
-      w.fast = this.station && d > T.farDistance ? true : w.fast && d > 1; // 駅があれば、遠くへは速く着く
+      w.fast = !this.lines.length && this.station && d > T.farDistance ? true : w.fast && d > 1; // 路線の無い街では、駅があれば、遠くへは速く着く（路線があれば、電車に乗る）
       // 建物をよけて歩く: 行き先の前のマスまでは道さがしの表に沿って進み、着いたら行き先へまっすぐ
       // 入口の前のマスに一度着いたら、あとは道さがしに戻らない（戻ると、入口の境目で行ったり来たりして揺れる）
       const via = !w.near && w.goal && w.field ? nextPoint(this.nav, w.field, w.goal, w.x, w.y) : null;
@@ -101,6 +108,13 @@ export class TownScene {
       const dy = py - w.y;
       const dd = Math.hypot(dx, dy) || 1;
       const step = Math.min(dd, (w.fast ? T.farSpeed : T.walkSpeed) * dt);
+      // 踏切: 遮断機が下りている間は、手前で待つ（すでに渡りはじめていれば、渡りきる）
+      let wait = false;
+      for (const c of this.downs) {
+        const d0 = Math.abs(w.x - c.x - 0.5) + Math.abs(w.y - c.y - 0.5);
+        if (d0 < 1.3 && d0 > 0.55 && Math.abs(w.x + (dx / dd) * step - c.x - 0.5) + Math.abs(w.y + (dy / dd) * step - c.y - 0.5) < d0) { wait = true; break; }
+      }
+      if (wait) { w.moving = false; continue; }
       w.x += (dx / dd) * step;
       w.y += (dy / dd) * step;
       w.dx = dx / dd;
@@ -138,6 +152,39 @@ export class TownScene {
         dest = h || baseOf(st, id, facts);
         inside = false;
       } else if (act === 'sleep' && !home) inside = false; // 家が無いと、店の前で寝る
+      // 通勤: 行き先が遠く、路線が使えるなら、駅まで歩く → 電車に乗る → 降りて歩く
+      const w0 = this.walkers[id];
+      if (w0 && this.lines.length) {
+        const cm = w0.commute;
+        if (cm && cm.final !== dest && cm.phase !== 'ride') w0.commute = null; // 途中で行き先が変わったら、やめる
+        if (!w0.commute && w0.final !== dest) {
+          const dd = doorOf(dest);
+          const plan = planCommute(this.lines, w0.x, w0.y, dd.x, dd.y);
+          if (plan) w0.commute = { ...plan, final: dest, phase: 'to' };
+        }
+        w0.final = dest;
+        if (w0.commute) {
+          const c2 = w0.commute;
+          const line = this.lines[c2.line];
+          const train = this.trains[c2.line];
+          if (!line || !train) w0.commute = null;
+          else if (c2.phase === 'ride') {
+            if (train.stop === c2.to) {
+              // 着いた: 降りる駅の入口に現れて、あとは歩く
+              const out = doorOf(line.stops[c2.to].cell);
+              const od = dirOf(line.stops[c2.to].cell);
+              Object.assign(w0, { x: out.x + od.x * 0.4, y: out.y + od.y * 0.4, riding: null, commute: null, dest: null, inside: false });
+            } else { w0.inside = true; w0.act = act; continue; } // 乗っている間
+          } else {
+            const from = line.stops[c2.from].cell;
+            const fd = doorOf(from);
+            if (c2.phase === 'to' && Math.abs(w0.x - fd.x) + Math.abs(w0.y - fd.y) < 1.6) c2.phase = 'wait';
+            if (c2.phase === 'wait' && train.stop === c2.from) { c2.phase = 'ride'; w0.riding = train; w0.inside = true; w0.act = act; continue; }
+            dest = from; // 駅の前で待つ
+            inside = false;
+          }
+        }
+      } else if (w0) { w0.commute = null; w0.riding = null; }
       // 入口（手前の辺のまんなか）へ向かう。外で過ごすときは、重ならないよう少しずらして手前に立つ
       const k = id.length * 7 + id.charCodeAt(0);
       const door = doorOf(dest);
@@ -221,10 +268,18 @@ export class TownScene {
   }
   runTrain(dt) {
     if (!this.train || this.train.rev !== this.rev) {
-      const path = this.railPath();
-      this.train = { rev: this.rev, path, pos: 0, dir: 1, face: 1, x: 0, y: 0 };
+      // 路線と踏切は、置いてある物が変わったときだけ作り直す
+      this.lines = buildLines(this.game.state);
+      this.trains = this.lines.map(newTrain);
+      this.crossings = findCrossings(this.game.state);
+      for (const w of Object.values(this.walkers)) { w.commute = null; w.riding = null; w.final = null; }
+      const path = this.lines.length ? null : this.railPath(); // 路線が無ければ、今までどおり線路の端から端まで走る
+      this.train = { rev: this.rev, path, pos: 0, dir: 1, face: 1, x: 0, y: 0, dx: 1, dy: 0 };
     }
+    for (const t of this.trains) stepTrain(t, dt, T.trainSpeed);
     const tr = this.train;
+    const all = this.trainList();
+    this.downs = this.crossings.length && all.length ? this.crossings.filter((c) => gateDown(c, all)) : [];
     if (!tr.path) return;
     const last = tr.path.length - 1;
     tr.pos += tr.dir * T.trainSpeed * dt;
@@ -237,7 +292,24 @@ export class TownScene {
     tr.x = a.x + (b.x - a.x) * f + 0.5;
     tr.y = a.y + (b.y - a.y) * f + 0.5;
     const dx = (b.x - a.x) * tr.dir;
+    tr.dx = dx;
+    tr.dy = (b.y - a.y) * tr.dir;
     if (dx) tr.face = dx > 0 ? 1 : -1; // 左へ進むときは反転する
+  }
+  // いま走っている電車の一覧（路線の電車。路線が無ければ、今までどおりの1本）
+  trainList() {
+    return this.trains.length ? this.trains : this.train && this.train.path ? [this.train] : [];
+  }
+  // 駅の行列（朝と夕方だけ。見た目だけ）: 駅ごとに、並んでいる数と場所
+  stationQueues(now) {
+    if (!isRush(now)) return [];
+    const st = this.game.state;
+    const n = Math.min(CITY.transit.queueMax, Math.max(2, Math.ceil(this.facts.residents / 2)));
+    return st.town.cells.filter((c) => c.type === 'station' && c.worker).map((c) => {
+      const door = doorOf(c);
+      const d = dirOf(c);
+      return { cell: c, spots: Array.from({ length: n }, (_, i) => ({ x: door.x + d.x * 0.5 - d.y * (i * 0.42 + 0.6), y: door.y + d.y * 0.5 + Math.abs(d.x) * (i * 0.42 + 0.6) + (d.y ? 0.1 * (i % 2) : 0) })) };
+    });
   }
 
   // ---- 座標（gx, gy はマス。画面では右が +x、手前が +y） ----
@@ -688,8 +760,8 @@ export class TownScene {
         },
       });
     }
-    const tr = this.train;
-    if (tr && tr.path) {
+    const rush = isRush(now);
+    for (const tr of this.trainList()) {
       things.push({
         depth: tr.y + 0.5,
         draw: () => {
@@ -703,8 +775,42 @@ export class TownScene {
           ctx.scale(tr.face, 1);
           ctx.drawImage(img, -w / 2, -w, w, w);
           ctx.restore();
+          // 路線の色の帯と、朝夕の窓の顔（ぎゅうぎゅうに並ぶ）
+          if (tr.line) { ctx.fillStyle = tr.line.color; ctx.fillRect(x - w * 0.42, y - w * 0.44, w * 0.84, Math.max(2, ts * 0.07)); }
+          if (rush) {
+            ctx.fillStyle = '#f4efe6';
+            ctx.strokeStyle = '#1d1826';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(x - w * 0.33 + i * w * 0.11, y - w * 0.3 + (i % 2) * ts * 0.03, Math.max(2, ts * 0.075), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+          }
         },
       });
+    }
+    // 駅の行列（朝と夕方）
+    for (const q of this.stationQueues(now)) for (const p of q.spots) {
+      things.push({ depth: p.y, draw: () => {
+        const x = o.x + p.x * ts, y = o.y + p.y * ts, r = Math.max(3, ts * 0.13);
+        ctx.fillStyle = '#e8e2d2'; ctx.strokeStyle = '#1d1826'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y - r * 2.4, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillRect(x - r * 0.7, y - r * 1.5, r * 1.4, r * 1.5); ctx.strokeRect(x - r * 0.7, y - r * 1.5, r * 1.4, r * 1.5);
+      } });
+    }
+    // 踏切: 道と線路が交わる所。電車が来ると、遮断機が下りる
+    for (const c of this.crossings) {
+      const down = this.downs.includes(c);
+      things.push({ depth: c.y + 0.2, draw: () => {
+        const x = o.x + c.x * ts, y = o.y + c.y * ts;
+        ctx.fillStyle = '#3a3a44';
+        ctx.fillRect(x + ts * 0.02, y - ts * 0.5, ts * 0.07, ts * 0.9);
+        ctx.fillStyle = down && Math.floor(this.t * 4) % 2 ? '#ff5a5a' : '#7a2b2b';
+        ctx.beginPath(); ctx.arc(x + ts * 0.055, y - ts * 0.5, Math.max(2, ts * 0.09), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = down ? '#ffd35c' : '#c9c0a0';
+        ctx.lineWidth = Math.max(2, ts * 0.07);
+        ctx.beginPath();
+        ctx.moveTo(x + ts * 0.055, y + ts * 0.1);
+        if (down) { if (c.vertical) ctx.lineTo(x + ts * 0.055, y + ts * 1.0); else ctx.lineTo(x + ts * 1.0, y + ts * 0.1); } else ctx.lineTo(x + ts * 0.3, y - ts * 0.55);
+        ctx.stroke();
+      } });
     }
     things.sort((a, b) => a.depth - b.depth);
     for (const th of things) th.draw();

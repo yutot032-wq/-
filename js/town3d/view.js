@@ -297,27 +297,40 @@ export class TownView {
     return (this.barber = t);
   }
 
-  // ---- 電車（線路の上を走る。angle は進む向き。x が null なら出さない）----
-  train(x, z, angle) {
-    if (x === null && !this.trainGroup) return;
-    if (!this.trainGroup) {
+  // ---- 電車（線路の上を走る）。list: [{ x, z, angle=進む向き, color=路線の色（無ければ帯なし） }]。路線ごとに1本 ----
+  trains(list) {
+    this.trainGroups ||= [];
+    if (list.length && !this.trainParts) {
       const m = compileModel(MODELS.train || [
         { s: 'rbox', p: [0, 0.12, 0], d: [2.1, 0.56, 0.66], r: 0.1, c: '#6f8f6a' },
         { s: 'box', p: [0, 0.68, 0], d: [2.0, 0.07, 0.6], c: '#d8d2c0' },
       ], { detail: this.q.detail });
-      const g = (this.trainGroup = new THREE.Group());
-      if (m.buckets.solid) this.solidMesh(m.buckets.solid, g);
-      if (m.buckets.win) {
-        this.trainWin = new THREE.MeshBasicMaterial({ color: lin(this.tod === 'night' || this.tod === 'evening' ? WINDOW.lit : WINDOW.day) });
-        g.add(new THREE.Mesh(geo(m.buckets.win, { col: false, nor: false }), this.trainWin));
-      }
-      for (const o of g.children) o.frustumCulled = false;
-      this.scene.add(g);
+      // 形は1回だけ作って、どの電車でも使い回す
+      const solid = m.buckets.solid ? geo(m.buckets.solid) : null;
+      if (solid && this.q.line) solid.setAttribute('outlineDir', attr(m.buckets.solid.line));
+      this.trainWin = new THREE.MeshBasicMaterial({ color: lin(this.tod === 'night' || this.tod === 'evening' ? WINDOW.lit : WINDOW.day) });
+      this.trainParts = { solid, win: m.buckets.win ? geo(m.buckets.win, { col: false, nor: false }) : null, top: m.top, band: new THREE.BoxGeometry(2.0, 0.07, 0.7) };
     }
-    this.trainGroup.visible = x !== null;
-    if (x === null) return;
-    this.trainGroup.position.set(x, 0.05, z);
-    this.trainGroup.rotation.y = angle;
+    list.forEach((t, i) => {
+      let g = this.trainGroups[i];
+      if (!g) {
+        g = this.trainGroups[i] = new THREE.Group();
+        const P = this.trainParts;
+        if (P.solid) { g.add(new THREE.Mesh(P.solid, this.toon)); if (this.q.line) g.add(new THREE.Mesh(P.solid, this.line)); }
+        if (P.win) g.add(new THREE.Mesh(P.win, this.trainWin));
+        g.userData.band = new THREE.Mesh(P.band, new THREE.MeshBasicMaterial({ color: 0xffffff })); // 路線の色の帯（屋根の上）
+        g.userData.band.position.y = P.top + 0.02;
+        g.add(g.userData.band);
+        for (const o of g.children) o.frustumCulled = false;
+        this.scene.add(g);
+      }
+      g.visible = true;
+      g.position.set(t.x, 0.05, t.z);
+      g.rotation.y = t.angle;
+      g.userData.band.visible = !!t.color;
+      if (t.color) g.userData.band.material.color.set(t.color);
+    });
+    for (let i = list.length; i < this.trainGroups.length; i++) this.trainGroups[i].visible = false;
   }
 
   // ---- 時間帯の光と、窓の明かり ----

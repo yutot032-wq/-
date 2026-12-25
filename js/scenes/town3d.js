@@ -13,6 +13,7 @@ import { activityAt, canBuild, canPlace, cellAt, production, sizeOf, townSize, u
 import { drawItem, panel, shinyCanvas, text } from '../draw.js';
 import { ui } from '../ui.js';
 import { nearLabel, nearOf, workersOf } from '../city.js';
+import { isRush } from '../transit.js';
 import { TownScene } from './town.js';
 
 const H = CONFIG.screen.h;
@@ -279,14 +280,8 @@ export class Town3DScene extends TownScene {
       list.push({ id, path: `assets/idk/${y.art || id}_${form}.png`, x: w.x - n / 2, z: w.y - n / 2, face: w.face3 || 1, hop, ghost: !!y.ghost, recolor: st.idk[id].shinyOn ? (img) => shinyCanvas(img, id, form) : null });
     }
     v.walkers(list);
-    // 電車
-    const tr = this.train;
-    if (tr && tr.path) {
-      const last = tr.path.length - 1;
-      const i = Math.min(last - 1, Math.floor(tr.pos));
-      const a = tr.path[i], b = tr.path[i + 1];
-      v.train(tr.x - n / 2, tr.y - n / 2, Math.atan2(-(b.y - a.y) * tr.dir, (b.x - a.x) * tr.dir));
-    } else v.train(null);
+    // 電車（路線ごとに1本。路線が無ければ、今までどおりの1本）
+    v.trains(this.trainList().map((tr) => ({ x: tr.x - n / 2, z: tr.y - n / 2, angle: Math.atan2(-tr.dy, tr.dx || (tr.dy ? 0 : 1)), color: tr.line ? tr.line.color : null })));
     // 光らせるマス: えらんだ建物（黄）、置こうとしている場所（置ければ緑、置けなければ赤）
     const marks = [];
     if (this.photo) { /* 写真には、えらんだ印を写さない */ } else if (this.mode === 'view' && this.selected) marks.push({ x: this.selected.x, y: this.selected.y, w: sizeOf(this.selected), h: sizeOf(this.selected), c: MARK.sel });
@@ -353,6 +348,22 @@ export class Town3DScene extends TownScene {
       ctx.fill();
       text(ctx, `${c.stock}`, p.x + r * 0.8, p.y + bob - r * 0.7 + 1, { size: 13, align: 'center', color: '#fff' });
       if (free) ui.hit({ x: p.x - 28, y: p.y - 28, w: 56, h: 56 }, () => this.collect(c), `受け取る:${c.type}`);
+    }
+    // 交通: 踏切（遮断機が下りると赤く点滅）、朝夕の駅の行列と、電車の窓の顔（見た目だけ）
+    for (const c of this.crossings) {
+      const p = proj(v, c.x + 0.5 - n / 2, 0.75, c.y + 0.5 - n / 2);
+      if (!p || p.y < 70 || p.y > H) continue;
+      const down = this.downs.includes(c);
+      ctx.fillStyle = '#3a3a44';
+      ctx.fillRect(p.x - 2, p.y, 4, 22);
+      ctx.fillStyle = down && Math.floor(this.t * 4) % 2 ? '#ff5a5a' : '#7a2b2b';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+      if (down) text(ctx, 'カンカン', p.x, p.y - 14, { size: 12, align: 'center', color: '#ffd35c', outline: true });
+    }
+    if (isRush(now)) {
+      const head = (x, y, r) => { ctx.fillStyle = '#e8e2d2'; ctx.strokeStyle = '#1d1826'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
+      for (const q of this.stationQueues(now)) for (const s2 of q.spots) { const p = proj(v, s2.x - n / 2, 0.42, s2.y - n / 2); if (p && p.y > 70 && p.y < H) head(p.x, p.y, 6); }
+      for (const tr of this.trainList()) for (let i = -3; i <= 3; i++) { const p = proj(v, tr.x - n / 2 + (tr.dx || 0) * i * 0.28, 0.5, tr.y - n / 2 + (tr.dy || 0) * i * 0.28); if (p && p.y > 70 && p.y < H) head(p.x, p.y - 2, 4.5); }
     }
     // 「効果を見る」: 効果の名前を、建物の上に出す
     if (this.showFx) for (const b of v.boxes) {
