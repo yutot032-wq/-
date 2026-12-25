@@ -302,63 +302,59 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     ctx.restore();
     return;
   }
-  const third = form >= 3 && !sil;
-  const rr2 = form >= 2 && !sil ? r * 1.06 : r;
+  // ---- 仮の絵（画像がまだ無いIDK）: 役割ごとの形を、そのIDKの色で塗り、名前を書く。形態が上がるほど大きく、飾りが増える ----
+  // 形: 壁=角の丸い四角 / 速攻=右を向いたしずく / 火力=とがった六角 / 遠距離=ひし形。妖怪っずは、大きさのちがう4つの丸
+  const def = IDK_BY_ID[id];
+  const role = def?.role || 'power';
+  const k = sil ? 1 : 1 + (Math.min(form, 4) - 1) * 0.05;
+  const R0 = r * k;
+  const path = () => {
+    ctx.beginPath();
+    if (id === 'yokaiz') {
+      [[-0.62, 0.42, 0.36], [-0.18, 0.3, 0.46], [0.3, 0.16, 0.56], [0.74, -0.02, 0.68]].forEach(([dx, dy, s]) => { ctx.moveTo(x + (dx + s * 0.62) * R0 * 0.8, y + dy * R0); ctx.arc(x + dx * R0 * 0.8, y + dy * R0, s * R0 * 0.62, 0, Math.PI * 2); });
+    } else if (role === 'wall') rr(ctx, x - R0 * 0.92, y - R0, R0 * 1.84, R0 * 2, R0 * 0.3);
+    else if (role === 'fast') { ctx.moveTo(x + facing * R0 * 1.1, y); ctx.quadraticCurveTo(x, y - R0 * 1.1, x - facing * R0 * 1.0, y - R0 * 0.2); ctx.quadraticCurveTo(x - facing * R0 * 0.7, y + R0 * 0.9, x, y + R0 * 0.8); ctx.quadraticCurveTo(x + facing * R0 * 0.8, y + R0 * 0.7, x + facing * R0 * 1.1, y); }
+    else if (role === 'ranged') { ctx.moveTo(x, y - R0 * 1.1); ctx.lineTo(x + R0 * 0.9, y); ctx.lineTo(x, y + R0 * 1.0); ctx.lineTo(x - R0 * 0.9, y); ctx.closePath(); }
+    else { for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i / 6) * Math.PI * 2; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * R0 * (i % 2 ? 0.92 : 1.08), y + Math.sin(a) * R0 * 1.04); } ctx.closePath(); }
+  };
   ctx.save();
-  if (third) {
-    ctx.shadowColor = '#fff2a8';
-    ctx.shadowBlur = r * 0.7;
-  }
-  ctx.beginPath();
-  ctx.ellipse(x, y, rr2, rr2 * 1.05, 0, 0, Math.PI * 2);
-  ctx.fillStyle = sil ? '#0c0912' : third ? color : form >= 2 ? '#c4c4c8' : '#dedee2';
+  if (form >= 3 && !sil) { ctx.shadowColor = form >= 4 ? '#ffd35c' : '#fff2a8'; ctx.shadowBlur = r * (form >= 4 ? 1.0 : 0.6); }
+  path();
+  ctx.fillStyle = sil ? '#0c0912' : shiny ? shinyColor(color) : color;
   ctx.fill();
   ctx.restore();
   ctx.lineWidth = 3;
   ctx.strokeStyle = sil ? '#3a3350' : '#1d1826';
+  path();
   ctx.stroke();
   if (sil) {
     text(ctx, '？', x, y, { size: Math.round(r * 0.9), align: 'center', color: '#3a3350' });
     return;
   }
-  if (third) {
-    // 真の姿: 多色の帯と冠
-    ctx.save();
+  // 形態の印: 第2=白い帯 / 第3=冠 / 第4=金の輪
+  if (form >= 2) { ctx.save(); path(); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(x - R0 * 1.3, y + R0 * 0.42, R0 * 2.6, R0 * 0.22); ctx.restore(); }
+  if (form >= 3) {
+    ctx.fillStyle = '#ffd35c'; ctx.strokeStyle = '#1d1826'; ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(x, y, rr2, rr2 * 1.05, 0, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.fillRect(x - rr2, y - rr2 * 0.1, rr2 * 2, rr2 * 0.35);
-    ctx.fillStyle = 'rgba(120,80,220,0.35)';
-    ctx.fillRect(x - rr2, y + rr2 * 0.45, rr2 * 2, rr2 * 0.6);
-    ctx.restore();
-    ctx.fillStyle = '#ffd35c';
-    ctx.beginPath();
-    ctx.moveTo(x - r * 0.4, y - r * 1.0);
-    ctx.lineTo(x - r * 0.4, y - r * 1.4);
-    ctx.lineTo(x - r * 0.15, y - r * 1.15);
-    ctx.lineTo(x, y - r * 1.45);
-    ctx.lineTo(x + r * 0.15, y - r * 1.15);
-    ctx.lineTo(x + r * 0.4, y - r * 1.4);
-    ctx.lineTo(x + r * 0.4, y - r * 1.0);
-    ctx.fill();
-  } else {
-    // 差し色1色（第2形態は帯が太い）
-    ctx.beginPath();
-    ctx.ellipse(x, y, rr2 * 0.82, rr2 * 0.86, 0, Math.PI * 0.15, Math.PI * 0.85);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(2, r * (form >= 2 ? 0.2 : 0.11));
-    ctx.stroke();
+    ctx.moveTo(x - r * 0.4, y - R0 * 1.0); ctx.lineTo(x - r * 0.4, y - R0 * 1.4); ctx.lineTo(x - r * 0.15, y - R0 * 1.15); ctx.lineTo(x, y - R0 * 1.45); ctx.lineTo(x + r * 0.15, y - R0 * 1.15); ctx.lineTo(x + r * 0.4, y - R0 * 1.4); ctx.lineTo(x + r * 0.4, y - R0 * 1.0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  if (form >= 4) { ctx.strokeStyle = '#ffd35c'; ctx.lineWidth = Math.max(2, r * 0.09); ctx.beginPath(); ctx.ellipse(x, y - R0 * 1.62, r * 0.5, r * 0.14, 0, 0, Math.PI * 2); ctx.stroke(); }
+  if (flash > 0) { ctx.save(); ctx.globalAlpha *= Math.min(1, flash); path(); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.restore(); }
+  // 目と名前
   ctx.fillStyle = '#1d1826';
-  const ex = x + facing * r * 0.35;
+  const ex = x + facing * r * 0.3;
   ctx.beginPath();
-  ctx.arc(ex - r * 0.22, y - r * 0.35, Math.max(2, r * 0.1), 0, Math.PI * 2);
-  ctx.arc(ex + r * 0.22, y - r * 0.35, Math.max(2, r * 0.1), 0, Math.PI * 2);
+  ctx.arc(ex - r * 0.2, y - r * 0.38, Math.max(2, r * 0.09), 0, Math.PI * 2);
+  ctx.arc(ex + r * 0.2, y - r * 0.38, Math.max(2, r * 0.09), 0, Math.PI * 2);
   ctx.fill();
-  const base = name.replace(/^(はじまりの|赤いコートの|素顔の|三番目の|赤目の|星の|高速|首長|太古の|跳ね)/, '');
-  text(ctx, base.length > 3 ? base.slice(0, 2) : base, x, y + r * 0.3, { size: Math.max(11, Math.round(r * 0.5)), align: 'center', color: '#1d1826', maxW: r * 1.8 });
+  const base = (def?.name || name || '').replace('スカイフィッシュ', '空魚').replace('妖怪っず', '妖怪ず');
+  const dark = luma(color) < 110;
+  text(ctx, base.length > 4 ? base.slice(0, 3) : base, x, y + r * 0.22, { size: Math.max(10, Math.round(r * (base.length >= 4 ? 0.36 : 0.44))), align: 'center', color: dark ? '#f4efe6' : '#1d1826', maxW: r * 1.9 });
 }
+// 仮の絵の色: 明るさ（0〜255）と、色違いの色（色相を半周まわす）
+function luma(c) { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]; }
+function shinyColor(c) { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return `rgb(${b},${r},${g})`; }
 
 // 人間を1体描く。画像は assets/human/{id}.png（置けばいつでも差し替わる）。
 // 仮の絵の決まり: 中間のグレー基調、角ばった形、目は細い横線、差し色は全員共通のくすんだ青。

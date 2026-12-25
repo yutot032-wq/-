@@ -26,6 +26,17 @@ export const SHINY = {
     kinniku_neko: { hue: 205, shift: 90, name: '青' },
     nekoinu: { hue: 5, shift: 150, rotate12: true, name: '赤と青' },
     yumeotoko: { hue: 25, shift: 160, name: '橙' },
+    // 追加仕様05の10体（絵が届くまでは、仮の絵の色を入れかえて出す）
+    akachibi: { hue: 210, shift: 150, name: '青' },
+    sky_fish: { hue: 40, shift: 170, name: '金' },
+    yokaiz: { hue: 150, shift: 140, name: '緑' },
+    yukionna: { hue: 270, shift: 90, name: '藤' },
+    hand: { hue: 200, shift: 160, name: '水色' },
+    doll: { hue: 180, shift: 150, name: '青緑' },
+    yeti: { hue: 30, shift: 180, tint: [1, 2], name: '茶' },
+    tengu: { hue: 220, shift: 150, name: '青' },
+    mothman: { hue: 120, shift: 140, name: '緑' },
+    mega: { hue: 15, shift: 160, name: '朱' },
   },
 };
 

@@ -1,7 +1,7 @@
 // IDK（妖怪・都市伝説・未確認生物）のデータ。数値はすべて仮値。range / speed / size のキーは data/config.js を参照。
 //
 // role … 役割。wall=壁 / fast=速攻 / power=火力 / ranged=遠距離 の4種類のみ（増やさない）。
-// tags … ルール判定で使う属性。water=水に関わる / large=大型（足止め・吹き飛ばしが半減）/ blade=刃物
+// tags … ルール判定で使う属性。water=水に関わる / large=大型（足止め・吹き飛ばしが半減）/ blade=刃物 / fire=火を持つ
 // 台詞 … data/text.js の IDK_LINES（id ごと）に書く。
 // color … 差し色（第1・第2形態の仮の絵は白黒＋この1色。第3形態は多色＋光）
 //
@@ -31,6 +31,18 @@
 //               stunOnHit {duration} … 攻撃が当たると止める
 //   [吹き飛ばし] knockback … 攻撃した敵を後ろへ飛ばす距離(px) ／ knockbackSplash … その範囲
 //   [霊力増加]  energyRegenMul … 場にいる間、霊力の回復が何倍か（同時に1体分だけ有効）／ energyCapAdd … 上限の上乗せ
+//
+//   ---- 追加仕様05で足した3つの効果（鈍足・加速・超ダメージ。強さは data/config.js の rules.slow / haste / crit）と、新しい攻撃の形 ----
+//   [鈍足]      slowAura {radius, power} … まわりの敵を遅くする（power は 'weak' か 'strong'）／ slowOnHit {chance, power, duration} … 攻撃が当たると、確率で遅くする
+//   [加速]      hasteAura {radius, power} … まわりの味方を一時的に速くする（かけ直しまでに間がある）
+//   [超ダメージ] crit {chance, first} … 確率で大きな一撃（first: true なら、連続攻撃の1発目だけ）
+//   [数値・形]  combo {stunChance, stun, slowChance, slow, slowT, finalMul} … 4発でひとまわり（2発目=確率で足止め / 3発目=確率で鈍足 / 4発目=finalMul 倍）
+//               pierce … いちばん前の敵をこの数だけすり抜けて、その後ろの敵を攻撃 ／ pierceAll … すり抜けた敵にも当たる
+//               harden {below, mul} … 体力が below の割合を切ると、受けるダメージが mul 倍 ／ takenMul … 受けるダメージの倍率（防弾チョッキ）
+//               intervalMul … 攻撃の間隔の倍率 ／ speedMul … 移動の速さの倍率 ／ everyN {n, radius, mul} … n 回攻撃するたびに、広い範囲に mul 倍
+//               dive {mul, radius, stun} … 飛んで前線を越え、降りる所で mul 倍の一撃（radius=範囲、stun=先に足止めする秒数）。降りたあとは地上で戦う
+//   [足止め]    freeze {duration, cooldown, radius} … cooldown 秒ごとに、攻撃が当たった相手を凍らせる（radius があれば、そのまわりも）／ freezeBonus … 凍っている相手への自分の攻撃の倍率
+//   [吹き飛ばし] knockRadius … 攻撃した相手のまわりの敵も吹き飛ばす ／ deathKnock {radius, knockback} … 倒れるとき、近くの敵を吹き飛ばす
 //
 // active … 生活の型の名前（図鑑に出すだけ。実際の時間割は life に書く）。morning=朝型 / day=昼型 / night=夜型 / evening_night=夕方〜夜 / dawn_dusk=夜明けと夕方
 // wish   … 住みたがる場所。type: near（tile が dist マス以内に count 個。diag=斜めも数える）
@@ -316,7 +328,7 @@ export const IDKS = [
   {
     id: 'kinniku_neko', name: TEMP_NAMES.kinniku_neko.name, lineage: 'オリジナル', role: 'power',
     cost: 300, hp: 150, atk: 58, interval: 1.2, range: 'near', speed: 'normal', redeploy: 19,
-    size: 'normal', color: '#5fc83a', tags: [],
+    size: 'normal', color: '#5fc83a', tags: ['fire'],
     abilityText: '攻撃するたびに肩の炎が大きくなり、攻撃力が上がる（最大+50%）',
     ability: { rampUp: { per: 0.05, max: 0.5 } },
     description: '筋肉のかたまりのような白ネコ。肩の緑の炎は、気合いで燃えているらしい。',
@@ -337,7 +349,7 @@ export const IDKS = [
   {
     id: 'nekoinu', name: TEMP_NAMES.nekoinu.name, lineage: 'オリジナル', role: 'ranged', wide: true,
     cost: 320, hp: 140, atk: 44, interval: 1.5, range: 'far', speed: 'slow', redeploy: 19,
-    size: 'normal', color: '#4a9ae8', tags: [],
+    size: 'normal', color: '#4a9ae8', tags: ['fire'],
     abilityText: '青い炎と電気を交互に飛ばす。炎は強め、電気は弱めで短く足止め',
     ability: { projectile: true, altShot: { fireMul: 1.3, sparkMul: 0.6, stun: 0.8 } },
     description: '白い猫と白い犬の2匹組。2匹で1体ぶん。けんかは、したことがない。',
@@ -376,6 +388,218 @@ export const IDKS = [
         ability: { projectile: true, sleep: { duration: 3, cooldown: 8, targets: 2 }, sleepBonus: 2.5 }, statMul: 1.35 },
     ],
   },
+  // ================= 追加仕様05の10体（絵はまだ無い。assets/idk/{id}_1.png〜_4.png を置けば切り替わる。それまでは仮の絵） =================
+  {
+    id: 'akachibi', name: '赤ちび', lineage: 'オリジナル', role: 'fast',
+    cost: 160, hp: 135, atk: 24, interval: 0.85, range: 'near', speed: 'fast', redeploy: 8,
+    size: 'small', color: '#d9534f', tags: [],
+    abilityText: '5%で超ダメージ（ふつうの3倍）',
+    ability: { crit: { chance: 0.05 } },
+    description: '赤鬼の赤ちゃん。はいはいが、もう速い。泣くと、だれよりも声が大きい。',
+    active: 'day', food: 'milk', shop: 'candy_shop', rumorChapter: 2, hangout: { tiles: ['park', 'swing'], text: '遊び場' }, dislike: 'liquor', friend: 'nekoinu',
+    life: { wake: 7, work: [[10, 14]], sleep: 19, holidays: [6, 0] },
+    wish: { type: 'near', tile: 'park', dist: 2, diag: true, count: 1, text: '遊び場のそば' },
+    likes: ['cradle', 'toy_blocks', 'rattle_stand', 'tiger_pants_rack', 'bottle_shelf'],
+    attracts: ['nekoinu', 'yokaiz'],
+    forms: [
+      { name: '赤ちび', look: '赤鬼の赤ちゃん。おしゃぶりと小さな角' },
+      { name: '赤ちび（小学生）', look: 'ランドセルを背負った赤鬼の子', abilityText: '8%で超ダメージ', ability: { crit: { chance: 0.08 } } },
+      { name: '赤鬼の若衆', look: '学ランの赤鬼。金棒をかつぐ', abilityText: '攻撃と足が速くなる。8%で超ダメージ',
+        ability: { crit: { chance: 0.08 }, intervalMul: 0.8, speedMul: 1.2 }, statMul: 1.1, require: need('footprint', 'recording') },
+      { name: '赤鬼', look: '大人の赤鬼。虎柄と金棒。金の後光', abilityText: '攻撃と足が速い。10%で超ダメージ',
+        ability: { crit: { chance: 0.1 }, intervalMul: 0.8, speedMul: 1.2 }, statMul: 1.35 },
+    ],
+  },
+  {
+    id: 'sky_fish', name: 'スカイフィッシュ', lineage: '未確認生物', role: 'fast',
+    cost: 120, hp: 70, atk: 20, interval: 0.8, range: 'near', speed: 'veryFast', redeploy: 6,
+    size: 'small', color: '#7fd0e8', tags: [],
+    abilityText: 'いちばん前の敵をすり抜けて、その後ろの敵を攻撃する',
+    ability: { pierce: 1 },
+    description: '速すぎて、写真にしか写らない。本人は、ふつうに泳いでいるつもりでいる。',
+    active: 'day', food: 'cotton_candy', shop: 'post', rumorChapter: 2, hangout: { tiles: ['lamp', 'rail'], text: '街灯の上、線路ぞい' }, dislike: 'fish_shop', friend: 'ittan',
+    life: { wake: 6, work: [[9, 15]], sleep: 21, holidays: [2] },
+    wish: { type: 'near', tile: 'lamp', dist: 2, diag: true, count: 1, text: '街灯のそば' },
+    likes: ['windsock', 'perch_pole', 'speed_meter', 'cloud_cushion', 'blurry_photo'],
+    attracts: ['ittan', 'mothman'],
+    forms: [
+      { name: 'スカイフィッシュ', look: '細長い体に、波打つひれ。ぶれて見える' },
+      { name: '大スカイフィッシュ', look: '体が長くなり、ひれが増える', speed: 'veryFast' },
+      { name: '太古の空魚', look: 'よろいのような頭。虹色のひれ', abilityText: '2体すり抜けて、その後ろの敵を攻撃する',
+        ability: { pierce: 2 }, statMul: 1.15, require: need('photo', 'recording') },
+      { name: '流星魚', look: '尾を引く光。金の後光', abilityText: '2体すり抜ける。すり抜けた敵にも当たる',
+        ability: { pierce: 2, pierceAll: true }, statMul: 1.3 },
+    ],
+  },
+  {
+    id: 'yokaiz', name: '妖怪っず', lineage: 'オリジナル', role: 'power',
+    cost: 320, hp: 300, atk: 42, interval: 1.0, range: 'near', speed: 'normal', redeploy: 12,
+    size: 'normal', color: '#e8943a', tags: [], wide: true,
+    abilityText: '4人で順に攻撃する。2発目は25%で足止め、3発目は50%で鈍足、4発目は強い攻撃',
+    ability: { combo: { stunChance: 0.25, stun: 1.2, slowChance: 0.5, slow: 'weak', slowT: 4, finalMul: 2 } },
+    description: '一つ目・二つ目・三つ目・四つ目の4人組。4人で1体ぶん。怒りっぽいのと、きっちりしたのと、せっかちなのと、やさしいの。',
+    active: 'day', food: 'ramune', shop: 'candy_shop', rumorChapter: 2, hangout: { tiles: ['school', 'park'], text: '学校、遊び場' }, dislike: 'liquor', friend: 'zashiki',
+    life: { wake: 7, work: [[15, 18]], sleep: 21, holidays: [6, 0] },
+    wish: { type: 'near', tile: 'school', dist: 2, diag: true, count: 1, text: '学校のそば' },
+    likes: ['quad_bunk', 'four_chairs', 'sunglasses_rack', 'height_pillar', 'toy_chest'],
+    attracts: ['zashiki', 'akachibi'],
+    forms: [
+      { name: '妖怪っず', look: '一つ目（小）・二つ目（中）・三つ目（やや大）・四つ目（大）の4人' },
+      { name: '大きくなった妖怪っず', look: '全員が少し大きくなる' },
+      { name: 'おしゃれな妖怪っず', look: '全員がおしゃれになる', abilityText: '1発目が5%で超ダメージ。2発目は足止め、3発目は鈍足、4発目は強い攻撃',
+        ability: { combo: { stunChance: 0.25, stun: 1.2, slowChance: 0.5, slow: 'weak', slowT: 4, finalMul: 2 }, crit: { chance: 0.05, first: true } }, statMul: 1.1, require: need('footprint', 'photo') },
+      { name: 'サングラスの妖怪っず', look: '全員がサングラス。金の後光', abilityText: '攻撃の間隔がとても短い。1発目が5%で超ダメージ',
+        ability: { combo: { stunChance: 0.25, stun: 1.2, slowChance: 0.5, slow: 'weak', slowT: 4, finalMul: 2 }, crit: { chance: 0.05, first: true }, intervalMul: 0.6 }, statMul: 1.1 },
+    ],
+  },
+  {
+    id: 'yukionna', name: '雪女', lineage: '妖怪', role: 'ranged',
+    cost: 260, hp: 105, atk: 10, interval: 1.6, range: 'far', speed: 'slow', redeploy: 14,
+    size: 'normal', color: '#a8d8f0', tags: [],
+    abilityText: '息で1体を凍らせる（足止め）',
+    ability: { projectile: true, freeze: { duration: 2.5, cooldown: 8 } },
+    description: '吹雪の夜に戸をたたく。約束を守る者には、とてもやさしい。守らない者のことは、話したがらない。',
+    active: 'night', food: 'shiratama', shop: 'ame_shop', rumorChapter: 3, hangout: { tiles: ['pond', 'tree'], text: '池、木かげ' }, dislike: 'bathhouse', friend: 'yeti',
+    life: { wake: 16, work: [[18, 0]], sleep: 6, holidays: [3] },
+    wish: { type: 'near', tile: 'pond', dist: 1, diag: true, count: 1, text: '池のそば' },
+    likes: ['ice_dresser', 'fridge', 'snow_lantern', 'white_kimono_rack', 'icicle_chime'],
+    attracts: ['yeti', 'kuchisake'],
+    forms: [
+      { name: '雪女', look: '白い着物。長い黒髪。息が白い' },
+      { name: '吹雪の雪女', look: '雪の結晶のかんざし。袖から吹雪', abilityText: '凍らせる間隔が短くなる', ability: { projectile: true, freeze: { duration: 2.5, cooldown: 6 } } },
+      { name: '氷の姫', look: '氷の冠と、氷の打掛', abilityText: '小さな範囲をまとめて凍らせる',
+        ability: { projectile: true, freeze: { duration: 2.5, cooldown: 6, radius: 60 } }, statMul: 1.1, require: need('recording', 'footprint') },
+      { name: '永久凍土の女王', look: '氷の玉座と冠。金の後光', abilityText: '範囲をまとめて凍らせる。凍っている敵への攻撃が2.5倍',
+        ability: { projectile: true, freeze: { duration: 2.5, cooldown: 6, radius: 60 }, freezeBonus: 2.5 }, statMul: 1.35 },
+    ],
+  },
+  {
+    id: 'hand', name: 'ハンド', lineage: 'オリジナル', role: 'ranged',
+    cost: 280, hp: 130, atk: 34, interval: 1.7, range: 'mid', speed: 'slow', redeploy: 12,
+    size: 'normal', color: '#e8c0a0', tags: [],
+    abilityText: '離れた所から腕を振り下ろす（小さな範囲に当たる）',
+    ability: { remoteHand: true, splashRadius: 40 },
+    description: '足のかわりに、長い腕と大きな手で立っている。握手が好きで、相手の手は、たいてい見えなくなる。',
+    active: 'day', food: 'onigiri', shop: 'craft', rumorChapter: 3, hangout: { tiles: ['swing', 'park'], text: '遊び場（ブランコ）' }, dislike: 'barber', friend: 'kinniku_neko',
+    life: { wake: 7, work: [[9, 17]], sleep: 22, holidays: [4] },
+    wish: { type: 'near', tile: 'swing', dist: 2, diag: true, count: 1, text: 'ブランコのそば' },
+    likes: ['mitten_rack', 'hand_cream_shelf', 'handprint_frame', 'small_piano', 'glove_box'],
+    attracts: ['kinniku_neko', 'doll'],
+    forms: [
+      { name: 'ハンド', look: '小さな体に、長い腕と大きな手。手で立つ' },
+      { name: 'グローブハンド', look: '大きなグローブをはめる' },
+      { name: 'トゲハンド', look: 'グローブにトゲが付く', abilityText: '攻撃力が大きく上がる',
+        ability: { remoteHand: true, splashRadius: 40 }, statMul: 1.3, require: need('footprint', 'photo') },
+      { name: 'ゴッドハンド', look: '金色の手。金の後光', abilityText: '攻撃のたびに、3%で超ダメージ、15%で相手を遅くする（鈍足）',
+        ability: { remoteHand: true, splashRadius: 40, crit: { chance: 0.03 }, slowOnHit: { chance: 0.15, power: 'weak', duration: 4 } }, statMul: 1.3 },
+    ],
+  },
+  {
+    id: 'doll', name: 'ドール', lineage: 'オリジナル', role: 'ranged',
+    cost: 240, hp: 100, atk: 16, interval: 1.5, range: 'far', speed: 'slow', redeploy: 12,
+    size: 'normal', color: '#e8d24a', tags: [],
+    abilityText: 'おもちゃのピストルで、1発ずつ撃つ',
+    ability: { projectile: true },
+    description: '黄色いマネキン。飾り窓から、いつのまにか居なくなる。表情は、ありません。',
+    active: 'day', food: 'wax', shop: ['tailor', 'kimono'], rumorChapter: 3, hangout: { tiles: ['tailor'], text: '仕立て屋の前' }, dislike: 'diner', friend: 'kuchisake',
+    life: { wake: 8, work: [[10, 19]], sleep: 23, holidays: [2] },
+    wish: { type: 'near', tile: 'tailor', dist: 2, diag: true, count: 1, text: '仕立て屋のそば' },
+    likes: ['full_mirror', 'costume_rack', 'display_stand', 'toy_gun_shelf', 'wax_shelf'],
+    attracts: ['kuchisake', 'hand'],
+    forms: [
+      { name: 'ドール', look: '黄色いマネキン。丸っこいおもちゃのピストル' },
+      { name: '武装ドール', look: 'おもちゃのライフルと、防弾チョッキ', abilityText: '連射する（攻撃の間隔が短い）。防弾チョッキで硬くなる', ability: { projectile: true, intervalMul: 0.55, takenMul: 0.85 } },
+      { name: '重装ドール', look: 'ヘルメットと、ひじ・ひざ当て', abilityText: '連射する。装備が増えて、さらに硬くなる',
+        ability: { projectile: true, intervalMul: 0.55, takenMul: 0.7 }, statMul: 1.1, require: need('photo', 'hair') },
+      { name: '爆弾ドール', look: '丸っこい爆弾を背負う。金の後光', abilityText: '連射する。10回攻撃するたびに、広い範囲に当たる爆弾を投げる',
+        ability: { projectile: true, intervalMul: 0.55, takenMul: 0.7, everyN: { n: 10, radius: 110, mul: 4 } }, statMul: 1.25 },
+    ],
+  },
+  {
+    id: 'yeti', name: 'イエティ', lineage: '未確認生物', role: 'wall',
+    cost: 280, hp: 560, atk: 22, interval: 1.4, range: 'near', speed: 'slowish', redeploy: 12,
+    size: 'large', color: '#cfe4ec', tags: ['large'],
+    abilityText: '体力が半分を切ると硬くなる',
+    ability: { harden: { below: 0.5, mul: 0.6 } },
+    description: '雪山の白い大男。足あとばかり有名で、本人はあまり知られていない。寒いほど、きげんがいい。',
+    active: 'day', food: 'kakigori', shop: 'fish_shop', rumorChapter: 4, hangout: { tiles: ['forest'], text: '森' }, dislike: 'bathhouse', friend: 'bigfoot',
+    life: { wake: 6, work: [[8, 16]], sleep: 21, holidays: [6, 0] },
+    wish: { type: 'near', tile: 'forest', dist: 1, diag: true, count: 1, text: '森の端' },
+    likes: ['ice_bed', 'snowman', 'dried_fish_pole', 'snow_rug', 'ice_block'],
+    attracts: ['bigfoot', 'yukionna'],
+    forms: [
+      { name: 'イエティ', look: '白い毛の大男。青い顔' },
+      { name: '氷よろいのイエティ', look: '肩と胸に氷のよろい' },
+      { name: '雪山の主', look: '氷の角と、つららのたてがみ', abilityText: '硬くなる。少しずつ回復する',
+        ability: { harden: { below: 0.5, mul: 0.6 }, regen: 0.015 }, statMul: 1.05, require: need('footprint', 'hair') },
+      { name: '氷河の王', look: '氷の冠。金の後光', abilityText: '硬くなり、回復する。倒れるとき、雪崩で近くの敵を吹き飛ばす',
+        ability: { harden: { below: 0.5, mul: 0.6 }, regen: 0.015, deathKnock: { radius: 130, knockback: 90 } }, statMul: 1.3 },
+    ],
+  },
+  {
+    id: 'tengu', name: '天狗', lineage: '妖怪', role: 'power',
+    cost: 340, hp: 250, atk: 62, interval: 1.5, range: 'near', speed: 'normal', redeploy: 12,
+    size: 'normal', color: '#c0443a', tags: [],
+    abilityText: 'うちわで1体を吹き飛ばす',
+    ability: { knockback: 60 },
+    description: '山の上から、えらそうに見ている。鼻が高い。じつは、ほめられると弱い。',
+    active: 'morning', food: 'soba', shop: 'sawmill', rumorChapter: 4, hangout: { tiles: ['forest', 'cityhall'], text: '森、高い建物のそば' }, dislike: 'fish_shop', friend: 'turbo_baba',
+    life: { wake: 4, work: [[6, 14]], sleep: 20, holidays: [0] },
+    wish: { type: 'near', tile: 'tree', dist: 1, diag: true, count: 1, text: '木のそば' },
+    likes: ['geta_shelf', 'fan_stand', 'training_scroll', 'pine_bonsai', 'tall_zabuton'],
+    attracts: ['turbo_baba', 'yeti'],
+    forms: [
+      { name: '天狗', look: '赤い顔と高い鼻。山伏の姿。うちわ' },
+      { name: '烏天狗', look: '黒い翼と、くちばし', speed: 'fastish' },
+      { name: '大天狗', look: '大きな翼。羽うちわ', abilityText: '小さな範囲をまとめて吹き飛ばす', speed: 'fastish',
+        ability: { knockback: 60, knockRadius: 70 }, statMul: 1.1, require: need('hair', 'recording') },
+      { name: '天狗の長', look: '金の翼。竜巻をまとう。金の後光', abilityText: '竜巻。範囲を吹き飛ばし、範囲にダメージ', speed: 'fastish',
+        ability: { knockback: 60, knockRadius: 70, splashRadius: 70 }, statMul: 1.2 },
+    ],
+  },
+  {
+    id: 'mothman', name: 'モスマン', lineage: '未確認生物', role: 'power',
+    cost: 300, hp: 230, atk: 44, interval: 1.3, range: 'near', speed: 'fastish', redeploy: 12,
+    size: 'normal', color: '#8a5ac0', tags: [],
+    abilityText: '飛んで前線を越え、急降下して大きな一撃。降りたあとは地上で戦う',
+    ability: { flying: true, dive: { mul: 3 } },
+    description: '赤い目の、蛾のような人。見た者には何かが起きる、と言われている。本人は、心配しているだけらしい。',
+    active: 'night', food: 'honey', shop: 'cinema', rumorChapter: 5, hangout: { tiles: ['lamp'], text: '街灯' }, dislike: 'kimono', friend: 'chupacabra',
+    life: { wake: 18, work: [[20, 3]], sleep: 9, holidays: [1] },
+    wish: { type: 'near', tile: 'lamp', dist: 1, diag: true, count: 1, text: '街灯のそば' },
+    likes: ['bulb_garland', 'shade_lamp', 'cocoon_hammock', 'red_glasses_stand', 'omen_calendar'],
+    attracts: ['chupacabra', 'sky_fish'],
+    forms: [
+      { name: 'モスマン', look: '灰色の体に大きな羽。赤く光る目' },
+      { name: '大羽のモスマン', look: '羽が大きくなり、目の模様が付く' },
+      { name: '凶兆の主', look: '黒い羽に赤い模様', abilityText: '急降下が範囲攻撃になる',
+        ability: { flying: true, dive: { mul: 3, radius: 70 } }, statMul: 1.1, require: need('photo', 'hair') },
+      { name: '月光のモスマン', look: '月の光をまとう羽。金の後光', abilityText: '急降下の前に赤い目でにらみ、降りる先の敵を短く足止めする。急降下は範囲攻撃',
+        ability: { flying: true, dive: { mul: 3, radius: 70, stun: 1.5 } }, statMul: 1.3 },
+    ],
+  },
+  {
+    id: 'mega', name: 'メガ', lineage: 'オリジナル', role: 'wall',
+    cost: 300, hp: 620, atk: 16, interval: 1.6, range: 'near', speed: 'slowish', redeploy: 14,
+    size: 'normal', color: '#6a8ac0', tags: [],
+    abilityText: '重力で、近くの敵を少し遅くする（鈍足）',
+    ability: { slowAura: { radius: 150, power: 'weak' } },
+    description: '重力を操るロボット。単位で話す。気分は、だいたい良好。',
+    active: 'day', food: 'oil_can', shop: 'factory', rumorChapter: 6, hangout: { tiles: ['factory'], text: '工場' }, dislike: 'bathhouse', friend: 'suit_gaikotsu',
+    life: { wake: 6, work: [[8, 20]], sleep: 23, holidays: [0] },
+    wish: { type: 'near', tile: 'factory', dist: 3, diag: true, count: 1, text: '工場のそば' },
+    likes: ['charging_dock', 'tool_box', 'weight_set', 'unit_chart', 'oil_shelf'],
+    attracts: ['suit_gaikotsu', 'doll'],
+    forms: [
+      { name: 'メガ', look: '丸っこい青いロボット。胸に重りの印' },
+      { name: 'ギガ', look: '肩が大きくなり、背中に輪', abilityText: '近くの敵を少し遅くし、近くの味方を一時的に少し速くする（加速）',
+        ability: { slowAura: { radius: 150, power: 'weak' }, hasteAura: { radius: 150, power: 'weak' } } },
+      { name: 'テラ', look: '黒い装甲。まわりに小石が浮く', abilityText: '近くの敵をさらに遅くする（鈍足・強）。味方は速くできない',
+        ability: { slowAura: { radius: 150, power: 'strong' } }, statMul: 1.1, require: need('recording', 'photo') },
+      { name: 'ペタ', look: '金の輪が回る。金の後光', abilityText: '近くの敵をさらに遅くし、近くの味方をさらに速くする（加速・強）',
+        ability: { slowAura: { radius: 150, power: 'strong' }, hasteAura: { radius: 150, power: 'strong' } }, statMul: 1.25 },
+    ],
+  },
 ];
 
 export const IDK_BY_ID = Object.fromEntries(IDKS.map((y) => [y.id, y]));
@@ -384,6 +608,6 @@ export const STARTERS = ['jinmenken', 'kappa'];
 // コスト帯（検証機能で、同じ帯どうしの強さを比べる）
 export const COST_BANDS = [
   { name: '低コスト', ids: ['jinmenken', 'kappa', 'zashiki'] },
-  { name: '中コスト', ids: ['kuchisake', 'ittan', 'hanako', 'tsuchinoko', 'chupacabra', 'turbo_baba', 'suit_gaikotsu', 'yumeotoko'] },
-  { name: '高コスト', ids: ['bigfoot', 'nessie', 'kinniku_neko', 'nekoinu'] },
+  { name: '中コスト', ids: ['kuchisake', 'ittan', 'hanako', 'tsuchinoko', 'chupacabra', 'turbo_baba', 'suit_gaikotsu', 'yumeotoko', 'akachibi', 'sky_fish', 'doll', 'yukionna'] },
+  { name: '高コスト', ids: ['bigfoot', 'nessie', 'kinniku_neko', 'nekoinu', 'hand', 'yeti', 'tengu', 'mothman', 'mega', 'yokaiz'] },
 ];

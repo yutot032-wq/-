@@ -44,6 +44,13 @@ export const CONFIG = {
     ccBigMul: 0.5, // ボスと大型は、足止めの時間・吹き飛ばしの距離がこの倍率
     healCapPerSec: 0.03, // 回復は1体につき毎秒、最大体力のこの割合まで
     healBossMul: 0.5, // ボスの回復はこの倍率
+    // ---- 追加仕様05で足した3つの効果（これ以外は増やさない）----
+    // 鈍足: 敵の移動と攻撃を遅くする。同じ敵には常に1つだけ（強い方が勝つ）。ボスと大型は半分。足止めの「5秒の決まり」とは別枠
+    slow: { weak: 0.2, strong: 0.4, bigMul: 0.5 },
+    // 加速: 味方の移動と攻撃を一時的に速くする。同じ味方には常に1つだけ。duration 秒つづき、切れてから gap 秒はかけ直せない
+    haste: { weak: 0.15, strong: 0.3, duration: 5, gap: 5 },
+    // 超ダメージ: 確率で出る大きな一撃（確率は能力ごと）。ふつうの mul 倍、ボスには bossMul 倍まで
+    crit: { mul: 3, bossMul: 2 },
     itemCooldown: 10, // 道具は種類ごとに、使ったあとこの秒数は使えない
     itemCarry: 3, // 1回の戦闘で使える、道具1種類あたりの個数
     enrageAfter: 300, // この秒数を過ぎると敵が大幅に強化される
@@ -181,5 +188,8 @@ export const BUDGET = {
     flying: 0.1, dash: 0.05, dryAfter: -0.1, stunOnHit: 0.25, dashStun: 0.15, auraHeal: 0.25, multiTarget: 0.4, spawnCount: 0.5, fullHpHaste: 0.1,
     echoHit: 0.15, rampUp: 0.25, altShot: 0.2, lastStrike: 0.15, sleep: 0.35, sleepBonus: 0.15, secondWind: 0.15, revive: 0.5,
     entryStun: 0.3, splashEcho: 0.3, killHeal: 0.1, warp: 0.1, echoCount: 0.1, // 第4形態の能力
+    // 追加仕様05（鈍足・加速・超ダメージと、新しい10体の攻撃の形）
+    slowAura: 0.3, hasteAura: 0.25, crit: 0.1, combo: 0.3, slowOnHit: 0.1, pierce: 0.15, pierceAll: 0.15, harden: 0.15, deathKnock: 0.1,
+    dive: 0.3, freeze: 0.3, freezeBonus: 0.15, knockRadius: 0.15, everyN: 0.2, takenMul: 0.2, intervalMul: 0.2, speedMul: 0.05,
   },
 };

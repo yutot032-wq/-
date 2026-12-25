@@ -46,15 +46,17 @@ export class ZukanScene {
     IDKS.forEach((y, i) => {
       const z = zukanEntry(st, y.id);
       const o = st.idk[y.id];
-      const r = { x: 30 + (i % 5) * 246, y: 70 + Math.floor(i / 5) * 215, w: 236, h: 207 }; // 5列×3段（15体）
+      const many = IDKS.length > 15; // 25体は 7列×4段（15体までは 5列×3段）
+      const r = many ? { x: 26 + (i % 7) * 176, y: 66 + Math.floor(i / 7) * 162, w: 170, h: 156 } : { x: 30 + (i % 5) * 246, y: 70 + Math.floor(i / 5) * 215, w: 236, h: 207 };
+      const k = many ? 0.74 : 1;
       panel(ctx, r, { fill: z.seen ? '#2f3a4a' : '#20262e' });
-      drawIdk(ctx, { id: y.id, form: o ? o.form : 1, shiny: !!(o && o.shinyOn), name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + 70 + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: 46, silhouette: !z.seen });
-      text(ctx, z.seen ? y.name : '？？？', r.x + r.w / 2, r.y + 142, { size: 20, align: 'center', color: z.seen ? '#f4efe6' : '#6a7480', maxW: r.w - 12 });
+      drawIdk(ctx, { id: y.id, form: o ? o.form : 1, shiny: !!(o && o.shinyOn), name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + (many ? 62 : 70) + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: many ? 34 : 46, silhouette: !z.seen });
+      text(ctx, z.seen ? y.name : '？？？', r.x + r.w / 2, r.y + (many ? 112 : 142), { size: many ? 16 : 20, align: 'center', color: z.seen ? '#f4efe6' : '#6a7480', maxW: r.w - 12 });
       const pct = zukanPercent(st, y.id);
-      drawBar(ctx, r.x + 30, r.y + 164, r.w - 60, 10, pct / 100, '#6fc3e8');
-      text(ctx, `解明度 ${pct}%`, r.x + r.w / 2, r.y + 188, { size: 16, align: 'center', color: '#bfeaff' });
-      if (o) text(ctx, '仲間', r.x + r.w - 12, r.y + 18, { size: 15, align: 'right', color: '#6fd08c' });
-      if (z.shiny) text(ctx, '★色違い', r.x + 10, r.y + 18, { size: 14, color: '#ffd35c' });
+      drawBar(ctx, r.x + 30 * k, r.y + (many ? 126 : 164), r.w - 60 * k, many ? 7 : 10, pct / 100, '#6fc3e8');
+      text(ctx, `解明度 ${pct}%`, r.x + r.w / 2, r.y + (many ? 144 : 188), { size: many ? 13 : 16, align: 'center', color: '#bfeaff' });
+      if (o) text(ctx, '仲間', r.x + r.w - 10, r.y + (many ? 15 : 18), { size: many ? 13 : 15, align: 'right', color: '#6fd08c' });
+      if (z.shiny) text(ctx, '★色違い', r.x + 8, r.y + (many ? 15 : 18), { size: many ? 12 : 14, color: '#ffd35c' });
       if (z.seen) ui.hit(r, () => { this.open = y.id; this.lore = false; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);

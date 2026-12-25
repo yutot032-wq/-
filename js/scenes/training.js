@@ -180,17 +180,22 @@ export class TrainingScene {
     // 仲間の一覧
     const ids = ownedIds(st);
     // 仲間が増えたら、段の高さを詰めて画面に収める（15体で8段）
-    const rowH = Math.min(104, Math.floor((650 - 72) / Math.ceil(ids.length / 2)));
+    // 16体を超えたら3列にする（25体で9段）
+    const cols = ids.length > 16 ? 3 : 2;
+    const colW = 400 / cols;
+    const rowH = Math.min(104, Math.floor((590 - 72) / Math.ceil(ids.length / cols))); // 下の「朧車の強化」に重ならない高さまで
     const tight = rowH < 100;
     ids.forEach((id, i) => {
       const d = IDK_BY_ID[id];
       const o = st.idk[id];
-      const r = { x: 24 + (i % 2) * 200, y: 72 + Math.floor(i / 2) * rowH, w: 190, h: rowH - 6 };
+      const r = { x: 24 + (i % cols) * colW, y: 72 + Math.floor(i / cols) * rowH, w: colW - 10, h: rowH - 6 };
       panel(ctx, r, { fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
-      drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: idkName(st, id), color: d.color, x: r.x + 46, y: r.y + r.h / 2, r: Math.min(30, r.h * 0.34) });
-      text(ctx, d.name, r.x + 88, r.y + (tight ? 22 : 28), { size: 16, maxW: r.w - 92 });
-      text(ctx, `Lv${o.level}`, r.x + 88, r.y + (tight ? 48 : 56), { size: tight ? 18 : 20, color: '#9fe0ff' });
-      if (o.count > 1) text(ctx, `×${o.count}`, tight ? r.x + 150 : r.x + 88, r.y + (tight ? 48 : 80), { size: 14, color: '#c9c0da', bold: false });
+      const ir = Math.min(cols === 3 ? 22 : 30, r.h * 0.34);
+      const tx = cols === 3 ? r.x + 54 : r.x + 88;
+      drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: idkName(st, id), color: d.color, x: cols === 3 ? r.x + 28 : r.x + 46, y: r.y + r.h / 2, r: ir });
+      text(ctx, d.name, tx, r.y + (tight ? 22 : 28), { size: cols === 3 ? 13 : 16, maxW: r.x + r.w - tx - 4 });
+      text(ctx, `Lv${o.level}`, tx, r.y + (tight ? 48 : 56), { size: cols === 3 ? 16 : tight ? 18 : 20, color: '#9fe0ff' });
+      if (o.count > 1) text(ctx, `×${o.count}`, tight ? r.x + r.w - 40 : tx, r.y + (tight ? 48 : 80), { size: 14, color: '#c9c0da', bold: false });
       if (formCheck(st, id).ok) drawBadge(ctx, r.x + r.w - 8, r.y + 8);
       ui.hit(r, () => { this.focus = id; }, `育成:${id}`);
     });

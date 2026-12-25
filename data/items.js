@@ -28,6 +28,17 @@ export const ITEMS = [
   { id: 'sasami', name: 'ささみ', food: true, time: 600, color: '#f0c8b8', desc: `${TEMP_NAMES.kinniku_neko.name}の好物。` },
   { id: 'oyatsu_can', name: 'おやつ缶', food: true, time: 720, color: '#f0c040', desc: `${TEMP_NAMES.nekoinu.name}の好物。2匹で分ける。` },
   { id: 'hot_milk', name: 'ホットミルク', food: true, time: 600, color: '#f4efe6', desc: '夢の男の好物。' },
+  // 追加仕様05の好物（10体ぶん。作る店は data/buildings.js の products）
+  { id: 'milk', name: 'ミルク', food: true, time: 600, color: '#f4f1ea', desc: '赤ちびの好物。' },
+  { id: 'cotton_candy', name: 'わたあめ', food: true, time: 600, color: '#f4c8dc', desc: 'スカイフィッシュの好物。雲に似ているから、らしい。' },
+  { id: 'ramune', name: 'ラムネ', food: true, time: 600, color: '#9fd8e0', desc: '妖怪っずの好物。4人で1本ずつ。' },
+  { id: 'shiratama', name: '白玉', food: true, time: 600, color: '#f2efe6', desc: '雪女の好物。冷たいまま食べる。' },
+  { id: 'onigiri', name: 'おにぎり', food: true, time: 600, color: '#e8e4d8', desc: 'ハンドの好物。にぎるのも得意。' },
+  { id: 'wax', name: 'つや出しワックス', food: true, time: 720, color: '#e8d24a', desc: 'ドールの好物（食べるわけではない）。' },
+  { id: 'kakigori', name: 'かき氷', food: true, time: 600, color: '#bfe4f0', desc: 'イエティの好物。' },
+  { id: 'soba', name: 'そば', food: true, time: 720, color: '#b8a888', desc: '天狗の好物。' },
+  { id: 'honey', name: 'はちみつ', food: true, time: 720, color: '#e8a830', desc: 'モスマンの好物。' },
+  { id: 'oil_can', name: 'オイル缶', food: true, time: 840, color: '#6a7a8a', desc: 'メガの好物（食べるわけではない）。' },
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 

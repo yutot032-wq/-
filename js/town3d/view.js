@@ -414,7 +414,8 @@ export class TownView {
   // ---- IDK（常にカメラの方を向く板）----
   // ghost=true は足元を半透明にする（花子さん）
   // recolor … 読みこんだ絵を作り変える（色違い）。そのときは、別の絵として覚えておく
-  spriteMat(path, ghost, recolor = null) {
+  // fallback … 絵のファイルがまだ無いとき（追加仕様05の10体）に、かわりに使う仮の絵を作る関数
+  spriteMat(path, ghost, recolor = null, fallback = null) {
     const key = recolor ? `${path}#s` : path;
     let m = this.spriteMats.get(key);
     if (m) return m;
@@ -423,8 +424,9 @@ export class TownView {
     const tex = new THREE.Texture();
     const img = new Image();
     const raw = new Image();
-    raw.onload = () => {
-      const img = recolor ? recolor(raw) : raw;
+    raw.onerror = () => { if (fallback) use(fallback()); };
+    raw.onload = () => use(recolor ? recolor(raw) : raw);
+    const use = (img) => {
       const cv = document.createElement('canvas');
       cv.width = cv.height = 64;
       const g = cv.getContext('2d', { willReadFrequently: true });
@@ -465,7 +467,7 @@ export class TownView {
     for (const w of list) {
       seen.add(w.id);
       let s = this.sprites.get(w.id);
-      const m = this.spriteMat(w.path, w.ghost, w.recolor);
+      const m = this.spriteMat(w.path, w.ghost, w.recolor, w.fallback);
       if (!s) {
         s = new THREE.Mesh(this.spriteGeo, m.mat);
         s.rotation.order = 'YXZ';

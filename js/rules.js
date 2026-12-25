@@ -154,6 +154,13 @@ export const RULE_TYPES = {
     onBossDefeated(r, b) { if (hasPair(b, r.count)) setOk(r); else setBroken(r); },
     detail: (r, b) => (hasPair(b, r.count) ? '並んでいる' : 'まだ並んでいない'),
   },
+  // 道具を使ってから、時間内に倒す（スカイフィッシュ: カメラで写してから10秒以内）
+  killAfterItem: {
+    init: 'pending',
+    onItem(r, b, id) { if (id === r.item && b.bossActive()) r.since = b.time; },
+    onBossDefeated(r, b) { if (r.since != null && b.time - r.since <= r.seconds) setOk(r); else setBroken(r); },
+    detail: (r, b) => (r.since != null && b.time - r.since <= r.seconds ? `あと${Math.max(0, Math.ceil(r.seconds - (b.time - r.since)))}秒` : r.since != null ? 'もう一度使う' : ''),
+  },
   // ボスに眠らされた仲間が、合計 max 体になると失敗
   maxSlept: {
     init: 'ok',

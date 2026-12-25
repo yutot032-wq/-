@@ -91,13 +91,14 @@ export class Battle {
       large: (src.tags || []).includes('large'),
       x: side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset,
       yOff: this.rng() * 18 - 9,
-      hp, maxHp: hp, atk: src.atk, interval: src.interval,
+      hp, maxHp: hp, atk: src.atk, interval: src.interval * (ab.intervalMul || 1),
       rangeKey: src.range,
       range: CONFIG.range[src.range] + this.rng() * 6,
-      speed: CONFIG.speed[src.speed],
+      speed: CONFIG.speed[src.speed] * (ab.speedMul || 1),
       radius: CONFIG.size[src.size],
       ab, flying: !!ab.flying, dashing: !!ab.dash,
       cd: 0.3, wrapCd: 0, sleepCd: ab.sleep ? (side === 'ally' ? 2 : ab.sleep.cooldown) : 0, ramp: 0, shot: 0, down: 0, windUsed: false, revived: false, stun: 0, stunKind: null, ccImmune: 0, healPool: hp * R.healCapPerSec,
+      slow: 0, slowT: 0, haste: 0, hasteT: 0, hasteGap: 0, combo: 0, atkCount: 0, freezeCd: 0, diving: !!ab.dive, // 鈍足・加速・連続攻撃の番号・凍らせる間隔・急降下の前か
       age: 0, dry: false, struck: false,
       alive: true, moving: true, hitFlash: 0, atkAnim: 0,
       isBoss: false, isMinion: false, human: false, state: 'normal', stateAge: 0, stateTimer: 0,
@@ -114,6 +115,24 @@ export class Battle {
 
   say(text, x = 640, y = L.groundY - 200, big = false) {
     this.texts.push({ x, y, text, t: big ? 2.2 : 1.5, max: big ? 2.2 : 1.5, big });
+  }
+
+  // ================= 追加の効果（鈍足・加速） =================
+  // 鈍足: 移動と攻撃を遅くする。同じ相手には常に1つだけ（強い方が残る。同じ強さなら時間を延ばす）。ボスと大型は半分。足止めの耐性とは別枠
+  applySlow(t, power, duration) {
+    if (!t.alive || t.kind !== 'unit' || t.down > 0) return false;
+    let v = R.slow[power] ?? power;
+    if (t.isBoss || t.large) v *= R.slow.bigMul;
+    if (v < t.slow) return false;
+    if (v > t.slow) { t.slow = v; t.slowT = duration; } else t.slowT = Math.max(t.slowT, duration);
+    return true;
+  }
+  // 加速: 移動と攻撃を速くする。同じ味方には常に1つだけ。かかっている間と、切れてから gap 秒は、かけ直せない
+  applyHaste(t, power) {
+    if (!t.alive || t.kind !== 'unit' || t.down > 0 || t.hasteT > 0 || t.hasteGap > 0) return false;
+    t.haste = R.haste[power] ?? power;
+    t.hasteT = R.haste.duration;
+    return true;
   }
 
   // ================= 特殊効果（4種類） =================
@@ -270,6 +289,7 @@ export class Battle {
     it.cd = R.itemCooldown;
     this.itemsUsed[id] = (this.itemsUsed[id] || 0) + 1;
     this.sounds.push('item');
+    this.lastItem = { id, time: this.time };
     this.emit('onItem', id);
     if (this.trial) {
       const boss = this.boss;
@@ -310,6 +330,8 @@ export class Battle {
   answerChoice(index) {
     if (!this.choice) return;
     const correct = index === this.choice.correct;
+    this.choiceFx = this.choice.effects ? this.choice.effects[index] : null; // 答えごとの効果（data/trials.js。ボスが出るときにかかる）
+    if (this.choiceFx && this.boss) { const b = this.boss; const fx = this.choiceFx; if (fx.atkMul) b.atk *= fx.atkMul; if (fx.freezeMul) b.freezeMul = fx.freezeMul; if (fx.ease) { b.easeMul = fx.ease.mul; b.easeUntil = this.time + fx.ease.seconds; } }
     this.choice = null;
     this.emit('onChoice', correct);
   }
@@ -365,8 +387,16 @@ export class Battle {
         { defId: this.bossId, isBoss: true, yOff: 0, stationary: !!b.stationary });
       if (b.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
       if (b.submerge) {
-        this.boss.state = 'submerged';
+        this.boss.state = b.submerge.air ? 'flying' : 'submerged';
+        if (b.submerge.air) this.boss.flying = true;
         this.boss.stateTimer = b.submerge.down * 0.5;
+      }
+      // 開戦時の問いかけの答えで、ボスの様子が変わる（雪女: 手がゆるむ / 凍らせる間隔が短くなる / 怒って強くなる）
+      const fx = this.choiceFx;
+      if (fx) {
+        if (fx.atkMul) this.boss.atk *= fx.atkMul;
+        if (fx.freezeMul) this.boss.freezeMul = fx.freezeMul;
+        if (fx.ease) { this.boss.easeMul = fx.ease.mul; this.boss.easeUntil = this.time + fx.ease.seconds; }
       }
     } else {
       this.boss = this.makeEnemy(d, { isBoss: true, yOff: 0, summonT: d.summon ? d.summon.every * 0.6 : 0, stationary: !!d.stationary, takenMul: d.takenMul || 1, closeWeak: d.closeWeak || 1, baseAtk: d.atk * this.scale, phase: -1 });
@@ -474,6 +504,32 @@ export class Battle {
     u.stateAge += dt;
     u.stateTimer -= dt;
     if (u.stateTimer > 0) return;
+    if (sub.air) {
+      // 飛ぶボス（モスマン）: 舞い上がっている間は攻撃してこない。羽ばたきの風で、前に出ていた仲間は押し戻される。降りるとき、近くの仲間に急降下
+      if (u.state === 'flying') {
+        u.state = 'landed';
+        u.flying = false;
+        u.stateAge = 0;
+        u.stateTimer = sub.up;
+        let near = null;
+        for (const a of this.units) if (a.alive && a.side === 'ally' && a.down <= 0 && (!near || a.x > near.x)) near = a;
+        if (near && u.x - near.x < 420) {
+          u.x = clampX(near.x + near.radius + u.radius + 6);
+          this.effects.push({ type: 'shock', x: near.x, r: 70, t: 0.35, max: 0.35 });
+          for (const a of this.units) if (a.alive && a.side === 'ally' && a.down <= 0 && Math.abs(a.x - near.x) <= 70) this.damage(a, u.atk * (sub.diveMul || 2), u);
+          this.say('急降下！', near.x, L.groundY - 190);
+        } else this.say('降りてきた', u.x, L.groundY - 190);
+      } else {
+        u.state = 'flying';
+        u.flying = true;
+        u.stateAge = 0;
+        u.stateTimer = sub.down;
+        u.x = clampX(L.nestX - CONFIG.stationaryBossOffset);
+        this.say('ばさばさっ！', u.x - 120, L.groundY - 190);
+        for (const a of this.units) if (a.alive && a.side === 'ally' && a.x > this.frontX) a.x = this.frontX - this.rng() * 30;
+      }
+      return;
+    }
     if (u.state === 'submerged') {
       u.state = 'surfaced';
       u.stateAge = 0;
@@ -527,6 +583,8 @@ export class Battle {
     }
     u.age += dt;
     if (u.ccImmune > 0) u.ccImmune -= dt;
+    if (u.slowT > 0 && (u.slowT -= dt) <= 0) u.slow = 0;
+    if (u.hasteT > 0) { if ((u.hasteT -= dt) <= 0) { u.haste = 0; u.hasteGap = R.haste.gap; } } else if (u.hasteGap > 0) u.hasteGap -= dt;
     if (u.ab.dryAfter && !u.dry && u.age >= u.ab.dryAfter) {
       u.dry = true;
       this.say('皿が乾いた…', u.x, L.groundY - 90);
@@ -540,8 +598,19 @@ export class Battle {
       return;
     }
     u.stunKind = null;
-    if (u.state === 'submerged') { u.moving = false; return; }
-    u.cd -= dt;
+    if (u.state === 'submerged' || u.state === 'flying') { u.moving = false; return; }
+    const rate = (1 - u.slow) * (1 + u.haste); // 鈍足と加速（どちらも無ければ 1）
+    u.cd -= dt * rate;
+    if (u.freezeCd > 0) u.freezeCd -= dt;
+    // 重力（メガ）: 近くの敵を遅くし、近くの味方を速くする
+    if (u.ab.slowAura || u.ab.hasteAura) {
+      for (const t of this.units) {
+        if (t === u || !t.alive) continue;
+        const d = Math.abs(t.x - u.x);
+        if (u.ab.slowAura && t.side !== u.side && d <= u.ab.slowAura.radius) this.applySlow(t, u.ab.slowAura.power, 0.6);
+        if (u.ab.hasteAura && t.side === u.side && d <= u.ab.hasteAura.radius) this.applyHaste(t, u.ab.hasteAura.power);
+      }
+    }
     if (u.wrapCd > 0) u.wrapCd -= dt;
     // 眠らせる（足止め）: いちばん後ろにいる相手を、どこにいても眠らせる。足止めの決まり（耐性5秒、ボスと大型は半分）はそのまま
     if (u.ab.sleep) {
@@ -578,7 +647,27 @@ export class Battle {
     }
 
     const dir = u.side === 'ally' ? 1 : -1;
-    const targets = this.findTargets(u, u.ab.multiTarget || 1);
+    // 急降下（モスマン）: 飛んで前線を越え、いちばん前の相手の少し後ろへ降りて、大きな一撃。降りたあとは地上で戦う
+    if (u.diving) {
+      let front = null;
+      for (const t of this.units) if (t.alive && t.side !== u.side && t.down <= 0 && t.kind === 'unit' && (!front || (t.x - front.x) * dir < 0)) front = t;
+      const base = u.side === 'ally' ? this.nest : this.car;
+      const goal = front ? front.x + dir * 30 : base.x - dir * (base.radius + u.radius + 10);
+      if ((u.x - goal) * dir < 0) {
+        u.moving = true;
+        u.x = clampX(u.x + dir * u.speed * rate * dt);
+        return;
+      }
+      this.diveStrike(u);
+      return;
+    }
+    let targets = this.findTargets(u, u.ab.multiTarget || 1);
+    // すり抜け（スカイフィッシュ）: いちばん前の敵を pierce 体すり抜けて、その後ろの敵を攻撃する
+    let passed = NONE;
+    if (u.ab.pierce && targets.length) {
+      const list = this.findTargets(u, u.ab.pierce + 1, 110).filter((t) => t.kind === 'unit');
+      if (list.length > 1) { targets = [list[list.length - 1]]; passed = list.slice(0, -1); }
+    }
     if (targets.length) {
       const target = targets[0];
       u.moving = false;
@@ -597,7 +686,8 @@ export class Battle {
       }
       if (u.cd <= 0 && u.atk > 0) {
         for (const t of targets) this.attack(u, t);
-        u.cd = u.interval * (u.ab.fullHpHaste && u.hp >= u.maxHp ? u.ab.fullHpHaste : 1);
+        if (u.ab.pierceAll) for (const t of passed) if (t.alive) this.damage(t, u.atk, u); // すり抜けた敵にも当たる
+        u.cd = u.interval * (u.ab.fullHpHaste && u.hp >= u.maxHp ? u.ab.fullHpHaste : 1) * (u.easeUntil > this.time ? u.easeMul : 1);
       }
       return;
     }
@@ -607,7 +697,7 @@ export class Battle {
       return;
     }
     u.moving = true;
-    const sp = u.speed * (u.dashing ? CONFIG.dashSpeedMul : 1);
+    const sp = u.speed * (u.dashing ? CONFIG.dashSpeedMul : 1) * rate;
     u.x = clampX(u.x + dir * sp * dt);
     // 「届ける」作法: 仲間が座敷まで着いたら勝ち
     if (this.escort && u.side === 'ally' && u.x >= L.nestX - CONFIG.escortArriveOffset) {
@@ -678,6 +768,22 @@ export class Battle {
     }
     if (u.ab.remoteHand) this.effects.push({ type: 'hand', x: target.x, t: 0.45, max: 0.45 });
     if (u.ab.projectile) this.effects.push({ type: 'ball', x: u.x, x2: target.x, t: 0.3, max: 0.3 });
+    // 連続攻撃（妖怪っず）: 4発でひとまわり。1発目=ふつう / 2発目=確率で足止め / 3発目=確率で鈍足 / 4発目=強い攻撃
+    const combo = u.ab.combo;
+    const step = combo ? u.combo++ % 4 : -1;
+    // 10回に1回の爆弾（ドール）など: n 回攻撃するたびに、広い範囲に強く当たる
+    const big = u.ab.everyN && ++u.atkCount % u.ab.everyN.n === 0 ? u.ab.everyN : null;
+    if (big) {
+      hits = this.opponents(u).filter((t) => Math.abs(t.x - target.x) - (t.kind === 'base' ? t.radius : 0) <= big.radius);
+      if (!hits.includes(target)) hits.push(target);
+      this.effects.push({ type: 'shock', x: target.x, r: big.radius, t: 0.35, max: 0.35 });
+      this.say('ぽいっ', u.x, L.groundY - 110);
+    }
+    // 超ダメージ: 確率で出る大きな一撃（first: true なら、連続攻撃の1発目だけ）
+    const critOn = u.ab.crit && (!u.ab.crit.first || step === 0) && this.rng() < u.ab.crit.chance;
+    // 凍らせる（雪女）: cooldown 秒ごとに、攻撃が当たった相手を止める
+    const freeze = u.ab.freeze && u.freezeCd <= 0 ? u.ab.freeze : null;
+    if (freeze && freeze.radius) for (const t of this.opponents(u)) if (t.kind === 'unit' && !hits.includes(t) && Math.abs(t.x - target.x) <= freeze.radius) this.stun(t, freeze.duration, 'freeze');
     let dealt = 0;
     // 炎と電気を交互に撃つ（炎は強め、電気は弱めで短い足止め）
     const alt = u.ab.altShot;
@@ -688,7 +794,12 @@ export class Battle {
       if (u.ramp) amount *= 1 + u.ramp; // 攻撃するたびに上がった分
       if (alt) amount *= spark ? alt.sparkMul : alt.fireMul;
       if (u.ab.sleepBonus && t.stunKind === 'dream') amount *= u.ab.sleepBonus; // 眠っている相手の夢を食べる
+      if (u.ab.freezeBonus && t.stunKind === 'freeze') amount *= u.ab.freezeBonus; // 凍っている相手への攻撃
+      if (step === 3) amount *= combo.finalMul;
+      if (big) amount *= big.mul;
+      if (critOn) { amount *= t.isBoss ? R.crit.bossMul : R.crit.mul; this.critNow = true; }
       dealt += this.damage(t, amount, u);
+      this.critNow = false;
       for (let k = 0; k < (u.ab.echoHit ? u.ab.echoCount || 1 : 0) && t.alive; k++) dealt += this.damage(t, amount * u.ab.echoHit, u); // 残像の2回目以降（吹き飛ばしは1回分だけ）
       if (u.ab.splashEcho && t.alive) dealt += this.damage(t, amount * u.ab.splashEcho, u); // 八つの頭の2回目（威力半分）
       if (u.ab.killHeal && !t.alive && t.kind === 'unit') this.heal(u, u.maxHp * u.ab.killHeal); // 倒すと回復（毎秒の上限は heal が守る）
@@ -697,11 +808,39 @@ export class Battle {
       if (!t.alive || t.kind !== 'unit') continue;
       if (u.ab.knockback) this.knock(t, u.ab.knockback, dir);
       if (u.ab.stunOnHit) this.stun(t, u.ab.stunOnHit.duration, 'flinch');
+      if (freeze) this.stun(t, freeze.duration, 'freeze');
+      if (step === 1 && this.rng() < combo.stunChance) this.stun(t, combo.stun, 'flinch');
+      if (step === 2 && this.rng() < combo.slowChance) this.applySlow(t, combo.slow, combo.slowT);
+      if (u.ab.slowOnHit && this.rng() < u.ab.slowOnHit.chance) this.applySlow(t, u.ab.slowOnHit.power, u.ab.slowOnHit.duration);
       if (u.ab.dashStun && first && this.stun(t, u.ab.dashStun, 'flinch')) this.say('ずばっ！', t.x, L.groundY - 110);
     }
+    if (freeze) u.freezeCd = freeze.cooldown * (u.freezeMul || 1);
+    // まとめて吹き飛ばす（天狗）: 当たった相手のまわりの敵も、吹き飛ばす（ダメージは無い）
+    if (u.ab.knockRadius && target.kind === 'unit') for (const t of this.opponents(u)) if (t.kind === 'unit' && t.alive && !hits.includes(t) && Math.abs(t.x - target.x) <= u.ab.knockRadius) this.knock(t, u.ab.knockback, dir);
     if (u.ab.rampUp) u.ramp = Math.min(u.ab.rampUp.max, u.ramp + u.ab.rampUp.per);
     if (u.ab.lifesteal && dealt > 0) this.heal(u, dealt * u.ab.lifesteal);
     this.sounds.push(`attack:${u.defId}`); // 攻撃音はキャラごと（data/audio.js の ATTACK_SE）
+  }
+
+  // 急降下の一撃: 降りた所でいちばん近い相手に、攻撃の mul 倍。radius があれば範囲。stun があれば、先ににらんで足止め
+  diveStrike(u) {
+    const d = u.ab.dive;
+    u.diving = false;
+    u.flying = false;
+    u.cd = u.interval;
+    let near = null;
+    for (const t of this.opponents(u)) if (!near || Math.abs(t.x - u.x) - t.radius < Math.abs(near.x - u.x) - near.radius) near = t;
+    if (!near || Math.abs(near.x - u.x) - near.radius > 160) return;
+    let hits = [near];
+    if (d.radius) hits = this.opponents(u).filter((t) => t === near || Math.abs(t.x - near.x) - (t.kind === 'base' ? t.radius : 0) <= d.radius);
+    u.atkAnim = 0.28;
+    this.effects.push({ type: 'shock', x: near.x, r: d.radius || 50, t: 0.35, max: 0.35 });
+    this.say('どーん！', near.x, L.groundY - 130);
+    for (const t of hits) {
+      if (d.stun && t.kind === 'unit') this.stun(t, d.stun, 'flinch');
+      this.damage(t, u.atk * d.mul, u);
+    }
+    this.sounds.push(`attack:${u.defId}`);
   }
 
   // 倒されるときの最後の一撃: いちばん近い敵に、半々で「足止め」か「少し吹き飛ばしてダメージ」。足止め・吹き飛ばしの決まり（耐性5秒など）はそのまま
@@ -743,9 +882,13 @@ export class Battle {
     if (!t.alive || this.result || t.down > 0) return 0;
     if (t.dry) amount *= t.ab.dryDamageMul;
     if (t.takenMul) amount *= t.takenMul; // 硬いボス
+    if (t.ab) {
+      if (t.ab.takenMul) amount *= t.ab.takenMul; // 防弾チョッキなど
+      if (t.ab.harden && t.hp < t.maxHp * t.ab.harden.below) amount *= t.ab.harden.mul; // 体力が減ると硬くなる
+    }
     if (t.closeWeak && attacker.rangeKey === 'near') amount *= t.closeWeak; // 近づかれると弱いボス
     if (t.isBoss && this.trial && attacker.side === 'ally') {
-      if (t.state === 'submerged') amount *= this.stage.boss.submerge.damageMul ?? 1; // 潜っている間は、ほとんど効かない
+      if (t.state === 'submerged' || t.state === 'flying') amount *= this.stage.boss.submerge.damageMul ?? 1; // 潜っている間は、ほとんど効かない
       this.hitMul = 1;
       this.emit('onBossHit', attacker);
       amount *= this.hitMul;
@@ -755,7 +898,7 @@ export class Battle {
     const dealt = Math.min(t.hp, amount);
     t.hp -= amount;
     t.hitFlash = 0.2;
-    if (!this.headless) this.fx.push({ k: 'dmg', x: t.x, r: t.radius, n: amount, side: t.side, base: t.kind === 'base', heavy: !!(attacker && (attacker.large || attacker.isBoss)), strong: t.kind === 'unit' && amount >= t.maxHp * 0.3 });
+    if (!this.headless) this.fx.push({ k: 'dmg', x: t.x, r: t.radius, n: amount, side: t.side, base: t.kind === 'base', heavy: !!(attacker && (attacker.large || attacker.isBoss)), crit: !!this.critNow, strong: t.kind === 'unit' && amount >= t.maxHp * 0.3 });
     if (t.hp <= 0 && t.kind === 'unit') {
       // 踏みとどまる: 1回の出撃につき一度だけ、体力の一部で立ち続ける
       if (t.ab.secondWind && !t.windUsed) {
@@ -808,6 +951,11 @@ export class Battle {
         this.allyDeaths++;
         this.emit('onAllyDeath', t, attacker);
         if (t.ab.lastStrike) this.lastStrike(t);
+        if (t.ab.deathKnock) { // 雪崩（イエティ）: 倒れるとき、近くの敵を吹き飛ばす
+          for (const o of this.units) if (o.alive && o.side !== t.side && o.down <= 0 && Math.abs(o.x - t.x) <= t.ab.deathKnock.radius) this.knock(o, t.ab.deathKnock.knockback, t.side === 'ally' ? 1 : -1);
+          this.effects.push({ type: 'shock', x: t.x, r: t.ab.deathKnock.radius, t: 0.35, max: 0.35 });
+          this.say('ごごご…', t.x, L.groundY - 130);
+        }
       }
     }
     return dealt;

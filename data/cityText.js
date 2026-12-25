@@ -22,21 +22,29 @@ export const CITY_CHAT = {
     jinmenken: '営業時間？ おれは夜しか起きてねえ', kappa: '定休日って、いいものだね', zashiki: 'おみせ、しまってた', kuchisake: '値札、わたしが書いたの', ittan: 'のれんと、まちがえられた',
     hanako: '……回覧板、まわってきた', tsuchinoko: '酒屋が五時で閉まるそうだ', chupacabra: '朝ごはんの時間が、決まったよ', bigfoot: '札が、読めん', nessie: '……開店まで、寝る',
     turbo_baba: '開店前から並んだよ！', suit_gaikotsu: '定刻が増えて、助かります', kinniku_neko: '朝礼は筋トレからニャ！', nekoinu: 'おやすみのひ？　あるんだって', yumeotoko: '……閉店後は、夢で営業します',
+    akachibi: 'ばぶ。……おみせ、ねんね', sky_fish: '……まってた！', yokaiz: '閉まってる！」「五時までです」「あけて！」「あした来ようね', yukionna: '……夜の部は、ないのかしら', hand: '値札つけ、手伝ったよ。字が大きいって',
+    doll: '営業時間。前の店にも、ありました', yeti: '定休日かあ。毎日でも、いいなあ', tengu: '札なぞ要らん。わしが決める。……五時か', mothman: '店が閉まる。五時に。かならず', mega: '営業、8時間。休憩、1時間。良好',
   },
   2: {
     jinmenken: '行列に並んでたら、何の行列かわからなくなった', kappa: '通勤って、川を下るより疲れるね', zashiki: 'みんな、おなじほうにあるくね', kuchisake: '看板、わたしよりきれい？', ittan: '電線に、ひっかかった',
     hanako: '……遅刻、しそう', tsuchinoko: '転がって通勤したら、怒られた', chupacabra: 'お昼の行列、ぼくが先頭だよ', bigfoot: '改札が、せまい', nessie: '……首だけ、先に着いた',
     turbo_baba: '電車より、あたしが速いよ！', suit_gaikotsu: '名刺を、作りました', kinniku_neko: 'つり革で懸垂ニャ！', nekoinu: 'きっぷ、ふたりで1まい？　2まいだって', yumeotoko: '……電車で寝ると、よく眠れます',
+    akachibi: 'でんしゃ。……だっこ', sky_fish: '……りこした！', yokaiz: '押すな！」「一列です」「まだ？」「順番、ゆずるよ', yukionna: '……電車の中は、ぬるいの', hand: '改札を、手だけ先に通った',
+    doll: '名刺を、作りました。顔写真は、どれも同じです', yeti: '電車、せまいなあ。歩くよお', tengu: '電車だと？ わしは飛ぶ。……定期は買った', mothman: '次の電車は、おくれる。三分', mega: '乗車。重量、超過。次に乗ります',
   },
   3: {
     jinmenken: '残業だとよ。夜型でよかった', kappa: '皿が乾くほど、会議が長いんだ', zashiki: 'しんごう、あかばっかり', kuchisake: 'ネオンで、マスクが七色なの', ittan: '満員電車は、たたまれる',
     hanako: '……塾、行かなきゃ', tsuchinoko: '「残業」という言葉を、覚えた', chupacabra: '夜食はトマトジュースだよ', bigfoot: '満員電車に、乗れん', nessie: '……会議中に、潜った',
     turbo_baba: '走って帰るから、定期はいらないよ！', suit_gaikotsu: '会議のための会議がございまして', kinniku_neko: '残業も筋トレのうちニャ！', nekoinu: 'ざんぎょう？　ふたりでやればはんぶんだよ', yumeotoko: '……起きている時間が、増えました',
+    akachibi: 'ざんぎょ。……ねんね、まだ？', sky_fish: '……わらない！', yokaiz: '帰るぞ！」「残業の届けです」「おわった？」「夜食、わけようね', yukionna: '……夜は、わたしの時間だったのに', hand: '手が足りないって、毎晩呼ばれる',
+    doll: '残業です。表情は、ありません', yeti: 'かいぎ、ながいなあ。とけそうだあ', tengu: '会議で、だれもわしをほめん', mothman: '今夜も、終電を逃す。みんな', mega: '稼働、16時間。気分、メガふつう',
   },
   4: {
     jinmenken: 'ラジオ？ いまは、この光る板だ', kappa: '終電、何時だったかな', zashiki: 'あそぶじかん、どこいったの', kuchisake: 'だれも、こっちを見ないの', ittan: 'ビル風は、風とは呼ばない',
     hanako: '……宿題、終わらない', tsuchinoko: '飲む暇が、ない。ひっく', chupacabra: '星、見えなくなったね', bigfoot: '山が、見えん', nessie: '……ねむいけど、終電まで働く',
     turbo_baba: 'みんな、あたしより急いでるよ', suit_gaikotsu: '本日も、終電でございます', kinniku_neko: '階段を使うニャ！ 四十階ニャ！', nekoinu: 'そら、みてる？　みてないね', yumeotoko: '……夢を見る時間が、ありません',
+    akachibi: 'おそら。……ない', sky_fish: '……えない！', yokaiz: 'いそげ！」「予定どおりです」「つぎ！」「……空、見た？', yukionna: '……雪がふっても、だれも見ないの', hand: '握手するひまも、ないんだって',
+    doll: 'みなさん、表情が、ありません', yeti: 'いそがしいなあ。山、どっちだっけなあ', tengu: 'わしより高い建物が、ある', mothman: '今日は、なにも起きない。ひまが、ない', mega: '空、0平方メートル。気分、計算中',
   },
 };
 // だれかがこう言い、みんなが黙る（段階ごとに1回だけ）
@@ -94,18 +102,22 @@ export const REQUEST_CITY = {
   1: {
     kappa: '定休日に食べる{what}がほしいんだ。休みの日は、腹がへる', zashiki: 'おみせがしまるまえに、{what}、ほしいの', tsuchinoko: '店が閉まる前に、{what}をたのむ。ひっく', hanako: '……{what}。……営業時間内に',
     turbo_baba: '{what}を頼むよ！ 開店と同時にね！', jinmenken: '……{what}。夜もやってる店は、ねえのか', suit_gaikotsu: '営業時間内に、{what}をお願いできますでしょうか', nekoinu: '{what}、ほしいよ　おやすみのひでもね',
+    yokaiz: '{what}だ！」「営業時間内に」「閉まる前に！」「あったらでいいよ', yeti: '定休日のぶんの{what}、ほしいなあ', doll: '閉店までに、{what}を1点。お願いします',
   },
   2: {
     jinmenken: '行列に並ぶあいだの{what}が、ほしい', kappa: '通勤のお供に、{what}をもらえないかな', kuchisake: '通勤のとちゅうで食べる{what}、もらえる？', chupacabra: 'お昼の行列が長いんだ。{what}、あるかな',
     bigfoot: '{what}。……駅で、食う', ittan: '電車の中で使う{what}が要る。気取るためだ', kinniku_neko: '通勤は走るニャ！ {what}で力をつけるニャ！', yumeotoko: '……電車で寝すごさないように、{what}を。……目ざましに',
+    tengu: '{what}を持て。電車は、腹がへる', hand: '行列のあいだ、手があくんだ。{what}、あるかな', mega: '要求。{what}、1個。通勤、片道40分',
   },
   3: {
     suit_gaikotsu: '会議が長引きまして、{what}をご手配いただけますと幸いです', hanako: '……塾の前に、{what}', tsuchinoko: '残業の夜食に、{what}をくれ', nessie: '……会議中に食べる{what}。……こっそり',
     zashiki: 'ざんぎょうのひとに、{what}、あげたいの', turbo_baba: '満員電車には乗らないよ！ そのぶん{what}をおくれ！', kappa: '皿が乾きそうなんだ。{what}があると、もう少し働ける', chupacabra: '夜食の{what}、ある？ 今夜も遅くなりそう',
+    mothman: '今夜は遅くなる。{what}が、要る', akachibi: '{what}。……ざんぎょ、ばぶ', yukionna: '……夜食に、{what}を。……みんな、起きているから',
   },
   4: {
     nessie: '……終電までもつように、{what}がほしい', zashiki: 'あそぶじかんがないから、{what}でがまんする', jinmenken: '……{what}。食う暇があれば、だが', kuchisake: 'だれも見てくれないの。{what}くらい、もらえる？',
     ittan: '{what}が要る。ビル風で、腹がへった', bigfoot: '{what}。……山のかわりに', nekoinu: '{what}、ほしいよ　そらはみえないけどね', yumeotoko: '……夢を見る時間がないので、{what}で、がまんします',
+    mega: '要求。{what}、1個。空き時間、0分', yeti: '{what}、ほしいなあ。ゆっくり食うひまは、ないけどなあ', tengu: '{what}を持て。高い所が、足りんのだ', doll: '{what}を、1点。表情のかわりに',
   },
 };
 

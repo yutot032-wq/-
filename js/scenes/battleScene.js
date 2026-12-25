@@ -42,7 +42,7 @@ const FEEL = {
 const SLOT = { x: 216, y: 534, w: 204, h: 86, gap: 8 };
 const slotRect = (col, row) => ({ x: SLOT.x + col * (SLOT.w + SLOT.gap), y: SLOT.y + row * (SLOT.h + SLOT.gap), w: SLOT.w, h: SLOT.h });
 const KIND_COLORS = { weak: '#9fe0ff', taboo: '#ff9a8a', manner: '#ffd35c' };
-const STUN_MARKS = { sleep: 'Zzz…', dream: 'Zzz…', happy: '♪', distract: '夢中', flinch: 'ひるみ', wrap: '' };
+const STUN_MARKS = { sleep: 'Zzz…', dream: 'Zzz…', happy: '♪', distract: '夢中', flinch: 'ひるみ', wrap: '', freeze: 'カチコチ' };
 const BLOCK_TEXT = { same: `場に${R.sameMax}体まで`, full: '場がいっぱい', role: '今日は出せない' };
 // 背景の色（画像 assets/bg/{id}.png が無いとき）: [空の上, 空の下, 地面]
 const BG = {
@@ -144,7 +144,8 @@ export class BattleScene {
       const top = L.groundY - er * 2 - 10;
       if (e.k === 'dmg') {
         if (this.nums.length >= maxNums) this.nums.shift();
-        this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: 0.6, big: e.strong || e.heavy, ally: e.side === 'ally' });
+        this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: e.crit ? 1.0 : 0.6, big: e.strong || e.heavy, crit: e.crit, ally: e.side === 'ally' });
+        if (e.crit) { stop = true; this.shake = Math.max(this.shake, 4); } // 超ダメージ: 大きな数字と、小さな揺れ
         if (e.strong) stop = true;
         if (e.heavy) this.shake = Math.max(this.shake, e.base ? 4 : 5); // 大型の攻撃で、小さく揺れる
       } else if (e.k === 'soul') {
@@ -296,6 +297,7 @@ export class BattleScene {
     for (const n of this.nums) {
       if (n.soul) { text(ctx, `＋${n.n}`, n.x, n.y, { size: 13, align: 'center', color: '#b9a8ff', outline: true, alpha: Math.min(1, n.t / 0.3) }); continue; } // 倒してもらった霊力（小さく）
       const a = Math.min(1, n.t / 0.25);
+      if (n.crit) { const cp = n.t > 0.8 ? 1 + (n.t - 0.8) * 3 : 1; text(ctx, `${n.n}!`, n.x, n.y - 8, { size: Math.round(34 * cp), align: 'center', color: '#ff7a3a', outline: true, alpha: a }); continue; } // 超ダメージは、大きな数字
       const pop = n.t > 0.5 ? 1 + (n.t - 0.5) * 4 : 1; // 出た瞬間だけ少し大きい
       text(ctx, `${n.n}`, n.x, n.y, { size: Math.round((n.big ? 20 : 14) * pop), align: 'center', color: n.ally ? '#ff9a8a' : n.big ? '#ffd35c' : '#fff6d8', outline: true, alpha: a });
     }
@@ -573,6 +575,24 @@ export class BattleScene {
       ctx.beginPath();
       ctx.ellipse(u.x, L.groundY + u.yOff + 2, u.radius * 0.8, 6, 0, 0, Math.PI * 2);
       ctx.fill();
+      // 鈍足の印: 足元に重り ／ 加速の印: 足元に風（どちらも見た目だけ）
+      if (u.slow > 0) {
+        const wx = u.x - u.radius * 0.7, wy = L.groundY + u.yOff + 3, ws = u.slow >= 0.3 ? 9 : 7;
+        ctx.fillStyle = '#3a3a52'; ctx.strokeStyle = '#1d1826'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(wx - ws, wy); ctx.lineTo(wx - ws * 0.6, wy - ws * 1.2); ctx.lineTo(wx + ws * 0.6, wy - ws * 1.2); ctx.lineTo(wx + ws, wy); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(wx, wy - ws * 1.35, ws * 0.3, 0, Math.PI * 2); ctx.stroke();
+        text(ctx, '重', wx, wy - ws * 0.5, { size: Math.round(ws * 1.1), align: 'center', color: '#c9c0da', bold: false });
+      }
+      if (u.haste > 0) {
+        ctx.strokeStyle = 'rgba(190,240,255,0.85)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const ph = (this.t * 2.2 + i * 0.33 + u.uid * 0.1) % 1;
+          const wx = u.x - (u.side === 'ally' ? 1 : -1) * (u.radius * (0.2 + ph * 1.3)), wy = L.groundY + u.yOff - 2 - i * 5;
+          ctx.globalAlpha = 1 - ph;
+          ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx - 8, wy - 5, wx - 16, wy); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
 
       ctx.save();
       ctx.translate(u.x + ox + facing * atkP * 8, y);
@@ -617,6 +637,7 @@ export class BattleScene {
       if (u.dry) text(ctx, '乾', u.x + u.radius, top - 6, { size: 14, align: 'center', color: '#ffd35c', outline: true });
       if (u.isBoss) text(ctx, u.name, u.x, top - 14, { size: 18, align: 'center', color: '#ffb0a0', outline: true });
       if (u.isBoss && u.state === 'surfaced') text(ctx, `あと${Math.max(0, Math.ceil(u.stateTimer))}秒で潜る`, u.x, top - 38, { size: 16, align: 'center', color: '#9fe0ff', outline: true });
+      if (u.stun > 0 && u.stunKind === 'freeze') { ctx.fillStyle = 'rgba(170,220,245,0.45)'; ctx.strokeStyle = 'rgba(220,245,255,0.9)'; ctx.lineWidth = 2; rr(ctx, u.x - u.radius * 0.95, y - u.radius * 1.05, u.radius * 1.9, u.radius * 2.1, 6); ctx.fill(); ctx.stroke(); } // 凍っている: 氷のかたまり
       if (u.stun > 0) { // 足止め: 頭の上で、小さな印がまわる
         for (let i = 0; i < 2; i++) {
           const a = this.t * 5 + i * Math.PI + u.uid;

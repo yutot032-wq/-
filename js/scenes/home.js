@@ -108,7 +108,8 @@ export class HomeScene {
       drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y, r, facing: 1 });
     }
     ui.hit({ x: lx - 55, y: ly - 60, w: 110, h: 120 }, () => {
-      this.speech = IDK_LINES[leadId].home; // ホームでタップしたときの台詞（data/text.js）
+      const hl = IDK_LINES[leadId]; // ホームでタップしたときの台詞（data/text.js）。形態ごとの言い方があれば、そちら（メガ → ギガ → テラ → ペタ）
+      this.speech = (hl.homeForms && hl.homeForms[(game.state.idk[leadId]?.form || 1) - 1]) || hl.home;
       this.speechT = 3.5;
       game.sfx('tap');
     }, '先頭のIDK');

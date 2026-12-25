@@ -209,14 +209,16 @@ for (const band of COST_BANDS) {
 }
 const allowed = new Set(['entryStun', 'splashEcho', 'killHeal', 'warp', 'echoCount', 'dryAfter', 'dryDamageMul', 'dash', 'flying', 'splashRadius', 'hop', 'multiTarget', 'spawnCount', 'fullHpHaste', 'bonusVsRole', 'remoteHand', 'projectile',
   'rampUp', 'echoHit', 'altShot', 'sleepBonus', 'lastStrike', 'secondWind', 'revive', 'sleep',
-  'lifesteal', 'regen', 'auraHeal', 'wrap', 'dashStun', 'stunOnHit', 'knockback', 'energyRegenMul', 'energyCapAdd']);
+  'lifesteal', 'regen', 'auraHeal', 'wrap', 'dashStun', 'stunOnHit', 'knockback', 'energyRegenMul', 'energyCapAdd',
+  // 追加仕様05: 鈍足・加速・超ダメージと、新しい攻撃の形
+  'slowAura', 'slowOnHit', 'hasteAura', 'crit', 'combo', 'pierce', 'pierceAll', 'harden', 'takenMul', 'intervalMul', 'speedMul', 'everyN', 'dive', 'freeze', 'freezeBonus', 'knockRadius', 'deathKnock']);
 for (const y of [...IDKS, ...HUMANS]) {
   for (const ab of [y.ability, ...(y.forms || []).map((f) => f.ability)]) {
     for (const k of Object.keys(ab || {})) if (!allowed.has(k)) problems.push(`${y.name}: 決まりに無い能力 ${k}`);
   }
   if (!['wall', 'fast', 'power', 'ranged'].includes(y.role)) problems.push(`${y.name}: 役割が4種類のどれでもない`);
 }
-out(problems.length ? problems.map((p) => `- 問題: ${p}`).join('\n') : '- 役割4種類・効果4種類・遠距離の体力・敵の構成、すべて決まりどおり');
+out(problems.length ? problems.map((p) => `- 問題: ${p}`).join('\n') : '- 役割4種類・効果7種類（回復・足止め・吹き飛ばし・霊力増加・鈍足・加速・超ダメージ）・遠距離の体力・敵の構成、すべて決まりどおり');
 out();
 
 // 予算（7-3）: コストあたりの点数
