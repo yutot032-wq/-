@@ -1,6 +1,5 @@
 import { H, PAD, SCREEN, W, BASE_W, MAX_W, setLayout, setScreen } from './screen.js';
 // 入口。画面の拡大縮小、入力、画面の切り替え、自動保存を受け持つ。
-import { CONFIG } from '../data/config.js';
 import { exportCode, importCode, saveState } from './state.js';
 import { pauseAudio, playSfx, setMusic, setMusicVolume, sfxUnlock, tickMusic } from './sfx.js';
 import { SCENE_BGM } from '../data/audio.js';

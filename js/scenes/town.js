@@ -642,8 +642,9 @@ export class TownScene {
     if (this.mode === 'build') this.drawPalette(ctx);
     if (this.mode === 'move') ui.button(ctx, { x: W - 220, y: 640, w: 200, h: 60 }, 'やめる', () => { this.mode = 'view'; }, { size: 22 });
     // 向き: 置く前に決められる。移動中は、その建物をその場で回す
-    const turning = this.mode === 'move' ? this.selected : this.mode === 'build' && BUILDING_BY_ID[this.buildType]?.kind !== 'ground' ? { rot: this.buildRot } : null;
-    if (turning && BUILDING_BY_ID[turning.type || this.buildType].kind !== 'ground') {
+    const turnDef = BUILDING_BY_ID[this.mode === 'move' ? this.selected && this.selected.type : this.buildType]; // 建てるものが決まっていないときは、向きのボタンを出さない
+    const turning = !turnDef || turnDef.kind === 'ground' ? null : this.mode === 'move' ? this.selected : this.mode === 'build' ? { rot: this.buildRot } : null;
+    if (turning) {
       ui.button(ctx, { x: W - 232, y: 72, w: 220, h: 56 }, `向き: ${ROT_NAMES[(turning.rot || 0) % 4]}（回す）`, () => {
         if (this.mode === 'move') this.rotate(this.selected);
         else { this.buildRot = (this.buildRot + 1) % 4; game.sfx('tap'); }

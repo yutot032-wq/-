@@ -2,7 +2,7 @@
 // 画像: tools/shot.sh <出力先> request.js <止める場所> "&quiet=1"（mark / panel / done）
 import { loadState, newState } from '../../js/state.js';
 import { mood, moveIn, cellAt, homeOf } from '../../js/townLogic.js';
-import { tickRequests, requestList, requestLine, requestState, fulfilRequest, declineRequest } from '../../js/requests.js';
+import { tickRequests, requestList, requestLine, requestState, fulfilRequest } from '../../js/requests.js';
 import { CONFIG } from '../../data/config.js';
 import { IDKS } from '../../data/idk.js';
 import { REQUEST_LINES } from '../../data/text.js';

@@ -1,7 +1,5 @@
 // 戦闘の手触り（見た目だけの演出）: 出撃・命中・撃破・一瞬の停止・霊玉の粒・揺れ・霊力のボタン・決着・ルールの印。
 // 画像: tools/shot.sh <出力先> feel.js <止める場所> "&quiet=1"（deploy / hit / kill / slow / fall / winmarks / crack）
-import { ENEMY_BY_ID } from '../../data/enemies.js';
-import { unitDef } from '../../js/state.js';
 import { autoPlay } from '../sim.mjs';
 export default async function({g,ui,frames,tap,at,log,q}){
   tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog'); const st=g.state; st.battleTip=true;

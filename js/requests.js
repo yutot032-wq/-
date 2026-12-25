@@ -24,7 +24,6 @@ function book(state, now) {
   return R;
 }
 export const requestList = (state) => (state.requests ? state.requests.list : []);
-export const requestOf = (state, id) => requestList(state).find((r) => r.id === id) || null;
 
 // そのIDKのおねがいを1つ作る（いま、かなえようのあるものだけ）。作れなければ null。
 function makeRequest(state, id, now, rng) {

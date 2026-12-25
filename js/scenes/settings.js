@@ -4,6 +4,7 @@ import { CONFIG } from '../../data/config.js';
 import { deleteSave, listBackups, restoreBackup } from '../state.js';
 import { drawBar, panel, text } from '../draw.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
+import { stamp } from '../timefmt.js';
 
 const H = CONFIG.screen.h;
 
@@ -18,7 +19,6 @@ export class SettingsScene {
   // 控えの一覧。えらぶと確認が出て、戻す（いまのデータは、1つ前の控えとして残る）
   drawBackups(ctx) {
     const game = this.game;
-    const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; };
     ui.block(ctx);
     const p = { x: W / 2 - 400, y: 130, w: 800, h: 460 };
     panel(ctx, p, { fill: '#2a2438' });
@@ -46,12 +46,6 @@ export class SettingsScene {
         game.toast(`${b.gen}つ前の控え（${stamp(b.t)}）に戻しました`, 4);
       }, () => { this.restore = null; }, '戻す');
     }
-  }
-  setVolume(v) {
-    const st = this.game.state;
-    st.settings.volume = Math.max(0, Math.min(1, Math.round(v * 10) / 10));
-    this.game.save();
-    this.game.sfx('ok');
   }
   draw(ctx) {
     const game = this.game;

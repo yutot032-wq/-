@@ -39,4 +39,3 @@ export const TITLES = [
   { id: 'shiny5', name: '色違い5種', cond: '色違いを5種類、仲間にする', orbs: 1000, prog: (f) => upTo(f.shiny, 5) },
   { id: 'night_owl', name: '夜ふかし', cond: '夜中の0時から4時のあいだに遊ぶ', orbs: 50, prog: (f) => upTo(f.stats.lateNight || 0, 1) },
 ];
-export const TITLE_BY_ID = Object.fromEntries(TITLES.map((t) => [t.id, t]));

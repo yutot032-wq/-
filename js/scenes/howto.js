@@ -1,4 +1,4 @@
-import { FULL, W } from '../screen.js';
+import { FULL } from '../screen.js';
 // あそびかた（設定から開く）。戦闘、腕試しのルール、街、育成、形態、存在進化を、短い文と画面の絵で説明する。
 // 文は data/text.js の HOWTO。絵は assets/howto/{image}.png（tools/shots_howto.sh で撮り直せる）。
 import { CONFIG } from '../../data/config.js';

@@ -1,5 +1,5 @@
 // 立体の街の模型（C）。部品の書き方は base.js の先頭を見ること。
-import { WALL, WOOD, DARK, DOOR, noren, crate } from './base.js';
+import { DARK } from './base.js';
 
 const H = Math.PI / 2;
 const FACE = { f: 0, b: Math.PI, l: -H, r: H };

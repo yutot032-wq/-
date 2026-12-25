@@ -2,8 +2,8 @@
 // 画像: tools/shot.sh <出力先> away.js <止める場所> "&quiet=1"（away / diary）
 import { AWAY_MIN, buildAway, keepDiary, lastSeenOf } from '../../js/away.js';
 import * as AW from '../../data/away.js';
-import { IDKS, IDK_BY_ID } from '../../data/idk.js';
-import { activityAt, cellAt, moveIn, assignWorker, tickTown, jobOf, homeOf } from '../../js/townLogic.js';
+import { IDKS } from '../../data/idk.js';
+import { activityAt, cellAt, moveIn, assignWorker, jobOf } from '../../js/townLogic.js';
 import { loadState, newCell, newState } from '../../js/state.js';
 export default async function({g,ui,frames,tap,at,log,q}){
   const KEY='mikakunin-daitoshi-save-v2';

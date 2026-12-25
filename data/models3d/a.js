@@ -1,5 +1,5 @@
 // 立体の街の模型（A）。部品の書き方は base.js の先頭を見ること。
-import { WALL, WOOD, DARK, DOOR, noren, crate } from './base.js';
+import { WOOD, DARK, DOOR, noren } from './base.js';
 
 // ---- この中だけで使う小さな部品 ----
 // 2つの点を結ぶ細い丸棒（a から b へ）

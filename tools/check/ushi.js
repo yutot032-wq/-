@@ -1,6 +1,6 @@
 // 追加仕様03: 以前の版（追加仕様02まで）のセーブがそのまま読めるか、丑三つの侵攻（深夜をすべて落とすと開く）が出て、勝つと記録されるか。
 // 止める場所: night / ushi / detail
-import { loadState, unitDef, formCheck, exportCode, importCode } from '../../js/state.js';
+import { unitDef, formCheck, exportCode, importCode } from '../../js/state.js';
 import { nightCleared } from '../../js/progress.js';
 export default async function({g,ui,frames,tap,at,log}){
   const old=await (await fetch('tools/check/old_save_v02.json')).text(); // 追加仕様03を入れる前のコードで作ったセーブ（全クリア・深夜も全部・15体が第3形態・河童25体）

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { R, C, E, PG, PL, PA, LN, mix, rng, pens, hills, mountains, cloud, smoke, tree, pine, bamboo, bush, rock, grass, house, building, fence, pole, wires, lamp, flag, toro, star, svgDoc, save, shot } from './lib.mjs';
+import { R, C, E, PG, PL, PA, LN, mix, rng, pens, hills, mountains, cloud, smoke, tree, pine, bamboo, bush, grass, house, building, fence, pole, wires, flag, toro, star, svgDoc, save, shot } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');

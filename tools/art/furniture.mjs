@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { FURNITURE, SHOP_FIXTURES } from '../../data/furniture.js';
-import { pen, R, C, E, PG, PA, LN, G, TR, tube, star, gear, ring, clipIn, rng, svgDoc, renderSheet, shot } from './lib.mjs';
+import { pen, R, C, E, PG, PA, LN, G, tube, star, gear, ring, clipIn, rng, svgDoc, renderSheet, shot } from './lib.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 const TMP = process.env.FURN_TMP || '/private/tmp/claude-501/-Users-yutotakemori/9683196e-1137-441b-b899-b6b060f5efc4/scratchpad/furn';

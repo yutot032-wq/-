@@ -1,7 +1,7 @@
 // 追加仕様03（存在進化＝第4形態）: 条件・確認（2回押す）・素材が消える・演出・図鑑・戦闘・街・ホーム・編成で第4形態の絵になるか。
 // 止める場所: panel / confirm1 / confirm2 / anim1 / anim2 / done / zukan / formation / home / battle / town / room
-import { newCell, buildUnit, formCheck, unitDef, idkName } from '../../js/state.js';
-import { IDKS, IDK_BY_ID } from '../../data/idk.js';
+import { newCell, formCheck, unitDef, idkName } from '../../js/state.js';
+import { IDKS } from '../../data/idk.js';
 import { CONFIG } from '../../data/config.js';
 export default async function({g,ui,frames,tap,at,q,log}){
   const Real=Date; const fake=new Real(2026,11,15,Number(q.get('h')||12),0,0).getTime(); globalThis.Date=class extends Real{ constructor(...a){ if(a.length) super(...a); else super(fake); } static now(){ return fake; } };

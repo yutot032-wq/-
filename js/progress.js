@@ -1,7 +1,7 @@
 // 進み具合（章）、噂の生成、調査・戦闘の結果をセーブデータに反映する処理。
 import { CONFIG } from '../data/config.js';
 import { TRIALS, TIMED_RUMORS } from '../data/trials.js';
-import { CHAPTERS, STAGES, STAGE_BY_ID } from '../data/stages.js';
+import { CHAPTERS, STAGES } from '../data/stages.js';
 import { IDKS, IDK_BY_ID } from '../data/idk.js';
 import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';

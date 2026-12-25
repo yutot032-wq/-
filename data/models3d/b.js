@@ -1,5 +1,5 @@
 // 立体の街の模型（B）。部品の書き方は base.js の先頭を見ること。
-import { WALL, WOOD, DARK, DOOR, noren, crate } from './base.js';
+import { WOOD, DARK, noren } from './base.js';
 
 const Q = Math.PI / 2;
 // 光るガラスだけの小さな板（扉の小窓など）

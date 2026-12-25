@@ -156,20 +156,4 @@ export class ResultScene {
       ctx.restore();
     });
   }
-  reward(ctx, orbs, y, note = '') {
-    text(ctx, '報酬', W / 2 - 150, y, { size: 22, color: '#c9c0da' });
-    drawOrb(ctx, W / 2 - 60, y, 14);
-    text(ctx, `霊玉 +${orbs}`, W / 2 - 36, y, { size: 28, color: '#bfeaff' });
-    if (note) text(ctx, note, W / 2 + 130, y, { size: 16, bold: false, color: '#c9c0da' });
-  }
-  evidence(ctx, s, y) {
-    const list = [];
-    if (s.evidence) list.push(s.evidence);
-    if (s.photo) list.push('photo');
-    list.forEach((ev, i) => {
-      const x = W / 2 - 150 + i * 260;
-      drawItem(ctx, ev, x + 16, y, 16);
-      text(ctx, `証拠「${EVIDENCE_BY_ID[ev].name}」を取り返した`, x + 40, y, { size: 18, color: '#d0d0d8' });
-    });
-  }
 }

@@ -1,7 +1,7 @@
 // 色違い: 15体×4形態の一覧（確認用の画像）、腕試しで色違いのまま仲間になる、能力は同じ、名前の星、姿の切り替え、存在進化の素材の決まり、図鑑、称号、以前のセーブ。
 // 画像: tools/shot.sh <出力先> shiny.js <止める場所> "&quiet=1"（sheet / sheet2 / gold / appear / battle / result / zukan / training）
 //   一覧は tools/shot.sh docs shiny.js sheet "&quiet=1" 1280,720 色違い一覧_1 （sheet2 が後半）
-import { IDKS, IDK_BY_ID } from '../../data/idk.js';
+import { IDKS } from '../../data/idk.js';
 import { SHINY } from '../../data/shiny.js';
 import { drawIdk, getImage, shinyCanvas, text } from '../../js/draw.js';
 import { buildUnit, evolve, idkName, loadState, newState, shinyShort, spareKinds, toggleShiny, unitDef } from '../../js/state.js';

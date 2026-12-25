@@ -3,8 +3,7 @@ import { FULL, W } from '../screen.js';
 import { CONFIG } from '../../data/config.js';
 import { IDKS } from '../../data/idk.js';
 import { hasSave, loadState, newState, restoredFrom } from '../state.js';
-
-const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; };
+import { stamp } from '../timefmt.js';
 import { drawSky, drawIdk, text } from '../draw.js';
 import { ui, drawConfirm } from '../ui.js';
 import { AWAY_MIN, lastSeenOf } from '../away.js';

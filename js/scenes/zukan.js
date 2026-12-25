@@ -13,7 +13,7 @@ import { titleList } from '../titles.js';
 import { TITLES } from '../../data/titles.js';
 import { HUMAN_LORE, LORE, LORE_STEPS } from '../../data/lore.js';
 import { SHINY } from '../../data/shiny.js';
-import { spanText } from './away.js';
+import { spanText, stamp } from '../timefmt.js';
 
 const H = CONFIG.screen.h;
 
@@ -66,7 +66,6 @@ export class ZukanScene {
     const per = 3;
     const pages = Math.max(1, Math.ceil(list.length / per));
     this.page = Math.min(this.page || 0, pages - 1);
-    const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`; };
     if (!list.length) text(ctx, 'まだ、なにも書かれていない。しばらく留守にすると、ここに残る', W / 2, 340, { size: 20, align: 'center', color: '#8fa0b0', bold: false });
     list.slice(this.page * per, this.page * per + per).forEach((d, i) => {
       const r = { x: 40, y: 72 + i * 196, w: W - 80, h: 188 };

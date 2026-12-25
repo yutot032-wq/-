@@ -6,9 +6,9 @@ import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { buildAway, keepDiary } from '../away.js';
 import { panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
+import { spanText } from '../timefmt.js';
 
 const H = CONFIG.screen.h;
-export const spanText = (ms) => { const m = Math.floor(ms / 60000); const d = Math.floor(m / 1440); const h = Math.floor((m % 1440) / 60); return d ? `${d}日と${h}時間` : h ? `${h}時間${m % 60 ? `${m % 60}分` : ''}` : `${m}分`; };
 
 export class AwayScene {
   static layout = 'wide';

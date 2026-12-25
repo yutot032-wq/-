@@ -129,6 +129,7 @@ function rotate(s, raw, now) {
     try { s.removeItem(bakKey(BACKUPS)); } catch { /* 何もできない */ }
   }
 }
+let lastBackupT; // いちばん新しい控えを取った時刻（まだ調べていなければ undefined、控えが無ければ null）
 export let restoredFrom = null; // 読み込みに失敗して控えから戻したとき { gen=何世代前, t=控えを取った時刻 }
 export function hasSave() {
   const s = storage();
@@ -142,10 +143,13 @@ export function saveState(state, now = Date.now()) {
   if (!s || !state) return;
   const json = JSON.stringify(state);
   try {
-    const cur = s.getItem(SAVE_KEY);
-    const last = readBackup(s, 1);
-    // こわれたデータを控えに回さないよう、読めるものだけを控えにする
-    if (cur && cur !== json && (!last || now - last.t >= BACKUP_GAP) && parseSave(cur)) rotate(s, cur, now);
+    // 前に控えを取った時刻は覚えておく（10秒ごとの自動保存のたびに、控えを読み直さない）
+    if (lastBackupT === undefined) { const last = readBackup(s, 1); lastBackupT = last ? last.t : null; }
+    if (lastBackupT === null || now - lastBackupT >= BACKUP_GAP) {
+      const cur = s.getItem(SAVE_KEY);
+      // こわれたデータを控えに回さないよう、読めるものだけを控えにする
+      if (cur && cur !== json && parseSave(cur)) { rotate(s, cur, now); lastBackupT = now; }
+    }
   } catch { /* 控えが取れなくても、保存は続ける */ }
   try { s.setItem(SAVE_KEY, json); } catch {
     // 容量不足: 控えを古いほうから消して、もう一度だけ試す
@@ -186,6 +190,7 @@ export function restoreBackup(gen, current = null, now = Date.now()) {
   const st = b && parseSave(b.data);
   if (!st) return null;
   if (current) rotate(s, JSON.stringify(current), now);
+  lastBackupT = undefined;
   try { s.setItem(SAVE_KEY, JSON.stringify(st)); } catch { /* 次の自動保存にまかせる */ }
   return st;
 }
@@ -194,6 +199,7 @@ export function deleteSave() {
   if (!s) return;
   s.removeItem(SAVE_KEY);
   for (let i = 1; i <= BACKUPS; i++) s.removeItem(bakKey(i));
+  lastBackupT = undefined;
 }
 // 古いセーブや引き継ぎコードに足りない項目を補う
 function normalize(data) {
@@ -260,10 +266,6 @@ export function formDef(def, form) {
 export function idkName(state, id) {
   const o = state.idk[id];
   return o ? formDef(IDK_BY_ID[id], o.form).name + (o.shinyOn ? '★' : '') : IDK_BY_ID[id].name; // 色違いは、名前の横に小さな星
-}
-// その仲間（本人）が色違いの姿か。色違いは見た目だけで、能力はふつうの個体と同じ
-export function isShiny(state, id) {
-  return !!(state.idk[id] && state.idk[id].shinyOn);
 }
 // レベル・形態・重なりから、戦闘で使う能力をつくる（o = { count, level, form }）
 export function buildUnit(id, o) {

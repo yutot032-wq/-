@@ -4,7 +4,7 @@
 // このファイルで定義した id しか書き出さないので、前からあるアイコンは変わらない。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { pen, R, C, E, PG, PA, LN, G, tube, clipIn, svgDoc, renderSheet } from './lib.mjs';
+import { pen, R, C, E, PA, LN, G, tube, clipIn, svgDoc, renderSheet } from './lib.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 const TMP = process.env.ITEM_TMP || '/private/tmp/claude-501/-Users-yutotakemori/9683196e-1137-441b-b899-b6b060f5efc4/scratchpad/item';

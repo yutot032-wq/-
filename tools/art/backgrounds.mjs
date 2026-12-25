@@ -4,7 +4,7 @@
 // 地面の上端を GY=404 にして、その下を歩く帯にしている。白いIDKと暗い灰色の人間が沈まないよう、全体を中間の明るさにする。
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { R, C, E, PG, PL, PA, LN, G, mix, rng, pens, hills, mountains, cloud, smoke, tree, pine, bamboo, bush, rock, grass, reeds, house, building, fence, pole, wires, lamp, flag, toro, svgDoc, save, shot } from './lib.mjs';
+import { R, C, E, PG, PL, PA, LN, mix, rng, pens, hills, mountains, cloud, smoke, tree, pine, bamboo, bush, rock, grass, reeds, house, building, fence, pole, wires, lamp, flag, toro, svgDoc, save, shot } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const W = 1280, H = 528, GY = 404;
