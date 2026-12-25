@@ -5,7 +5,21 @@ import { MODELS_A } from './models3d/a.js';
 import { MODELS_B } from './models3d/b.js';
 import { MODELS_C } from './models3d/c.js';
 
-export const MODELS = { ...BASE_MODELS, ...MODELS_A, ...MODELS_B, ...MODELS_C };
+// 人間資料館（3×3）: 石づくり、正面に柱が4本、三角の破風
+const MUSEUM = [
+  { s: 'box', p: [0, 0, -0.1], d: [2.4, 1.2, 1.9], c: '#c8c0b0' },
+  { s: 'hip', p: [0, 1.2, -0.1], d: [2.6, 0.4, 2.1], ridge: 1.6, c: '#8a8478' },
+  { s: 'box', p: [0, 0, -0.1], d: [2.5, 0.14, 2.0], c: '#9a9488' },
+  { s: 'box', p: [0, 0, 1.0], d: [1.9, 0.1, 0.5], c: '#a8a296' }, // 段
+  ...[-0.75, -0.25, 0.25, 0.75].map((x) => ({ s: 'cyl', p: [x, 0.1, 1.05], d: [0.09, 1.0], seg: 8, c: '#e4dece' })),
+  { s: 'gable', p: [0, 1.1, 1.0], d: [2.0, 0.42, 0.5], c: '#8a8478', c2: '#d8d0c0', ry: Math.PI / 2 },
+  { s: 'box', p: [0, 0.1, 0.86], d: [0.5, 0.74, 0.05], c: '#5a4c48' },
+  { s: 'win', p: [-0.8, 0.5, 0.85], d: [0.34, 0.44] },
+  { s: 'win', p: [0.8, 0.5, 0.85], d: [0.34, 0.44] },
+  { s: 'win', p: [-1.2, 0.5, -0.1], d: [0.5, 0.44], face: 'l' },
+  { s: 'win', p: [1.2, 0.5, -0.1], d: [0.5, 0.44], face: 'r' },
+];
+export const MODELS = { ...BASE_MODELS, ...MODELS_A, ...MODELS_B, ...MODELS_C, museum: MUSEUM };
 
 // 地面に敷くもの（1マス）。色は平面の街と同じ系統のくすんだ色。
 export const GROUND = {
@@ -14,6 +28,10 @@ export const GROUND = {
   pond: { c: '#6f9fb4', rim: '#b9b08c', wave: '#a8cbd8' }, // rim = 岸、wave = 水面のゆらぎ
   rail: { c: '#8f8a7e', tie: '#6c5240', rail: '#55585e' }, // 砂利・枕木・レール
 };
+// 道の色は、街の段階で変わる（0=土の道 1=石畳 2=舗装路 3・4=白線のある道路）
+export const ROADS = [
+  { c: '#a48e6c', edge: '#8f7a5a' }, { c: '#9c9890', edge: '#7e7a72' }, { c: '#a39a8c', edge: '#8c8478' }, { c: '#77757a', edge: '#e8e6e0', line: '#f4f2ec' }, { c: '#6c6a70', edge: '#e8e6e0', line: '#f4f2ec' },
+];
 export const LAND = { grass: '#8cab78', patch: '#84a372', outside: '#6f8f68', edge: '#5d7a58' };
 
 // まだ模型の無い建物は、仮の箱（建物の色の壁と屋根）で出す。
@@ -36,6 +54,7 @@ export const LIGHTS = {
   day: { amb: ['#ffffff', 0.68], sun: ['#ffffff', 0.4], sky: '#a9d3e6', sprite: '#ffffff', dir: [0.4, 1, 0.6] },
   evening: { amb: ['#ffe6d4', 0.64], sun: ['#ffb888', 0.34], sky: '#e6b896', sprite: '#ffeadc', dir: [0.8, 0.5, 0.4] },
   night: { amb: ['#7080c8', 0.3], sun: ['#8494d8', 0.12], sky: '#141a33', sprite: '#7e88b8', dir: [0.4, 1, 0.6] },
+  nightCity: { amb: ['#8f96d0', 0.42], sun: ['#9aa2dc', 0.14], sky: '#2c2a44', sprite: '#9aa0c8', dir: [0.4, 1, 0.6] }, // 大都市の夜は、もう暗くならない（空が明るく、星が見えない）
 };
 export const WINDOW = { lit: '#ffd84a', day: '#c4e6f2', dark: '#2b3350', lampOff: '#d8d4c0' };
 

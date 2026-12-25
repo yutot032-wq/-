@@ -19,7 +19,9 @@ import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 
 import { REQUEST, fill, quote } from '../../data/text.js';
 import { CITY } from '../../data/city.js';
-import { nearLabel, nearOf, previewNear, cityStage, downgrade, downgradeBlock, houseCap, maxStage, stageName, stageOf, upgrade, upgradeCheck, usage, workerMax, workersOf, worksAt } from '../city.js';
+import { CITY_CHAT, HUMAN_CHAT, LIKE_HUMANS, SILENCE } from '../../data/cityText.js';
+import { drawHumanGauge, humanLines } from '../cityUi.js';
+import { cityStoryDue, nearLabel, nearOf, previewNear, cityStage, downgrade, downgradeBlock, houseCap, maxStage, stageName, stageOf, upgrade, upgradeCheck, usage, workerMax, workersOf, worksAt } from '../city.js';
 import { declineRequest, fulfilRequest, requestLine, requestList, requestState, tickRequests } from '../requests.js';
 const H = CONFIG.screen.h;
 const T = CONFIG.town;
@@ -69,9 +71,20 @@ export class TownScene {
       tickTown(this.game.state);
       tickRequests(this.game.state);
       this.planWalkers();
+      // 街の段階が上がったら、その紙芝居を見せる（建てている最中や、窓を開いている間は待つ）
+      if (this.mode === 'view' && !this.selected && !this.chooser && !this.reqOpen && !this.upg && !this.photo) {
+        const due = cityStoryDue(this.game.state, this.facts.city);
+        if (due) { this.game.go('story', { id: due, next: { scene: 'town' } }); return; }
+      }
       this.chat();
     }
     // 毎フレームは、行き先へまっすぐ歩かせるだけ
+    // 「人間みたいだね」のあと: 少し間をおいて、外にいる全員が「……」と黙る
+    if (this.hushT > 0) {
+      const before = this.hushT;
+      this.hushT -= dt;
+      if (before > 2.6 && this.hushT <= 2.6) for (const w of Object.values(this.walkers)) if (!(w.inside && !w.moving)) { w.say = SILENCE; w.sayT = 2.4; w.play = false; }
+    }
     for (const w of Object.values(this.walkers)) {
       if (w.sayT > 0) w.sayT -= dt;
       const d = Math.hypot(w.tx - w.x, w.ty - w.y);
@@ -156,7 +169,24 @@ export class TownScene {
         const friends = a.id && b.id && isFriend(a.id, b.id); // 相性の良い仲間は話が弾む
         const who = Math.random() < 0.5 ? a : b;
         // ふだんの立ち話は、そのIDKの台詞（data/text.js）。遊んでいるとき・相性の良い仲間どうしは共通の短い言葉
-        const lines = playing ? PLAY_LINES : friends ? FRIEND_LINES : IDK_LINES[who.id]?.chat || FRIEND_LINES;
+        let lines = playing ? PLAY_LINES : friends ? FRIEND_LINES : IDK_LINES[who.id]?.chat || FRIEND_LINES;
+        const lv = this.facts.city;
+        const st = this.game.state;
+        // 街の段階ごとの立ち話（data/cityText.js）。「人間を見た」うわさが始まっていれば、その話もまじる
+        if (!playing && lv >= 1 && CITY_CHAT[lv][who.id] && Math.random() < 0.45) lines = [CITY_CHAT[lv][who.id]];
+        if (!playing && st.humanRumor && Math.random() < 0.15) lines = HUMAN_CHAT;
+        // だれかが「なんだか、人間みたいだね」と言い、みんなが黙る（段階ごとに1回だけ）
+        if (lv >= 1 && !(st.cityTalk || {})[lv] && who.sayT <= 0 && !(this.hushT > 0)) {
+          (st.cityTalk ||= {})[lv] = true;
+          who.say = LIKE_HUMANS;
+          who.sayT = 3.2;
+          who.play = false;
+          this.hushT = 5; // このあと、みんなが黙る
+          this.hushBy = who;
+          this.game.save();
+          return;
+        }
+        if (this.hushT > 0) return;
         if (who.sayT <= 0) {
           who.say = lines[Math.floor(Math.random() * lines.length)];
           who.sayT = 2.2;
@@ -524,7 +554,7 @@ export class TownScene {
       const y = oy + c.y * ts;
       if (visible && !visible(x, y)) continue;
       const same = (dx, dy) => { const o = map.get((c.x + dx) * 1000 + c.y + dy); return !!o && o.type === c.type && o !== skip; };
-      drawGround(g, c.type, x, y, ts, { u: same(0, -1), d: same(0, 1), l: same(-1, 0), r: same(1, 0) });
+      drawGround(g, c.type, x, y, ts, { u: same(0, -1), d: same(0, 1), l: same(-1, 0), r: same(1, 0) }, this.facts.city);
     }
   }
   drawLand(ctx, n) {
@@ -540,7 +570,7 @@ export class TownScene {
       this.paintGround(ctx, o.x, o.y, ts, n, skip, (x, y) => x > -ts && x < W && y > -ts && y < H);
       return;
     }
-    const key = `${n}|${ts}|${px}|${this.rev}|${skip ? skip.uid : 0}|${this.game.state.town.cells.length}`;
+    const key = `${n}|${ts}|${px}|${this.rev}|${skip ? skip.uid : 0}|${this.game.state.town.cells.length}|${this.facts.city}`;
     if (!this.ground || this.ground.key !== key) {
       const canvas = this.ground ? this.ground.canvas : document.createElement('canvas');
       canvas.width = Math.ceil(size * px);
@@ -608,6 +638,9 @@ export class TownScene {
         const act = c.worker ? activityAt(c.worker, true, now) : null; // 店員は働き手なので、店を探し直さずに引ける
         on = workersOf(c).some((w) => activityAt(w, true, now) === 'work');
         label = !c.worker ? '閉店' : on ? '営業中' : act === 'lunch' ? '昼休み' : '準備中';
+        // 町からは、食事どきの食べ物の店に行列ができる。都市からは、夜になっても窓の明かりが消えない
+        if (on && def.food && this.facts.city >= CITY.life.queueFrom && [11, 12, 18].includes(now.getHours())) label = '行列';
+        if (c.worker && night && this.facts.city >= CITY.life.nightLitFrom) on = true;
       } else if (def.kind === 'house') {
         const inside = c.residents.map((r) => this.walkers[r.id]).filter((w) => w && w.dest === c && w.inside && !w.moving); // この家の中にいる住人
         on = inside.some((w) => w.act !== 'sleep');
@@ -719,7 +752,7 @@ export class TownScene {
       const cx = m.x + (m.s * ts) / 2;
       const top = m.y - ts * 0.12;
       if (m.label && (!small || m.label === '閉店')) {
-        text(ctx, m.label, cx, top, { size: Math.max(10, Math.round(0.27 * ts)), align: 'center', color: m.label === '閉店' ? '#ff9a8a' : m.label === '営業中' ? '#ffd35c' : m.label === 'Zzz' ? '#cfe0ff' : '#d8d0e8', outline: true });
+        text(ctx, m.label, cx, top, { size: Math.max(10, Math.round(0.27 * ts)), align: 'center', color: m.label === '閉店' ? '#ff9a8a' : m.label === '行列' ? '#ffb86a' : m.label === '営業中' ? '#ffd35c' : m.label === 'Zzz' ? '#cfe0ff' : '#d8d0e8', outline: true });
       }
       if (m.c.stock > 0) {
         // たまった品物（タップで受け取る）
@@ -764,6 +797,8 @@ export class TownScene {
     drawHeader(ctx, game, this.title || '街');
     text(ctx, `土地 ${n}×${n}マス　いまは${TIME_NAMES[tod]}（${WEEKDAYS[now.getDay()]}曜）　${this.help || 'ドラッグで移動・ピンチ（ホイール）で拡大縮小'}`, 230, 31, { size: 16, color: '#c9c0da', bold: false, maxW: 760 });
 
+    // にんげん度の目盛り（タップで説明）
+    if (this.mode === 'view' && !this.selected) drawHumanGauge(ctx, this.facts.human, 176, 68, 330, () => { for (const l of humanLines(this.facts.human)) game.toast(l, 6); });
     if (this.mode === 'view') this.drawSideButtons(ctx);
     if (this.mode === 'build') this.drawPalette(ctx);
     if (this.mode === 'move') ui.button(ctx, { x: W - 220, y: 640, w: 200, h: 60 }, 'やめる', () => { this.mode = 'view'; }, { size: 22 });

@@ -12,7 +12,8 @@ import { addEvidence, addItem, bump } from './state.js';
 import { friendsOf, furnitureOf, giftBlock, homeOf, jobOf, roomOf } from './townLogic.js';
 import { currentChapter, rollEvidence } from './progress.js';
 import { dayKey } from './daily.js';
-import { giftCost } from './city.js';
+import { cityStage, giftCost } from './city.js';
+import { REQUEST_CITY } from '../data/cityText.js';
 
 const Q = CONFIG.requests;
 const pickOne = (list, rng) => list[Math.floor(rng() * list.length)];
@@ -37,7 +38,12 @@ function makeRequest(state, id, now, rng) {
     if (kind === 'item') {
       const tools = ITEMS.filter((it) => it.tool && made.has(it.id)).map((it) => it.id);
       const what = made.has(def.food) && (rng() < 0.65 || !tools.length) ? def.food : tools.length ? pickOne(tools, rng) : null;
-      if (what) return { id, kind, what, n: 1 + (rng() < 0.4 ? 1 : 0), t: now };
+      if (what) {
+        // 街の段階ごとのおねがいの文（data/cityText.js）があれば、ときどきそれを使う
+        const lv = cityStage(state);
+        const line = lv >= 1 && REQUEST_CITY[lv][id] && rng() < 0.5 ? REQUEST_CITY[lv][id] : null;
+        return { id, kind, what, n: 1 + (rng() < 0.4 ? 1 : 0), t: now, ...(line ? { line } : {}) };
+      }
     }
     if (kind === 'furniture') {
       const f = furnitureOf(room);
@@ -77,7 +83,7 @@ export function tickRequests(state, now = Date.now(), rng = Math.random) {
 // おねがいの文（そのIDKの口調）と、必要なものの説明
 export function requestLine(r) {
   const what = r.kind === 'item' ? ITEM_BY_ID[r.what].name + (r.n > 1 ? `${r.n}つ` : '') : r.kind === 'furniture' ? FURNITURE_BY_ID[r.what].name : '';
-  return fill(REQUEST_LINES[r.id][r.kind], { what, who: r.who ? IDK_BY_ID[r.who].name : '', shop: r.shop ? BUILDING_BY_ID[r.shop].name : '' });
+  return fill(r.line || REQUEST_LINES[r.id][r.kind], { what, who: r.who ? IDK_BY_ID[r.who].name : '', shop: r.shop ? BUILDING_BY_ID[r.shop].name : '' });
 }
 // いまの様子: { ok（かなえられる）, need（必要なものの文）, cost（かかる霊玉）, how（どうすればよいか）}
 export function requestState(state, r) {

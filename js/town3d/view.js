@@ -6,7 +6,7 @@
 //   ・画質「軽い」は、輪郭線と細かい飾りを省き、描く細かさも下げる。
 import * as THREE from '../../vendor/three.module.min.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
-import { MODELS, GROUND, LAND, LIGHTS, WINDOW, fallbackModel, stackedModel } from '../../data/models3d.js';
+import { MODELS, GROUND, LAND, LIGHTS, ROADS, WINDOW, fallbackModel, stackedModel } from '../../data/models3d.js';
 import { compileModel, place } from './geo.js';
 
 const IDK_H = 0.62; // IDKの背の高さ（マス）。建物の扉（0.6）とほぼ同じ
@@ -58,8 +58,8 @@ function geo(b, { col = true, nor = true } = {}) {
 const rnd = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 // 地面に敷くもの1マスの部品。nb = となりに同じ種類があるか { u, d, l, r }（u=奥、d=手前）
-function groundParts(type, nb, seed) {
-  const g = GROUND[type] || { c: '#999999' };
+function groundParts(type, nb, seed, lv = 2) {
+  const g = (type === 'road' && ROADS[lv]) || GROUND[type] || { c: '#999999' };
   const y = 0.006;
   const parts = [{ s: 'flat', p: [0, y, 0], d: [1.002, 1.002], c: g.c }];
   const side = (k, w, c, h = y + 0.002) => { // ふち（となりが同じ種類でない辺だけ）
@@ -68,7 +68,12 @@ function groundParts(type, nb, seed) {
     if (!nb.l) parts.push({ s: 'flat', p: [-0.5 + k, h, 0], d: [w, 1], c });
     if (!nb.r) parts.push({ s: 'flat', p: [0.5 - k, h, 0], d: [w, 1], c });
   };
-  if (type === 'road') side(0.04, 0.08, g.edge);
+  if (type === 'road') {
+    side(0.04, lv >= 3 ? 0.05 : 0.08, g.edge);
+    // 石畳の継ぎ目（村）と、まんなかの白線（都市から）
+    if (lv === 1) for (const z of [-0.25, 0.25]) parts.push({ s: 'flat', p: [0, y + 0.002, z], d: [0.9, 0.03], c: g.edge });
+    if (g.line) { const h = nb.l || nb.r || !(nb.u || nb.d); parts.push({ s: 'flat', p: [0, y + 0.003, 0], d: h ? [0.5, 0.06] : [0.06, 0.5], c: g.line }); }
+  }
   if (type === 'soil') {
     for (const z of [-0.3, 0, 0.3]) parts.push({ s: 'flat', p: [0, y + 0.002, z], d: [0.86, 0.07], c: g.edge });
   }
@@ -161,7 +166,7 @@ export class TownView {
   }
 
   // ---- 街を作る（置いてある物が変わったときだけ）。skip = 動かしている最中の建物（描かない）----
-  build(cells, n, skip = null) {
+  build(cells, n, skip = null, lv = 2) {
     const drop = (o) => { for (const c of [...o.children]) { drop(c); o.remove(c); } if (o.geometry) o.geometry.dispose(); };
     drop(this.town);
     this.n = n;
@@ -195,7 +200,7 @@ export class TownView {
         const nb = { u: same(0, -1), d: same(0, 1), l: same(-1, 0), r: same(1, 0) };
         const seed = c.type === 'pond' ? (c.x * 7 + c.y * 13) % 5 : 0;
         const key = `${c.type}${+nb.u}${+nb.d}${+nb.l}${+nb.r}${seed}`;
-        place(all, (groundModels[key] ||= compileModel(groundParts(c.type, nb, seed))), x, z);
+        place(all, (groundModels[key] ||= compileModel(groundParts(c.type, nb, seed, lv))), x, z);
         continue;
       }
       const key = `${Math.floor(c.x / CHUNK)},${Math.floor(c.y / CHUNK)}`;
@@ -318,9 +323,11 @@ export class TownView {
   // ---- 時間帯の光と、窓の明かり ----
   // lit(cell) は、その建物に明かりがついているか
   light(tod, lit) {
-    const L = LIGHTS[tod];
-    if (tod !== this.tod) {
+    const lkey = tod === 'night' && this.cityBright ? 'nightCity' : tod; // 大都市の夜は明るい
+    const L = LIGHTS[lkey];
+    if (tod !== this.tod || lkey !== this.lkey) {
       this.tod = tod;
+      this.lkey = lkey;
       this.amb.color.set(L.amb[0]);
       this.amb.intensity = L.amb[1] * Math.PI;
       this.sun.color.set(L.sun[0]);

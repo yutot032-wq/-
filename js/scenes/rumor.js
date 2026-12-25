@@ -5,13 +5,15 @@ import { TRIALS } from '../../data/trials.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
-import { applyNothingResult, ensureRumors, refreshRumors } from '../progress.js';
+import { allCleared, applyNothingResult, ensureRumors, refreshRumors } from '../progress.js';
 import { TIME_NAMES, timeOfDay, idkName, zukanEntry } from '../state.js';
-import { drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
+import { drawHuman, drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 import { DAILY, SHORT } from '../../data/text.js';
 import { dailyRumor } from '../daily.js';
-import { refreshMul } from '../city.js';
+import { humanRumorOpen, refreshMul } from '../city.js';
+import { HUMAN_RUMOR } from '../../data/cityText.js';
+import { dayKey } from '../daily.js';
 
 const H = CONFIG.screen.h;
 
@@ -40,14 +42,27 @@ export class RumorScene {
       const d = this.daily;
       const done = st.daily && st.daily.done;
       const y = IDK_BY_ID[d.idkId];
-      const b = { x: 54, y: 84, w: W - 108, h: 66 };
+      const humanOpen = humanRumorOpen(st, allCleared(st), dayKey()); // 「人間を見た」うわさが出ているときは、上の段を半分ずつ使う
+      const b = { x: 54, y: 84, w: humanOpen ? (W - 108) / 2 - 6 : W - 108, h: 66 };
+      if (humanOpen) {
+        const hb = { x: b.x + b.w + 12, y: b.y, w: b.w, h: b.h };
+        panel(ctx, hb, { fill: '#d8e0c8', stroke: '#5a7a48', radius: 6 });
+        ctx.fillStyle = '#3f5f42';
+        ctx.fillRect(hb.x, hb.y, 10, hb.h);
+        drawHuman(ctx, { id: 'murabito', name: '', x: hb.x + 46, y: hb.y + hb.h / 2 - 2, r: 21, facing: 1, silhouette: true });
+        text(ctx, HUMAN_RUMOR.title, hb.x + 80, hb.y + 20, { size: 17, color: '#3f5f42' });
+        text(ctx, HUMAN_RUMOR.rumor, hb.x + 80, hb.y + 46, { size: 15, bold: false, color: '#3a2a20', maxW: hb.w - 290 });
+        ui.button(ctx, { x: hb.x + hb.w - 196, y: hb.y + 8, w: 184, h: 50 }, '調べに行く', () => game.go('investigate', { rumor: { human: true, truth: 'human', idkId: null } }), { size: 20, fill: '#5a7a48', id: '人間のうわさ' });
+      }
       panel(ctx, b, { fill: done ? '#cfc4a8' : '#f6e7b4', stroke: '#b07a1a', radius: 6 });
       ctx.fillStyle = '#c0443a';
       ctx.fillRect(b.x, b.y, 10, b.h);
       drawIdk(ctx, { id: y.id, form: st.idk[y.id].form, shiny: !!st.idk[y.id].shinyOn, name: y.name, color: y.color, x: b.x + 52, y: b.y + b.h / 2, r: 25, facing: 1 });
       text(ctx, DAILY.title, b.x + 90, b.y + 20, { size: 17, color: '#a0401f' });
-      text(ctx, done ? DAILY.done : `条件: ${DAILY.conds[d.cond].name}`, b.x + 218, b.y + 20, { size: 16, color: done ? '#5a4a38' : '#7a2b2b', maxW: 420 });
-      text(ctx, done ? DAILY.doneSub : d.text, b.x + 90, b.y + 46, { size: 16, bold: false, color: '#3a2a20', maxW: b.w - 400 });
+      if (!humanOpen) text(ctx, done ? DAILY.done : `条件: ${DAILY.conds[d.cond].name}`, b.x + 218, b.y + 20, { size: 16, color: done ? '#5a4a38' : '#7a2b2b', maxW: 420 });
+      // 上の段を半分ずつ使っているときは、長い文のかわりに、その日の条件だけを出す
+      if (humanOpen) text(ctx, done ? DAILY.done : `条件: ${DAILY.conds[d.cond].name}`, b.x + 90, b.y + 46, { size: 15, color: done ? '#5a4a38' : '#7a2b2b', maxW: b.w - (done ? 110 : 400) });
+      else text(ctx, done ? DAILY.doneSub : d.text, b.x + 90, b.y + 46, { size: 16, bold: false, color: '#3a2a20', maxW: b.w - 400 });
       if (!done) {
         drawOrb(ctx, b.x + b.w - 286, b.y + 33, 10);
         text(ctx, `${d.orbs}`, b.x + b.w - 270, b.y + 34, { size: 19, color: '#2a5a80' });

@@ -11,6 +11,10 @@ import { addEvidence, zukanEntry } from '../state.js';
 import { drawCar, drawHuman, drawIdk, drawItem, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
 import { pickStaging } from '../encounter.js';
+import { CITY } from '../../data/city.js';
+import { HUMAN_RUMOR } from '../../data/cityText.js';
+import { humanRumorDone } from '../city.js';
+import { dayKey } from '../daily.js';
 import { bump } from '../state.js';
 
 const H = CONFIG.screen.h;
@@ -23,8 +27,10 @@ export class InvestigateScene {
   constructor(game, { rumor }) {
     this.game = game;
     this.rumor = rumor;
-    this.site = TRIALS[rumor.idkId].site;
-    this.actualId = rumor.truth === 'real' ? rumor.idkId : null; // ガセ（何も出ない・人間の待ち伏せ）なら null
+    // 「人間を見た」うわさ: 立場を入れ替えた調査。戦闘は無く、影はすぐ消える。本当にいるのかは、はっきりさせない
+    this.human = !!rumor.human;
+    this.site = this.human ? HUMAN_RUMOR.site : TRIALS[rumor.idkId].site;
+    this.actualId = !this.human && rumor.truth === 'real' ? rumor.idkId : null; // ガセ（何も出ない・人間の待ち伏せ）なら null
     this.phase = 'travel';
     this.t = 0;
     this.picksLeft = INV.picks;
@@ -32,9 +38,10 @@ export class InvestigateScene {
     this.step = 0;
     this.stepT = 0;
     // ガセ（何も出ない）は、物音か影のところで終わる
-    this.failAt = rumor.truth === 'nothing' ? 1 + Math.floor(Math.random() * 2) : -1;
+    this.failAt = this.human ? 2 : rumor.truth === 'nothing' ? 1 + Math.floor(Math.random() * 2) : -1; // 人間のうわさは、影のところで終わる
     // 遭遇の演出: 結果（本物・ガセ・色違い）は、うわさができたときに決まっている。ここでは、それに合わせて演出の強さをえらぶ（data/shiny.js の表）
-    this.staging = pickStaging(rumor);
+    this.staging = this.human ? { kind: 'human', kehai: true, oto: false, kage: false, gold: false } : pickStaging(rumor);
+    this.humanEnd = HUMAN_RUMOR.ends[Math.floor(Math.random() * HUMAN_RUMOR.ends.length)];
     this.canSkip = (game.state.stats.encounters || 0) >= 1; // 早送りは、2回目から
     this.counted = false;
 
@@ -45,6 +52,8 @@ export class InvestigateScene {
       [contents[i], contents[j]] = [contents[j], contents[i]];
     }
     this.spots = this.site.spots.map((name, i) => ({ name, rule: contents[i], done: false, result: null }));
+    // 人間のうわさ: 場所ごとに、見つかるもの（足あと・写真・録音）を先に決めておく
+    if (this.human) for (const sp of this.spots) sp.find = Math.random() < CITY.humanRumor.findChance ? ['foot', 'photo', 'voice'][Math.floor(Math.random() * 3)] : null;
   }
 
   update(dt) {
@@ -72,6 +81,21 @@ export class InvestigateScene {
     spot.done = true;
     this.picksLeft--;
     const res = { lines: [], evidence: null, orbs: 0, hit: spot.rule != null };
+    if (this.human) {
+      // 集めるものは、人間の証拠（state.humanRumor.ev に数える）
+      const h = (st.humanRumor ||= { count: 0, day: '', ev: {} });
+      res.hit = !!spot.find;
+      if (spot.find) {
+        h.ev[spot.find] = (h.ev[spot.find] || 0) + 1;
+        res.lines.push(HUMAN_RUMOR.finds[spot.find].text);
+        res.rule = `【${HUMAN_RUMOR.finds[spot.find].name}】を持ち帰った`;
+        res.find = spot.find;
+        this.game.sfx('ok');
+      } else { res.lines.push(HUMAN_RUMOR.miss[Math.floor(Math.random() * HUMAN_RUMOR.miss.length)]); this.game.sfx('tap'); }
+      spot.result = res;
+      this.lastFound = spot;
+      return;
+    }
     if (res.hit) {
       const rule = TRIALS[this.actualId].rules[spot.rule];
       zukanEntry(st, this.actualId).rules[spot.rule] = true;
@@ -154,7 +178,7 @@ export class InvestigateScene {
         if (can) text(ctx, 'タップで調べる', r.x + r.w / 2, r.y + 260, { size: 17, align: 'center', color: '#9fe0ff', bold: false });
         if (can) ui.hit(r, () => this.examine(s), `場所${i}`);
       } else {
-        text(ctx, s.result.hit ? `痕跡あり！（${RULE_KIND_NAMES[TRIALS[this.actualId].rules[s.rule].kind]}）` : 'はずれ', r.x + r.w / 2, r.y + 80, { size: 20, align: 'center', color: s.result.hit ? '#ffd35c' : '#8a84a0' });
+        text(ctx, s.result.find ? `見つけた（${HUMAN_RUMOR.finds[s.result.find].name}）` : s.result.hit ? `痕跡あり！（${RULE_KIND_NAMES[TRIALS[this.actualId].rules[s.rule].kind]}）` : 'はずれ', r.x + r.w / 2, r.y + 80, { size: 20, align: 'center', color: s.result.hit ? '#ffd35c' : '#8a84a0' });
         let y = r.y + 120;
         if (s.result.evidence) {
           drawItem(ctx, s.result.evidence, r.x + r.w / 2, y + 20, 22);
@@ -174,7 +198,7 @@ export class InvestigateScene {
       let y = wrapText(ctx, `${this.lastFound.name}: ${res.lines[0]}`, box.x + 24, box.y + 34, box.w - 48, 30, { size: 20 });
       if (res.rule) text(ctx, res.rule, box.x + 24, y + 12, { size: 22, color: '#ffd35c', maxW: box.w - 48 });
     } else {
-      text(ctx, '当たりの場所では、相手のルールがひとつわかる。証拠が見つかることもある。', box.x + 24, box.y + 40, { size: 20, bold: false, color: '#c9c0da' });
+      text(ctx, this.human ? HUMAN_RUMOR.note : '当たりの場所では、相手のルールがひとつわかる。証拠が見つかることもある。', box.x + 24, box.y + 40, { size: 20, bold: false, color: '#c9c0da' });
     }
     ui.button(ctx, { x: W - 354, y: 620, w: 320, h: 76 }, this.picksLeft > 0 ? '調べずに先へ進む' : '先へ進む', () => {
       this.phase = 'encounter';
@@ -229,8 +253,14 @@ export class InvestigateScene {
       }
     }
     const ambush = this.rumor.truth === 'ambush';
-    const y = IDK_BY_ID[this.rumor.idkId];
-    if (this.step === 2 && !failed) {
+    const y = this.human ? null : IDK_BY_ID[this.rumor.idkId];
+    if (this.human && this.step === 2 && this.stepT < 0.55) {
+      // 人間のうわさ: 小さな影が横切って、すぐ消える
+      ctx.globalAlpha = 1 - this.stepT / 0.55;
+      drawHuman(ctx, { id: 'murabito', name: '', x: W * 0.62 + this.stepT * 260, y: 392, r: 44, facing: 1, silhouette: true });
+      ctx.globalAlpha = 1;
+    }
+    if (!this.human && this.step === 2 && !failed) {
       const x = -140 + Math.min(1, p) * (W + 280);
       const r = sg.kage ? 124 : 80;
       if (sg.gold) {
@@ -267,14 +297,23 @@ export class InvestigateScene {
     let msg = SHORT.encounter[this.step]; // 遭遇の4段階（data/text.js）
     const strong = [sg.kehai, sg.oto, sg.gold ? 'gold' : sg.kage][this.step];
     if (strong && this.step < 3) msg = strong === 'gold' ? SHORT.encounterGold : SHORT.encounterStrong[this.step];
-    if (failed) msg = SHORT.encounterMiss;
+    if (failed) msg = this.human ? this.humanEnd : SHORT.encounterMiss;
     text(ctx, msg, W / 2, 130, { size: 40, align: 'center', outline: true, color: this.step === 3 ? '#ffb0a0' : '#f4efe6' });
-    ['気配', '物音', '影', '出現'].forEach((label, i) => {
+    (this.human ? ['気配', '物音', '影'] : ['気配', '物音', '影', '出現']).forEach((label, i) => {
       text(ctx, label, W / 2 - 180 + i * 120, 600, { size: 20, align: 'center', color: i <= this.step ? '#ffd35c' : '#4a4460' });
     });
 
     if (failed) {
       ui.button(ctx, { x: W / 2 - 160, y: 640, w: 320, h: 64 }, '帰る', () => {
+        if (this.human) {
+          // 人間のうわさ: 報酬は無い。3回調べると、人間資料館を建てられるようになる
+          const opened = humanRumorDone(game.state, dayKey());
+          game.toast(HUMAN_RUMOR.back, 5);
+          if (opened) game.toast(HUMAN_RUMOR.opened, 6);
+          game.save();
+          game.go('home');
+          return;
+        }
         const summary = applyNothingResult(game.state, this.rumor);
         game.save();
         game.go('result', summary);

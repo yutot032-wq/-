@@ -86,10 +86,10 @@ export class Town3DScene extends TownScene {
   rebuild() {
     const st = this.game.state;
     const skip = this.mode === 'move' ? this.selected : null;
-    const key = `${this.rev}|${st.town.cells.length}|${townSize(st)}|${skip ? skip.uid : 0}`;
+    const key = `${this.rev}|${st.town.cells.length}|${townSize(st)}|${skip ? skip.uid : 0}|${this.facts.city}`;
     if (key === this.built) return;
     this.built = key;
-    this.view.build(st.town.cells, townSize(st), skip);
+    this.view.build(st.town.cells, townSize(st), skip, this.facts.city);
   }
   resetView(now) {
     const n = townSize(this.game.state);
@@ -257,9 +257,10 @@ export class Town3DScene extends TownScene {
     const n = townSize(st);
     const now = new Date();
     // 窓の明かり（平面の街と同じ決まり）: 店は店員が働いているとき、家は起きている住人が中にいるとき。街灯は夕方と夜いつも
+    v.cityBright = this.facts.city >= 4;
     v.light(tod, (c) => {
       const def = BUILDING_BY_ID[c.type];
-      if (def.kind === 'shop') return workersOf(c).some((w) => activityAt(w, true, now) === 'work');
+      if (def.kind === 'shop') return workersOf(c).some((w) => activityAt(w, true, now) === 'work') || (!!c.worker && tod === 'night' && this.facts.city >= CITY.life.nightLitFrom); // 都市からは、夜も明かりが消えない
       if (def.kind === 'house') return c.residents.some((r) => { const w = this.walkers[r.id]; return w && w.dest === c && w.inside && !w.moving && w.act !== 'sleep'; });
       return !!def.light;
     });

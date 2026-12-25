@@ -5,6 +5,8 @@ import { CONFIG } from '../../data/config.js';
 import { STORY } from '../../data/text.js';
 import { getImage, panel, text, wrapText } from '../draw.js';
 import { ui } from '../ui.js';
+import { CITY_STORY } from '../../data/cityText.js';
+import { drawStoryArt } from '../storyArt.js';
 
 const H = CONFIG.screen.h;
 const FIRST = 0.5; // 場面が出てから、1行目が出るまでの秒数
@@ -17,7 +19,7 @@ export class StoryScene {
     this.game = game;
     this.id = id;
     this.next = next;
-    this.slides = STORY[id] || [];
+    this.slides = STORY[id] || CITY_STORY[id] || []; // 街づくりの紙芝居は data/cityText.js
     this.i = 0;
     this.t = 0;
     if (!this.slides.length) this.finish();
@@ -53,6 +55,7 @@ export class StoryScene {
     ctx.save();
     ctx.globalAlpha = Math.min(1, this.t * 2);
     if (img) ctx.drawImage(img, frame.x, frame.y, frame.w, frame.h);
+    else if (drawStoryArt(ctx, s.image, frame)) { /* 画像が無い場面は、コードで描く（js/storyArt.js） */ }
     else {
       const g = ctx.createLinearGradient(0, frame.y, 0, frame.y + frame.h);
       g.addColorStop(0, '#2a2140');

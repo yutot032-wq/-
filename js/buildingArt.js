@@ -144,14 +144,31 @@ function edges(g, x, y, ts, nb, color, w) {
   if (!nb.r) { g.moveTo(x + ts - w / 2, y); g.lineTo(x + ts - w / 2, y + ts); }
   g.stroke();
 }
-export function drawGround(g, type, x, y, ts, nb) {
-  const color = G[type].color;
+// 道の見た目は、街の段階で変わる: 隠れ里=土の道 / 村=石畳 / 町=舗装路 / 都市・大都市=白線のある道路
+export const ROAD_STYLE = ['#a48e6c', '#9c9890', null, '#77757a', '#6c6a70'];
+export function drawGround(g, type, x, y, ts, nb, lv = 2) {
+  const color = (type === 'road' && ROAD_STYLE[lv]) || G[type].color;
   if (type === 'road') {
     g.fillStyle = color;
     g.fillRect(x, y, ts + 0.5, ts + 0.5);
-    edges(g, x, y, ts, nb, shade(color, 0.78), Math.max(1.5, ts * 0.06));
-    // まんなかの点線（つながっている向きに）
-    g.fillStyle = 'rgba(235,230,215,0.55)';
+    edges(g, x, y, ts, nb, shade(color, lv >= 3 ? 1.5 : 0.78), Math.max(1.5, ts * (lv >= 3 ? 0.04 : 0.06)));
+    if (lv === 0) { // 土の道: 小石がまばらにあるだけ
+      g.fillStyle = shade(color, 0.84);
+      for (const [px, py] of [[0.2, 0.3], [0.62, 0.22], [0.45, 0.7], [0.8, 0.62]]) g.fillRect(x + ts * px, y + ts * py, Math.max(1, ts * 0.07), Math.max(1, ts * 0.05));
+      return;
+    }
+    if (lv === 1) { // 石畳: 石の継ぎ目
+      g.strokeStyle = shade(color, 0.8);
+      g.lineWidth = Math.max(1, ts * 0.03);
+      g.beginPath();
+      g.moveTo(x, y + ts / 2); g.lineTo(x + ts, y + ts / 2);
+      g.moveTo(x + ts * 0.3, y); g.lineTo(x + ts * 0.3, y + ts / 2);
+      g.moveTo(x + ts * 0.7, y + ts / 2); g.lineTo(x + ts * 0.7, y + ts);
+      g.stroke();
+      return;
+    }
+    // まんなかの点線（つながっている向きに）。都市からは、はっきりした白線
+    g.fillStyle = lv >= 3 ? 'rgba(255,255,255,0.92)' : 'rgba(235,230,215,0.55)';
     const horiz = nb.l || nb.r || !(nb.u || nb.d);
     const vert = nb.u || nb.d;
     const t = Math.max(1, ts * 0.05);

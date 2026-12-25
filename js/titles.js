@@ -7,6 +7,7 @@ import { BUILDINGS } from '../data/buildings.js';
 import { STAGES } from '../data/stages.js';
 import { zukanPercent } from './state.js';
 import { isFriend, townSize } from './townLogic.js';
+import { humanity } from './city.js';
 
 const SHOPS = BUILDINGS.filter((b) => b.kind === 'shop' && !b.facility).map((b) => b.id);
 const FACILITIES = BUILDINGS.filter((b) => b.facility).map((b) => b.id);
@@ -26,6 +27,7 @@ export function titleFacts(state) {
     facilities: types(FACILITIES, false), facilityTotal: FACILITIES.length,
     cells: cells.length,
     size: townSize(state),
+    trueEnd: state.story && state.story.true_end ? 1 : 0, human: humanity(state).score,
     shiny: Object.values(state.zukan).filter((z) => z.shiny).length, // 色違いを仲間にしたことのある種類
     rules: Object.values(state.zukan).reduce((n, z) => n + z.rules.filter(Boolean).length, 0),
     maxForm: Math.max(...own.map((o) => o.form)),

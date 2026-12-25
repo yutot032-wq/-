@@ -8,6 +8,7 @@ import { BUILDING_BY_ID } from '../data/buildings.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { AWAY_FRIENDS, AWAY_FULL, AWAY_HOUSE, AWAY_HOUSE_SLEEP, AWAY_LUNCH, AWAY_MADE, AWAY_MEET, AWAY_MORE, AWAY_PLACE, AWAY_QUIET, AWAY_SOLO, AWAY_VISIT, AWAY_WHEN } from '../data/away.js';
 import { fill } from '../data/text.js';
+import { AWAY_CITY } from '../data/cityText.js';
 import { activityAt, baseOf, hangoutOf, isFriend, lunchShopOf, production, tickTown, townFacts } from './townLogic.js';
 
 export const AWAY_MIN = 30 * 60 * 1000; // これ以上あけて開いたら、報告を出す
@@ -82,7 +83,12 @@ export function buildAway(state, from, to = Date.now(), rng = Math.random) {
       if (cand) pairs.push({ ...cand, vars, ids: [a.id, b.id], uid: a.dest.uid });
     }
     let ev = null;
-    if (pairs.length) {
+    // 街の段階ごとの出来事（data/cityText.js。営業時間・行列・残業・終電 など）を、ときどきまぜる
+    const lv = facts.city;
+    if (lv >= 1 && at.length && rng() < 0.4) {
+      const one = at[Math.floor(rng() * at.length)];
+      ev = { list: AWAY_CITY[lv], prefix: `city${lv}:`, vars: { when, a: name(one.id) }, ids: [one.id], uid: (one.home || one.dest || {}).uid ?? null };
+    } else if (pairs.length) {
       // 相性の良い組み合わせ・外で居合わせた組み合わせを、出やすくする
       let r = rng() * pairs.reduce((s, p) => s + p.w, 0);
       ev = pairs.find((p) => (r -= p.w) <= 0) || pairs[0];

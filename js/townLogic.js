@@ -156,6 +156,9 @@ export function toggleWorker(state, cell, id, now = Date.now()) {
 
 // ================= 1日の時間割（IDKごと。data/idk.js の life） =================
 const inRange = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
+// いまの街の段階（0=隠れ里 … 4=大都市）。townFacts が入れ直す。段階が上がるほど、勤務の終わりが延びる（data/city.js の life.extraHours）
+let cityLevel = 0;
+export const cityLevelNow = () => cityLevel;
 // 食事の時刻（いちばん長い勤務のまんなか）
 const mealCache = {};
 export function mealHour(id) {
@@ -182,7 +185,8 @@ export function activityAt(id, hasJob, date = new Date()) {
   if (l.nap && l.nap.some((n) => inRange(h, n))) return 'sleep';
   const meal = mealHour(id);
   if (inRange(h, [meal, (meal + LUNCH_HOURS) % 24])) return 'lunch';
-  if (!l.work.some((w) => inRange(h, w))) return 'free';
+  const ext = hasJob ? CITY.life.extraHours[cityLevel] : 0; // 営業時間の延び（残業）。仕事の無い者には関係ない
+  if (!l.work.some((w) => inRange(h, ext ? [w[0], (w[1] + ext) % 24] : w))) return 'free';
   // 休日は「その日に起きた曜日」で決める（夜型は日付をまたぐため）
   const local = (date.getTime() - date.getTimezoneOffset() * 60000) / 3600000 - l.wake;
   const weekday = (Math.floor(local / 24) + 4) % 7; // 1970-01-01 は木曜
@@ -222,6 +226,7 @@ export function unlockText(state, def) {
   if (!u) return null;
   if (u.chapter && !STAGES.filter((s) => s.chapter === u.chapter).every((s) => state.invasion.cleared[s.id])) return `第${u.chapter}章クリアで解放`;
   if (u.residents && state.town.cells.reduce((n, c) => n + c.residents.length, 0) < u.residents) return `住民${u.residents}体で解放`;
+  if (u.humanSeen && ((state.humanRumor || {}).count || 0) < u.humanSeen) return `「人間を見た」うわさを${u.humanSeen}回調べると解放`;
   return null;
 }
 
@@ -294,6 +299,7 @@ export function townFacts(state) {
   if (byType.swing) byType.park = [...(byType.park || []), ...byType.swing]; // すべり台もブランコも「遊び場」
   const human = humanity(state);
   setNear(nearEffects(state)); // となり同士の効果（商店街・緑のそば など）を調べ直す
+  cityLevel = human.stage;
   return {
     homeBy, jobBy, byType,
     map: tileMap(state), // マス → そこにあるもの
@@ -356,6 +362,10 @@ export function mood(state, id, facts = townFacts(state)) {
   items.push({ label: '緑のそば（池・遊び場・木3本が近い）', ok: fx.some((e) => e.key === 'green') });
   items.push({ label: '湯のそば（銭湯が近い）', ok: fx.some((e) => e.key === 'bath') });
   items.push({ label: '煙のそば（工場・製材所が近い）', ok: fx.some((e) => e.key === 'smoke'), bad: true });
+  // 街の段階: 都市からは、働いている住民は いそがしい（自由時間が減る）。大都市では、もう1つ下がる
+  const busy = facts.jobBy[id] ? CITY.life.busy[facts.city] : 0;
+  items.push({ label: 'いそがしい（都市の暮らし。残業がある）', ok: busy >= 1, bad: true });
+  items.push({ label: '空を見るひまがない（大都市の暮らし）', ok: busy >= 2, bad: true });
   const good = items.filter((i) => !i.bad);
   const level = Math.max(0, good.filter((i) => i.ok).length - items.filter((i) => i.bad && i.ok).length);
   return { level, max: good.length, items };

@@ -32,14 +32,17 @@ export default async function({g,frames,tap,at,q,log}){
   at('view');
   // タップでえらぶ → 回す → 移動 → 撤去
   const scr=(gx,gy,h=0.3)=>sc.view.project(gx-n/2,h,gy-n/2,1280,720);
-  const house=st.town.cells.find(c=>c.type==='house'); let p=scr(house.x+1,house.y+1,0.6); sc.onTap(p.x,p.y); frames(2);
-  if(sc.selected!==house) throw new Error('家をタップしてもえらべない: '+(sc.selected&&sc.selected.type));
+  // 並べた建物が増えると、手前の大きな建物に隠れる家もあるので、隠れていない家をさがしてタップする
+  let house=null, p=null; for(const c of st.town.cells.filter(c=>['house','old_house','laundry'].includes(c.type))){ p=scr(c.x+1,c.y+1,0.6); sc.selected=null; sc.onTap(p.x,p.y); frames(2); if(sc.selected===c){ house=c; break; } }
+  if(!house) throw new Error('家をタップしてもえらべない: '+(sc.selected&&sc.selected.type));
   tap('回す'); if(house.rot!==1) throw new Error('回せない'); frames(3); at('rotated');
-  tap('移動'); p=scr(16.5,20.5,0); sc.onTap(p.x,p.y); frames(3); if(house.x!==16||house.y!==20) throw new Error('移動できない '+house.x+','+house.y); log('移動 OK');
+  // 空いている2×2の場所をさがして、そこへ動かす（並べた建物が増えても動くように）
+  let fx=16, fy=20; out: for(let y=n-3;y>=0;y--) for(let x=2;x<n-3;x++) if(canPlace(st,BUILDING_BY_ID.house,x,y,house)&&canPlace(st,BUILDING_BY_ID.house,x,y)){ fx=x; fy=y; break out; }
+  tap('移動'); p=scr(fx+0.5,fy+0.5,0); sc.onTap(p.x,p.y); frames(3); if(house.x!==fx||house.y!==fy) throw new Error('移動できない '+house.x+','+house.y); log('移動 OK');
   p=scr(house.x+1,house.y+1,0.6); sc.onTap(p.x,p.y); frames(2); tap('撤去'); frames(1); if(sc.confirmRemove) tap('撤去する'); if(st.town.cells.includes(house)) throw new Error('撤去できない'); log('撤去 OK');
   // 建てる: 置けない場所（道の上）は赤、置ける場所は緑で置ける
   tap('建てる'); sc.buildType='tree'; frames(2); p=scr(11.5,5.5,0); sc.onTap(p.x,p.y); frames(2); const before=st.town.cells.length;
-  p=scr(16.5,20.5,0); sc.onHover(p.x,p.y); frames(2); at('build'); sc.onTap(p.x,p.y); frames(2); if(st.town.cells.length!==before+1) throw new Error('建てられない'); tap('おわる'); log('建てる OK');
+  p=scr(fx+0.5,fy+0.5,0); sc.onHover(p.x,p.y); frames(2); at('build'); sc.onTap(p.x,p.y); frames(2); if(st.town.cells.length!==before+1) throw new Error('建てられない'); tap('おわる'); log('建てる OK');
   // たまった品物を受け取る、土地を買う
   const shop=st.town.cells.find(c=>c.stock>0); frames(2); const lab='受け取る:'+shop.type; if(!window.__ui.tapLabel(lab)) throw new Error('品物のアイコンが無い'); frames(1); if(shop.stock) throw new Error('受け取れない'); log('受け取り OK');
   tap('土地を買う'); frames(5); if(townSize(st)!==n+2) throw new Error('土地が広がらない'); log('土地 '+townSize(st)+' OK');

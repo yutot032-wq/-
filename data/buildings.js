@@ -28,6 +28,8 @@ export const BUILDINGS = [
   { id: 'laundry', size: 2, room: 'room_house_b', name: '物干し場のある家', kind: 'house', cost: 130, img: 'house_laundry', color: '#7a9a7a' }, // id は以前の「物干し場」のまま
   { id: 'pasture', size: 2, name: '牧場の小屋', kind: 'deco', enter: true, cost: 60, img: 'barn', color: '#a0483a' },
   { id: 'school', size: 3, name: '学校', kind: 'deco', enter: true, cost: 200, img: 'school', color: '#d8c8a8' },
+  // 人間資料館（追加仕様04）: 「人間を見た」うわさを3回調べると建てられる。中に、集めた証拠と、人間13体が「未確認生物」として並ぶ。絵は無く、コードで描く
+  { id: 'museum', size: 3, name: '人間資料館', kind: 'deco', enter: true, unique: true, cost: 2000, color: '#b8b0a0', unlock: { humanSeen: 3 } },
   { id: 'house', size: 2, room: 'room_house', name: '家', kind: 'house', cost: 100, img: 'house_normal', color: '#d89a6a' },
   { id: 'old_house', size: 2, room: 'room_old_house', name: '古い家', kind: 'house', cost: 150, img: 'house_old', color: '#8a6a50' },
   { id: 'butcher', size: 2, name: '肉屋', kind: 'shop', cost: 150, img: 'shop_niku', color: '#c97b5a', cap: 12, food: true, products: ['bone_meat', 'sasami'], interior: ['showcase', 'counter', 'shelf'] },

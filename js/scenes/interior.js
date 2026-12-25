@@ -14,10 +14,12 @@ import { ACTIVITY_NAMES, AFFINITY_NAMES } from '../../data/schedule.js';
 import { IDK_LINES, SHORT } from '../../data/text.js';
 import { timeOfDay, idkName, ownedIds } from '../state.js';
 import { activityAt, affinityOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, lunchShopOf, mood, production, productionRate, roomOf, tickTown, townFacts } from '../townLogic.js';
-import { drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
+import { drawHuman, drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { tintedImage } from '../buildingArt.js';
 import { ui, drawHeader } from '../ui.js';
 import { giftCost, houseCap, stageOf, workersOf } from '../city.js';
+import { HUMAN_RUMOR, MUSEUM } from '../../data/cityText.js';
+import { HUMANS } from '../../data/enemies.js';
 
 const H = CONFIG.screen.h;
 const STRIP = { x: 0, y: 668, w: 1280, h: 52 }; // 画面下の帯（顔と名前）
@@ -125,6 +127,7 @@ export class InteriorScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     this.states = {};
     if (this.house) this.drawHouse(ctx, tod, now);
+    else if (cell.type === 'museum') this.drawMuseum(ctx);
     else this.drawShop(ctx, tod, now);
 
     if (this.speechT > 0) {
@@ -224,6 +227,43 @@ export class InteriorScene {
     // たまっている品物
     const p = production(cell);
     if (p) for (let i = 0; i < cell.stock; i++) drawItem(ctx, p.id, W * 0.3 + i * 34, 96, 14);
+  }
+
+  // ---- 人間資料館: 集めた証拠と、人間13体が「未確認生物」として並ぶ。説明はIDKの側から（data/cityText.js の MUSEUM）----
+  drawMuseum(ctx) {
+    const st = this.game.state;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#5a5262');
+    g.addColorStop(1, '#3a3340');
+    ctx.fillStyle = g;
+    ctx.fillRect(FULL.x, 0, FULL.w, H);
+    ctx.fillStyle = '#2a2430';
+    ctx.fillRect(FULL.x, H * 0.84, FULL.w, H * 0.16);
+    text(ctx, MUSEUM.sub, W / 2, 92, { size: 24, align: 'center', color: '#f1e8d0' });
+    // 集めた証拠（足あと・写真・録音）
+    const ev = (st.humanRumor || {}).ev || {};
+    text(ctx, MUSEUM.evidence, 40, 136, { size: 16, color: '#ffd35c' });
+    Object.entries(HUMAN_RUMOR.finds).forEach(([k, f], i) => {
+      const r = { x: 40 + i * 250, y: 150, w: 236, h: 62 };
+      panel(ctx, r, { fill: ev[k] ? '#e8e2d2' : '#4a4452', stroke: '#8a7a58', radius: 4 });
+      text(ctx, ev[k] ? f.name : '？？？', r.x + 14, r.y + 22, { size: 17, color: ev[k] ? '#3a2a20' : '#8a84a0' });
+      text(ctx, ev[k] ? `${ev[k]}点` : MUSEUM.none, r.x + 14, r.y + 46, { size: 13, bold: false, color: ev[k] ? '#6a5a48' : '#8a84a0' });
+    });
+    // 人間13体（額に入れて並べる。タップすると説明）
+    HUMANS.forEach((h, i) => {
+      const col = i % 7;
+      const row = Math.floor(i / 7);
+      const r = { x: 40 + col * 172, y: 232 + row * 170, w: 160, h: 158 };
+      const on = this.exhibit === h.id;
+      panel(ctx, r, { fill: '#e8e2d2', stroke: on ? '#ffd35c' : '#8a7a58', radius: 4 });
+      drawHuman(ctx, { id: h.id, name: h.name, color: h.color, x: r.x + r.w / 2, y: r.y + 68, r: 40 });
+      text(ctx, h.name, r.x + r.w / 2, r.y + 128, { size: 15, align: 'center', color: '#3a2a20', maxW: r.w - 10 });
+      text(ctx, '未確認生物', r.x + r.w / 2, r.y + 146, { size: 11, align: 'center', bold: false, color: '#8a7a68' });
+      if (!this.detail) ui.hit(r, () => { this.exhibit = h.id; this.game.sfx('tap'); }, `展示:${h.id}`);
+    });
+    const box = { x: 40, y: 580, w: W - 80, h: 78 };
+    panel(ctx, box, { fill: 'rgba(15,10,25,0.85)', stroke: '#8a7a58', radius: 6 });
+    wrapText(ctx, this.exhibit ? MUSEUM.humans[this.exhibit] : MUSEUM.foot, box.x + 20, box.y + 30, box.w - 40, 26, { size: 19, color: '#f4efe6' });
   }
 
   // ---- 家: 住人の数だけ部屋を横に並べる（だれも住んでいなければ、空の1部屋） ----
@@ -329,6 +369,7 @@ export class InteriorScene {
     const face = (id, x) => drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: STRIP.y + 26, r: 18 });
     const cy = STRIP.y + 27;
     if (!this.house) {
+      if (cell.type === 'museum') { text(ctx, MUSEUM.foot, 16, cy, { size: 18, color: '#c9c0da', bold: false }); return; }
       if (BUILDING_BY_ID[cell.type].enter) {
         const g = this.guests.slice(0, 3);
         g.forEach((id, i) => face(id, 32 + i * 44));

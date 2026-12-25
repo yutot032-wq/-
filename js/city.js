@@ -198,3 +198,30 @@ export function previewNear(state, type, x, y, moving = null) {
   return { own: after.get(ghost)?.list || [], around: Object.entries(count).map(([k, n]) => { const [key, sign] = k.split('|'); return { key, sign: Number(sign), n }; }) };
 }
 export const nearLabel = (e) => `${e.sign > 0 ? '＋' : '−'}${CITY.nearText[e.key][0]}`;
+
+// ---- 段階が上がったときの紙芝居（各1回）と、もう1つの結末 ----
+// まだ見ていない、いちばん手前の段階の紙芝居の id（無ければ null）
+export function cityStoryDue(state, stage = cityStage(state)) {
+  if (globalThis.__noCityStory) return null; // 動作確認のとき、紙芝居をはさまない
+  for (let k = 1; k <= stage; k++) if (!state.story[`city_${k}`]) return `city_${k}`;
+  return null;
+}
+// もう1つの結末を見られるか（「大都市」に達し、人間資料館が建っている。まだ見ていない）
+export function trueEndDue(state, stage = cityStage(state)) {
+  return !globalThis.__noCityStory && stage >= 4 && !state.story.true_end && state.town.cells.some((c) => c.type === CITY.humanRumor.museum);
+}
+
+// ---- 「人間を見た」といううわさ（第5章クリア後、かつ「都市」以上で始まる）----
+// 出ているか: はじめの need 回は、いつでも。そのあとは、1日に1回
+export function humanRumorOpen(state, cleared, day, stage = cityStage(state)) {
+  if (!cleared || stage < CITY.humanRumor.fromStage) return false;
+  const h = state.humanRumor;
+  return !h || h.count < CITY.humanRumor.need || h.day !== day;
+}
+// 調べ終わった。資料館が建てられるようになった瞬間なら true
+export function humanRumorDone(state, day) {
+  const h = (state.humanRumor ||= { count: 0, day: '', ev: {} });
+  h.count++;
+  h.day = day;
+  return h.count === CITY.humanRumor.need;
+}

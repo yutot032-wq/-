@@ -37,5 +37,7 @@ export const TITLES = [
   { id: 'photo', name: '写真家', cond: '立体の街で、写真を1枚撮る', orbs: 50, prog: (f) => upTo(f.stats.photos || 0, 1) },
   { id: 'shiny1', name: 'はじめての色違い', cond: '色違いのIDKを、はじめて仲間にする', orbs: 300, prog: (f) => upTo(f.shiny, 1) },
   { id: 'shiny5', name: '色違い5種', cond: '色違いを5種類、仲間にする', orbs: 1000, prog: (f) => upTo(f.shiny, 5) },
+  { id: 'mukashi', name: 'むかしむかし', cond: 'もう1つの結末を見る', orbs: 1000, prog: (f) => upTo(f.trueEnd, 1) },
+  { id: 'city4', name: '気づけば大都市', cond: '街の段階を「大都市」にする', orbs: 800, prog: (f) => upTo(f.human, 85) },
   { id: 'night_owl', name: '夜ふかし', cond: '夜中の0時から4時のあいだに遊ぶ', orbs: 50, prog: (f) => upTo(f.stats.lateNight || 0, 1) },
 ];

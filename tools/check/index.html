@@ -11,6 +11,7 @@ window.onerror=(m,s,l)=>log('ERR '+m+' '+s+':'+l); window.addEventListener('unha
 </script>
 <script type="module">
 window.__noTitles = !q.get('titles'); // 称号（霊玉が増える）も同じ
+window.__noCityStory = !q.get('citystory'); // 街の段階が上がったときの紙芝居も同じ（citystage.js は自分で出す）
 window.__noGuide = !q.get('guide'); // はじめの案内と初回の説明は、?guide=1 か、スクリプトの中で false にしたときだけ出す
 import './js/main.js';
 const g=window.__game, ui=window.__ui; const stop=q.get('stop')||'end';

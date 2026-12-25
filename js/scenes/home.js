@@ -13,6 +13,8 @@ import { dailyOpen } from '../daily.js';
 import { requestList } from '../requests.js';
 import { nearestTitle } from '../titles.js';
 import { upcoming } from '../upcoming.js';
+import { cityStoryDue, humanity, trueEndDue } from '../city.js';
+import { drawHumanGauge, humanLines } from '../cityUi.js';
 
 const H = CONFIG.screen.h;
 const GROUND = 560;
@@ -42,13 +44,16 @@ export class HomeScene {
     tickTown(game.state);
     ensureRumors(game.state);
     this.refresh();
+    // 街の段階が上がっていたら、その紙芝居を先に見せる（各1回）。もう1つの結末も、ここで出る
+    const due = cityStoryDue(game.state) || (trueEndDue(game.state) ? 'true_end' : null);
+    if (due && game.state.tutorial >= TUTORIAL.length) game.go('story', { id: due, next: { scene: 'home' } });
   }
   // ヒントとお知らせの印は、1秒に1回だけ調べる（毎フレーム調べ直さない）
   refresh() {
     const st = this.game.state;
     // 「このあと」と「もうすこし」は、先まで調べるので20秒に1回でよい
     if (!this.slow || (this.slowT -= 1) <= 0) { this.slow = { soon: upcoming(st), near: nearestTitle(st) }; this.slowT = 20; }
-    this.info = { ...this.slow, daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0 || requestList(st).length > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
+    this.info = { human: humanity(st), ...this.slow, daily: dailyOpen(st), next: nextStep(st), stock: pendingStock(st) > 0 || requestList(st).length > 0, canForm: ownedIds(st).some((id) => formCheck(st, id).ok) };
     this.infoT = 1;
   }
   update(dt) {
@@ -71,14 +76,14 @@ export class HomeScene {
     {
       const cw = ctx.canvas.width;
       const ch = ctx.canvas.height;
-      const key = `${cw}x${ch}|${X0}|${FW}|${tod}|${done}|${st.townName || ''}|${Object.keys(st.invasion.cleared).length}`;
+      const key = `${cw}x${ch}|${this.info.human.stage >= 4}|${X0}|${FW}|${tod}|${done}|${st.townName || ''}|${Object.keys(st.invasion.cleared).length}`;
       if (!this.back || this.backKey !== key || t - this.backT >= 1 / 15) {
         if (!this.back) this.back = document.createElement('canvas');
         if (this.back.width !== cw || this.back.height !== ch) { this.back.width = cw; this.back.height = ch; }
         const g = this.back.getContext('2d');
         const k = ch / H;
         g.setTransform(k, 0, 0, k, -X0 * k, 0);
-        this.paintBack(g, { st, tod, done, t, night, X0, FW });
+        this.paintBack(g, { st, tod, done, t, night, X0, FW, big: this.info.human.stage >= 4 });
         this.backKey = key;
         this.backT = t;
       }
@@ -198,6 +203,9 @@ export class HomeScene {
       });
     }
 
+    // にんげん度（街が、どれだけ人間の街に似てきたか）
+    drawHumanGauge(ctx, this.info.human, W / 2 - 170, 66, 340, () => { for (const l of humanLines(this.info.human)) game.toast(l, 6); });
+
     // もうすこし（いちばん近い称号を1つ。タップで称号の一覧へ）
     if (near) {
       const nr = { x: bx, y: 640, w: 420, h: 64 };
@@ -241,10 +249,10 @@ export class HomeScene {
     ctx.fillRect(X0, 0, FW, H);
   }
   // 背景を描く（空・星・月か日・雲・山・街なみ・地面・門とちょうちん）
-  paintBack(ctx, { st, tod, done, t, night, X0, FW }) {
+  paintBack(ctx, { st, tod, done, t, night, X0, FW, big }) {
     // ---- 空: 星、月（昼は日）、流れる雲 ----
     drawSky(ctx, tod, X0, 0, FW, GROUND);
-    if (night) {
+    if (night && !big) { // 大都市では、星は見えない
       for (let i = 0; i < 70; i++) {
         const sx = X0 + ((i * 197.3) % FW);
         const sy = 66 + ((i * 89.7) % 300);
