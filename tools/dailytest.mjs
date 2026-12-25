@@ -4,6 +4,7 @@
 //   node tools/dailytest.mjs --fit      … 勝率が6割になるよう補正を合わせ直して data/dailyFit.js に書き出し、そのあと検証する
 //   node tools/dailytest.mjs --adjust   … いまの補正から、外れたものだけ少し動かして合わせ直す（--fit より速い）
 //   node tools/dailytest.mjs --fill     … 補正の無い組み合わせだけ、戦闘数を増やして合わせ直す
+//   node tools/dailytest.mjs --nudge    … 検証で目標の外だったものだけ、補正を少し動かして書き出す
 //   node tools/dailytest.mjs --n=500 --out=ファイル
 // 前提: 相手の強さは手持ちのレベルに合わせる。レベルの帯は3つ（第1形態のころ=Lv5 / 第2形態のころ=Lv20 / 真の姿のころ=Lv42）。
 //       編成は、その帯までに仲間にできるIDKから無作為に3〜5体（速攻役だけの日は、速攻役から）。遊び方はルールを気にしない「ふつうの遊び方」。
@@ -120,6 +121,7 @@ for (const bucket of BUCKETS) {
       const off = wr < GOAL[0] - 1e-9 || wr > GOAL[1] + 1e-9;
       total++;
       if (off) bad++;
+      if (off && args.nudge) DAILY_FIT[c.key] = Math.round(p * (1 + (wr - GOAL[2]) * 0.8) * 100) / 100;
       (byCond[c.cond.id] ||= []).push(wr);
       parts.push(`${DAILY.conds[c.cond.id].name} ${pct(wr)}（補正${p}）${off ? ' ← 目標の外' : ''}`);
     }
@@ -132,3 +134,9 @@ for (const c of DAILY_CONDS) { const v = byCond[c.id] || []; if (v.length) out(`
 out(`- 目標（50〜70%）の外: ${bad}件 / ${total}件。勝率を合わせられず、出さないことにした組み合わせ: ${none}件`);
 out(`- ハメの検出（敵が一度も攻撃できずに終わった勝ち戦）: ${hame} / ${fights}戦`);
 if (args.out) fs.writeFileSync(args.out, lines.join('\n') + '\n');
+// --nudge: 目標の外だったものだけ、補正を少し動かして書き出す（もう一度ふつうに回して確かめる）
+if (args.nudge && bad) fs.writeFileSync(new URL('../data/dailyFit.js', import.meta.url), `// 今日のうわさの、条件ごとの強さの補正（tools/dailytest.mjs --fit が書き出す）。
+// 名前は「相手:条件:レベルの帯（0=Lv9まで / 1=Lv10〜33 / 2=Lv34から）」。値は、相手の体力と攻撃にかかる倍率。
+// 載っていない組み合わせは、その帯では出ない（勝率を 50〜70% に合わせられなかったもの）。
+export const DAILY_FIT = ${JSON.stringify(DAILY_FIT, null, 2)};
+`);
