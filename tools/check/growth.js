@@ -15,7 +15,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   for(let i=0;i<20;i++) tap('レベルを上げる');
   log('lv '+st.idk.kappa.level+' check '+JSON.stringify(formCheck(st,'kappa'))); frames(2); at('need3');
   // 全10体を真の姿に
-  st.evidence={photo:99,footprint:99,hair:99,recording:99,tail:99};
+  st.evidence={photo:999,footprint:999,hair:999,recording:999,tail:999}; // 25体ぶん
   for(const y of IDKS){ st.idk[y.id]=st.idk[y.id]||{count:1,level:1,form:1}; st.idk[y.id].level=Math.max(30,st.idk[y.id].level); st.idk[y.id].form=2; st.items[y.food]=15; }
   for(const y of IDKS){ frames(1); tap('育成:'+y.id); tap('形態変化'); const u=unitDef(st,y.id); log(`${y.name} → ${u.name}（第${st.idk[y.id].form}形態）${u.abilityText} ${JSON.stringify(u.ability)} 好物残り${st.items[y.food]}`); }
   frames(4); at('form3'); log('evidence left '+JSON.stringify(st.evidence));

@@ -240,3 +240,14 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 
 - **見た目の大きさ**（`data/config.js` の `battleView`）: IDKと人間を1.3倍、朧車と拠点を1.2倍で描く。足元を軸に拡大するだけで、当たり判定・射程・速さ・位置の計算は変えていない。同じ場所のキャラは、足元の高さを上下にずらして並べ、手前を後から描く。確認: `tools/check.sh bigunits.js`。
 - **敵を倒すと霊力がもらえる**: 量は敵ごと（`data/enemies.js` の `soul`）。ボスと腕試しの相手は対象外。霊力の上限は超えない。「霊力増加」は掛けない。抜け道を防ぐため、1回の戦闘でもらえる合計に上限（`killEnergy.capPerBattle` = 800）。確認: `tools/check.sh killenergy.js`。調整の前後は `docs/バランス検証_倒して霊力.md`。
+
+## 新しい10体（追加仕様05）
+
+赤ちび・スカイフィッシュ・妖怪っず・雪女・ハンド・ドール・イエティ・天狗・モスマン・メガ。合計25体（壁5・速攻6・火力7・遠距離7）。
+
+- **絵**: まだ無い。`assets/idk/{id}_1.png`〜`{id}_4.png`（id は `akachibi` `sky_fish` `yokaiz` `yukionna` `hand` `doll` `yeti` `tengu` `mothman` `mega`）を置けば、そのまま切り替わる。無い間は、仮の絵（役割ごとの形を、そのIDKの色で塗り、名前を書いたもの。`js/draw.js` の `drawIdk`）。立体の街も同じ。
+- **3つの効果**（`data/config.js` の `rules.slow / haste / crit`）: 鈍足（弱20%・強40%。同じ敵に1つだけ。ボスと大型は半分）、加速（弱15%・強30%、5秒。切れてから5秒はかけ直せない）、超ダメージ（3倍。ボスには2倍まで）。印は、鈍足＝足元に重り、加速＝足元に風、超ダメージ＝大きな数字。
+- **能力の書き方**: `data/idk.js` の冒頭の説明（`slowAura` `hasteAura` `crit` `combo` `pierce` `harden` `dive` `freeze` `knockRadius` `everyN` など）。
+- **腕試し**: `data/trials.js` の末尾の10件。新しい判定は `killAfterItem`（道具を使ってから時間内に倒す）。モスマンは「飛ぶ」（`submerge` に `air: true`）、雪女は答えごとにボスの様子が変わる（`openingChoice.effects`）。
+- **好物と家具**: 好物10個（`data/items.js`、絵は `tools/art/items2.mjs`）、家具49個（`data/furniture.js`、絵は `tools/art/furniture3.mjs`）。雪女の冷蔵庫は、前からあるもの。
+- **確認**: `tools/check.sh new10.js`（画面）、`node tools/new10test.mjs`（足止め＋鈍足のハメ、加速の編成、超ダメージとボス、1種類だけで勝てるか）。
