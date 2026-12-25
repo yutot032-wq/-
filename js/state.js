@@ -31,6 +31,7 @@ export function newState() {
     requests: null, // 住民のおねがい { day, made, orbs, nextAt, list }（js/requests.js）
     cheer: {}, // おねがいをかなえてもらって機嫌がいい住民 id → いつまで（ミリ秒）
     humanRumor: null, // 「人間を見た」うわさ { count=調べた回数, day=最後に調べた日, ev: { foot, photo, voice } }
+    festSeen: '', // その日の行事の一言を見たか
     cityTalk: {}, // 「なんだか、人間みたいだね」を、その段階で言ったか
     diary: [], // るすのあいだの報告（新しい順に20件まで。js/away.js）
     lastSeen: 0, // 最後に遊んでいた時刻

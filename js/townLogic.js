@@ -9,6 +9,7 @@ import { LUNCH_HOURS, WEEKDAYS } from '../data/schedule.js';
 import { STAGES } from '../data/stages.js';
 import { addItem } from './state.js';
 import { CITY } from '../data/city.js';
+import { eventOf } from './season.js';
 import { capMul, facilityStage, houseCap, humanity, landCut, nearEffects, nearOf, setNear, workersOf, worksAt, workerMax } from './city.js';
 
 const T = CONFIG.town;
@@ -366,6 +367,7 @@ export function mood(state, id, facts = townFacts(state)) {
   const busy = facts.jobBy[id] ? CITY.life.busy[facts.city] : 0;
   items.push({ label: 'いそがしい（都市の暮らし。残業がある）', ok: busy >= 1, bad: true });
   items.push({ label: '空を見るひまがない（大都市の暮らし）', ok: busy >= 2, bad: true });
+  if (id === 'kappa' && eventOf(new Date())?.id === 'tsuyu') items.push({ label: '梅雨（雨が、うれしい）', ok: true }); // 梅雨の間、河童の機嫌が上がる
   const good = items.filter((i) => !i.bad);
   const level = Math.max(0, good.filter((i) => i.ok).length - items.filter((i) => i.bad && i.ok).length);
   return { level, max: good.length, items };

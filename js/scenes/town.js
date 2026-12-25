@@ -13,7 +13,10 @@ import {
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
 import { TINT, drawIdk, drawItem, drawOrb, drawSky, panel, text, wrapText } from '../draw.js';
-import { LAND_COLORS, buildingImage, drawBuilding, drawGround } from '../buildingArt.js';
+import { LAND_COLORS, LAND_SEASON, buildingImage, drawBuilding, drawGround, seasonLookNow, setSeasonLook } from '../buildingArt.js';
+import { eventOf, seasonOf, treeLook } from '../season.js';
+import { drawSeason } from '../seasonArt.js';
+import { EVENTS, SEASONS, SUMMER_CHAT } from '../../data/season.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 
@@ -131,6 +134,12 @@ export class TownScene {
     const now = new Date();
     const seen = {};
     this.station = facilityOpen(st, 'station');
+    // 季節と行事（端末の日付から）。行事の一言は、街に入ったとき、1日に1回だけ出す
+    this.season = seasonOf(now);
+    this.fest = eventOf(now);
+    setSeasonLook(treeLook(now));
+    const dkey = `${now.getMonth() + 1}/${now.getDate()}`;
+    if (this.fest && st.festSeen !== `${this.fest.id}:${dkey}` && !globalThis.__noFest) { st.festSeen = `${this.fest.id}:${dkey}`; this.game.toast(`${this.fest.name}: ${this.fest.irony}`, 7); }
     if (!this.nav || this.nav.rev !== this.rev || this.nav.count !== st.town.cells.length || this.nav.n !== townSize(st)) {
       this.nav = makeNav(st);
       this.nav.rev = this.rev;
@@ -222,6 +231,8 @@ export class TownScene {
         // 街の段階ごとの立ち話（data/cityText.js）。「人間を見た」うわさが始まっていれば、その話もまじる
         if (!playing && lv >= 1 && CITY_CHAT[lv][who.id] && Math.random() < 0.45) lines = [CITY_CHAT[lv][who.id]];
         if (!playing && st.humanRumor && Math.random() < 0.15) lines = HUMAN_CHAT;
+        if (!playing && this.fest && Math.random() < 0.35) lines = this.fest.chat; // 行事の間の立ち話
+        else if (!playing && this.season === 'summer' && Math.random() < 0.12) lines = [SUMMER_CHAT];
         // だれかが「なんだか、人間みたいだね」と言い、みんなが黙る（段階ごとに1回だけ）
         if (lv >= 1 && !(st.cityTalk || {})[lv] && who.sayT <= 0 && !(this.hushT > 0)) {
           (st.cityTalk ||= {})[lv] = true;
@@ -610,10 +621,11 @@ export class TownScene {
     const st = this.game.state;
     const map = this.facts.map;
     // 草地（うすい市松もよう）
-    g.fillStyle = LAND_COLORS[0];
+    const land = LAND_SEASON[seasonLookNow()] || LAND_COLORS;
+    g.fillStyle = land[0];
     g.fillRect(ox, oy, n * ts, n * ts);
     if (ts >= 10) {
-      g.fillStyle = LAND_COLORS[1];
+      g.fillStyle = land[1];
       for (let gx = 0; gx < n; gx++) {
         for (let gy = gx % 2; gy < n; gy += 2) {
           if (!visible || visible(ox + gx * ts, oy + gy * ts)) g.fillRect(ox + gx * ts, oy + gy * ts, ts, ts);
@@ -642,7 +654,7 @@ export class TownScene {
       this.paintGround(ctx, o.x, o.y, ts, n, skip, (x, y) => x > -ts && x < W && y > -ts && y < H);
       return;
     }
-    const key = `${n}|${ts}|${px}|${this.rev}|${skip ? skip.uid : 0}|${this.game.state.town.cells.length}|${this.facts.city}`;
+    const key = `${n}|${ts}|${px}|${this.rev}|${skip ? skip.uid : 0}|${this.game.state.town.cells.length}|${this.facts.city}|${seasonLookNow()}`;
     if (!this.ground || this.ground.key !== key) {
       const canvas = this.ground ? this.ground.canvas : document.createElement('canvas');
       canvas.width = Math.ceil(size * px);
@@ -885,6 +897,8 @@ export class TownScene {
       panel(ctx, b, { fill: '#f4efe6', stroke: '#1d1826', radius: 12 });
       text(ctx, w.say, x, b.y + 14, { size: 14, align: 'center', color: '#1d1826' });
     }
+    // 季節と行事の飾り（門松・豆・桜の敷物・雨・屋台と花火・すすきとだんご・かぼちゃ・電飾・雪）
+    drawSeason(ctx, this, (wx, wy) => ({ x: o.x + wx * ts, y: o.y + wy * ts, k: ts }), { tod, now });
     // 住民のおねがいの印
     if (!this.photo) for (const m of this.requestMarks()) this.drawRequestMark(ctx, m, o.x + m.x * ts, o.y + m.y * ts - (m.cell ? ts * 0.55 : r * 2.6 + 44));
     if (this.mode === 'build' || this.mode === 'move') {
@@ -901,7 +915,7 @@ export class TownScene {
     const n = townSize(st);
     const now = new Date();
     drawHeader(ctx, game, this.title || '街');
-    text(ctx, `土地 ${n}×${n}マス　いまは${TIME_NAMES[tod]}（${WEEKDAYS[now.getDay()]}曜）　${this.help || 'ドラッグで移動・ピンチ（ホイール）で拡大縮小'}`, 230, 31, { size: 16, color: '#c9c0da', bold: false, maxW: 760 });
+    text(ctx, `土地 ${n}×${n}マス　${this.fest ? this.fest.name : SEASONS[this.season || 'summer'].name}の${TIME_NAMES[tod]}（${WEEKDAYS[now.getDay()]}曜）　${this.help || 'ドラッグで移動・ピンチ（ホイール）で拡大縮小'}`, 230, 31, { size: 16, color: '#c9c0da', bold: false, maxW: 760 });
 
     // にんげん度の目盛り（タップで説明）
     if (this.mode === 'view' && !this.selected) drawHumanGauge(ctx, this.facts.human, 176, 68, 330, () => { for (const l of humanLines(this.facts.human)) game.toast(l, 6); });

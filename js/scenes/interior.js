@@ -1,3 +1,4 @@
+import { drawSouvenir } from '../seasonArt.js';
 import { FULL, W } from '../screen.js';
 // 家・店の中。のぞくと、その時間の行動（寝ている・働いている・食事中・留守）が見える。
 // 内装の絵の名前は、外観（assets/building）と同じ（data/buildings.js の img。shop_niku・house_normal など）。
@@ -43,6 +44,7 @@ function drawThing(ctx, id, f, cx, bottom, scale = 1) {
   const h = f.h * scale;
   const img = getImage(`assets/furniture/${id}.png`);
   if (img) { ctx.drawImage(img, cx - w / 2, bottom - h, w, h); return; }
+  if (id.startsWith('ev_')) { drawSouvenir(ctx, id, cx, bottom, w, h); return; } // 行事の記念の家具は、コードで描く
   rr(ctx, cx - w / 2, bottom - h, w, h, Math.min(8, h / 3));
   ctx.fillStyle = f.color;
   ctx.fill();
@@ -450,7 +452,7 @@ export class InteriorScene {
       if (!ok) ctx.globalAlpha = 0.45;
       drawThing(ctx, f.id, f, r.x + r.w / 2, r.y + 78, Math.min(1, 120 / f.w, 60 / f.h));
       text(ctx, f.name, r.x + r.w / 2, r.y + 100, { size: 15, align: 'center', maxW: r.w - 8 });
-      text(ctx, `${f.place === 'floor' ? '床' : '壁'}・霊玉 ${giftCost(st, f)}`, r.x + r.w / 2, r.y + 122, { size: 14, align: 'center', bold: false, color: '#bfeaff' });
+      text(ctx, `${f.place === 'floor' ? '床' : '壁'}・霊玉 ${giftCost(st, f)}${giftCost(st, f) < f.cost && f.id.startsWith('ev_') ? '（行事の間は安い）' : ''}`, r.x + r.w / 2, r.y + 122, { size: 14, align: 'center', bold: false, color: '#bfeaff' });
       ctx.restore();
       if (why) text(ctx, why, r.x + r.w / 2, r.y + 16, { size: 12, align: 'center', color: '#ff9a8a' });
       else if (liked) text(ctx, '好み！', r.x + r.w - 10, r.y + 16, { size: 13, align: 'right', color: '#ffd35c' });

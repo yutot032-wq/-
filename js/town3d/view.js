@@ -6,7 +6,7 @@
 //   ・画質「軽い」は、輪郭線と細かい飾りを省き、描く細かさも下げる。
 import * as THREE from '../../vendor/three.module.min.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
-import { MODELS, GROUND, LAND, LIGHTS, ROADS, WINDOW, fallbackModel, stackedModel } from '../../data/models3d.js';
+import { MODELS, GROUND, LAND as LAND0, LAND_SEASON, LIGHTS, ROADS, WINDOW, fallbackModel, seasonLeaf, seasonParts, stackedModel } from '../../data/models3d.js';
 import { compileModel, place } from './geo.js';
 
 const IDK_H = 0.62; // IDKの背の高さ（マス）。建物の扉（0.6）とほぼ同じ
@@ -58,8 +58,10 @@ function geo(b, { col = true, nor = true } = {}) {
 const rnd = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 // 地面に敷くもの1マスの部品。nb = となりに同じ種類があるか { u, d, l, r }（u=奥、d=手前）
+let iceNow = false; // 冬かどうか（build のはじめに入れる）
 function groundParts(type, nb, seed, lv = 2) {
-  const g = (type === 'road' && ROADS[lv]) || GROUND[type] || { c: '#999999' };
+  let g = (type === 'road' && ROADS[lv]) || GROUND[type] || { c: '#999999' };
+  if (type === 'pond' && iceNow) g = { ...g, c: '#cfe4ec', wave: '#e6f1f5' }; // 冬は、池に氷
   const y = 0.006;
   const parts = [{ s: 'flat', p: [0, y, 0], d: [1.002, 1.002], c: g.c }];
   const side = (k, w, c, h = y + 0.002) => { // ふち（となりが同じ種類でない辺だけ）
@@ -147,10 +149,16 @@ export class TownView {
     this.models = {};
   }
   // stage … 建て替えの段階（2・3は、上へ階を積んだ模型）
+  // 季節の見た目を変える（変わったら、模型を作り直す）
+  setLook(look) {
+    if (look === this.look) return;
+    this.look = look;
+    this.models = {};
+  }
   model(type, lod, stage = 1) {
     const key = type + (stage > 1 ? `@${stage}` : '') + (lod ? ':far' : '');
     if (!this.models[key]) {
-      const parts = stackedModel(MODELS[type] || fallbackModel(BUILDING_BY_ID[type]), stage);
+      const parts = seasonParts(stackedModel(MODELS[type] || fallbackModel(BUILDING_BY_ID[type]), stage), this.look, type);
       this.models[key] = compileModel(lod ? parts.slice(0, 2) : parts, { detail: this.q.detail });
     }
     return this.models[key];
@@ -172,6 +180,8 @@ export class TownView {
     this.n = n;
     const half = n / 2;
     const add = (mesh, order = 0, parent = this.town) => { mesh.renderOrder = order; parent.add(mesh); return mesh; };
+    const LAND = LAND_SEASON[this.look] || LAND0; // 季節の草地の色
+    iceNow = this.look === 'winter';
     const all = {}; // 街ぜんたいで1つにまとめるもの（地面・窓・看板・影）
     const chunkOf = new Map();
     this.boxes = [];
@@ -263,7 +273,7 @@ export class TownView {
     const ring = {};
     const trees = [0, 1, 2].map((k) => compileModel([
       { s: 'cyl', p: [0, 0, 0], d: [0.1, 0.5], seg: 5, c: '#5c4230' },
-      { s: 'ball', p: [0, 0.3, 0], d: [0.5 + k * 0.08], sy: 1 + k * 0.15, seg: 6, rings: 4, c: ['#3f5f42', '#48694a', '#375639'][k] },
+      { s: 'ball', p: [0, 0.3, 0], d: [0.5 + k * 0.08], sy: 1 + k * 0.15, seg: 6, rings: 4, c: seasonLeaf(['#3f5f42', '#48694a', '#375639'][k], this.look, k) },
     ]));
     for (let row = 0; row < this.q.ring; row++) {
       const r0 = half + 1.2 + row * 1.6;

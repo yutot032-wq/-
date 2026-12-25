@@ -14,6 +14,8 @@ import { drawItem, panel, shinyCanvas, text } from '../draw.js';
 import { ui } from '../ui.js';
 import { nearLabel, nearOf, workersOf } from '../city.js';
 import { isRush } from '../transit.js';
+import { seasonLookNow } from '../buildingArt.js';
+import { drawSeason } from '../seasonArt.js';
 import { TownScene } from './town.js';
 
 const H = CONFIG.screen.h;
@@ -87,7 +89,9 @@ export class Town3DScene extends TownScene {
   rebuild() {
     const st = this.game.state;
     const skip = this.mode === 'move' ? this.selected : null;
-    const key = `${this.rev}|${st.town.cells.length}|${townSize(st)}|${skip ? skip.uid : 0}|${this.facts.city}`;
+    const look = seasonLookNow();
+    this.view.setLook(look);
+    const key = `${this.rev}|${st.town.cells.length}|${townSize(st)}|${skip ? skip.uid : 0}|${this.facts.city}|${look}`;
     if (key === this.built) return;
     this.built = key;
     this.view.build(st.town.cells, townSize(st), skip, this.facts.city);
@@ -349,6 +353,8 @@ export class Town3DScene extends TownScene {
       text(ctx, `${c.stock}`, p.x + r * 0.8, p.y + bob - r * 0.7 + 1, { size: 13, align: 'center', color: '#fff' });
       if (free) ui.hit({ x: p.x - 28, y: p.y - 28, w: 56, h: 56 }, () => this.collect(c), `受け取る:${c.type}`);
     }
+    // 季節と行事の飾り
+    drawSeason(ctx, this, (wx, wy) => { const p = proj(v, wx - n / 2, 0, wy - n / 2); if (!p || p.y < 64) return null; const q2 = proj(v, wx + 1 - n / 2, 0, wy - n / 2); p.k = q2 ? Math.max(8, Math.hypot(q2.x - p.x, q2.y - p.y)) : 20; return p; }, { tod, now });
     // 交通: 踏切（遮断機が下りると赤く点滅）、朝夕の駅の行列と、電車の窓の顔（見た目だけ）
     for (const c of this.crossings) {
       const p = proj(v, c.x + 0.5 - n / 2, 0.75, c.y + 0.5 - n / 2);

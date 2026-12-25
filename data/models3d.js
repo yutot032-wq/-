@@ -34,6 +34,39 @@ export const ROADS = [
 ];
 export const LAND = { grass: '#8cab78', patch: '#84a372', outside: '#6f8f68', edge: '#5d7a58' };
 
+// ---- 季節（追加仕様04のF）: 葉と草地と屋根の色を変える。look = spring / sakura / summer / autumn / winter ----
+export const LAND_SEASON = {
+  spring: { grass: '#98b584', patch: '#90ad7c', outside: '#7a9a70', edge: '#66845e' },
+  autumn: { grass: '#a8a674', patch: '#a09e6c', outside: '#8a8a5e', edge: '#74744e' },
+  winter: { grass: '#d4dedb', patch: '#c8d3d0', outside: '#b4c2c0', edge: '#9aaaa8' },
+};
+LAND_SEASON.sakura = LAND_SEASON.spring;
+const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+// 緑の色（葉）だけを、季節の色にする。k は、赤と黄を交互にするための番号
+export function seasonLeaf(c, look, k = 0) {
+  if (typeof c !== 'string' || c[0] !== '#' || look === 'summer' || !look) return c;
+  const r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+  if (!(g > r * 1.04 && g > b * 1.04)) return c;
+  const l = (r + g + b) / 3;
+  if (look === 'spring') return '#' + hex2(l * 1.3 + 110) + hex2(l * 1.1 + 78) + hex2(l * 1.1 + 92);
+  if (look === 'sakura') return '#' + hex2(l * 1.3 + 130) + hex2(l * 1.1 + 84) + hex2(l * 1.1 + 104);
+  if (look === 'autumn') return k % 2 ? '#' + hex2(l * 1.5 + 100) + hex2(l * 1.3 + 60) + hex2(l * 0.5) : '#' + hex2(l * 1.6 + 70) + hex2(l * 0.7 + 10) + hex2(l * 0.45);
+  return '#' + hex2(l * 0.9 + 110) + hex2(l * 0.9 + 116) + hex2(l * 0.9 + 118); // 冬: 雪をかぶる
+}
+const snowMix = (c) => { if (typeof c !== 'string' || c[0] !== '#') return c; const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return '#' + v.map((x, i) => hex2(x + ([240, 243, 248][i] - x) * 0.62)).join(''); };
+// 模型の部品を、季節の色にする（葉の色。冬は、屋根にうっすら雪）
+const LEAFY = { tree: 1, forest: 1, grass: 1, park: 1 }; // 葉の色を変えるのは、木と草だけ（緑の屋根や壁は、そのまま）
+export function seasonParts(parts, look, type) {
+  if (!look || look === 'summer') return parts;
+  return parts.map((p, i) => {
+    if (p.bucket || p.s === 'win' || p.s === 'sign') return p;
+    if (look === 'winter' && (p.s === 'gable' || p.s === 'hip')) return { ...p, c: snowMix(p.c) };
+    if (!LEAFY[type] || p.s !== 'ball') return p;
+    const c = seasonLeaf(p.c, look, i);
+    return c === p.c ? p : { ...p, c };
+  });
+}
+
 // まだ模型の無い建物は、仮の箱（建物の色の壁と屋根）で出す。
 export function fallbackModel(def) {
   const n = def.size || 1;

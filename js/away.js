@@ -9,6 +9,7 @@ import { ITEM_BY_ID } from '../data/items.js';
 import { AWAY_FRIENDS, AWAY_FULL, AWAY_HOUSE, AWAY_HOUSE_SLEEP, AWAY_LUNCH, AWAY_MADE, AWAY_MEET, AWAY_MORE, AWAY_PLACE, AWAY_QUIET, AWAY_SOLO, AWAY_VISIT, AWAY_WHEN } from '../data/away.js';
 import { fill } from '../data/text.js';
 import { AWAY_CITY } from '../data/cityText.js';
+import { eventOf } from './season.js';
 import { activityAt, baseOf, hangoutOf, isFriend, lunchShopOf, production, tickTown, townFacts } from './townLogic.js';
 
 export const AWAY_MIN = 30 * 60 * 1000; // これ以上あけて開いたら、報告を出す
@@ -85,7 +86,11 @@ export function buildAway(state, from, to = Date.now(), rng = Math.random) {
     let ev = null;
     // 街の段階ごとの出来事（data/cityText.js。営業時間・行列・残業・終電 など）を、ときどきまぜる
     const lv = facts.city;
-    if (lv >= 1 && at.length && rng() < 0.4) {
+    const fest = eventOf(t); // その日の行事（正月・花見・梅雨 など）の出来事
+    if (fest && at.length && rng() < 0.35) {
+      const one = at[Math.floor(rng() * at.length)];
+      ev = { list: fest.away, prefix: `ev:${fest.id}:`, vars: { when, a: name(one.id) }, ids: [one.id], uid: (one.home || one.dest || {}).uid ?? null };
+    } else if (lv >= 1 && at.length && rng() < 0.4) {
       const one = at[Math.floor(rng() * at.length)];
       ev = { list: AWAY_CITY[lv], prefix: `city${lv}:`, vars: { when, a: name(one.id) }, ids: [one.id], uid: (one.home || one.dest || {}).uid ?? null };
     } else if (pairs.length) {

@@ -33,6 +33,15 @@ export const FURNITURE = [
   f('kanyo_plant', '観葉植物', 'floor', 'basic', 50, 110, '#6f9a62', 50),
   f('big_mirror', '大きな姿見', 'wall', 'basic', 70, 120, '#a9cddc', 90),
   f('twin_bowls', '2つ並んだ食器', 'floor', 'basic', 70, 20, '#d99aa6', 30),
+  // ---- 行事の記念の家具（追加仕様04）。いつでも贈れる。その行事の間は安い（data/season.js の EVENT_GIFT_PRICE）。絵はコードで描く（js/scenes/interior.js）----
+  f('ev_kagamimochi', '鏡もち', 'floor', 'basic', 56, 56, '#f4efe6', 120),
+  f('ev_oni_mask', '鬼のお面', 'wall', 'basic', 56, 60, '#c0443a', 120),
+  f('ev_sakura_bonsai', '桜の盆栽', 'floor', 'basic', 60, 70, '#f0b8c8', 120),
+  f('ev_teruteru', 'てるてる坊主', 'wall', 'basic', 40, 64, '#f4efe6', 120),
+  f('ev_kingyo', '金魚鉢', 'floor', 'basic', 56, 54, '#9fd0e8', 120),
+  f('ev_dango', '月見だんご', 'floor', 'basic', 60, 50, '#f1e8d0', 120),
+  f('ev_pumpkin', 'かぼちゃのランタン', 'floor', 'basic', 56, 52, '#e8943a', 120),
+  f('ev_lights', '電飾の小さな木', 'floor', 'basic', 50, 80, '#4a8a5a', 120),
   // ---- 木の家具（製材所） ----
   f('chair', 'いす', 'floor', 'wood', 44, 60, '#a87858', 40),
   f('shelf_w', '棚', 'wall', 'wood', 100, 60, '#a8875f', 50),

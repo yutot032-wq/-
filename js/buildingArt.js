@@ -16,12 +16,50 @@ const VARIANT_SIZE = 256; // 作り置きする大きさ（元の絵は512。街
 const variants = new Map();
 const isWindow = (r, g, b) => r > 222 && g > 180 && g < 238 && b > 30 && b < 122 && r - g > 12;
 const isWindowEdge = (r, g, b) => r > 170 && g > 140 && b < 150 && r - b > 60 && r >= g; // 窓のふちの、混ざった黄色
-export const buildingImage = (name, mode) => tintedImage(`assets/building/${name}.png`, mode, VARIANT_SIZE);
+// 季節の見た目（街の画面が、端末の日付から入れる）: spring=うす桃色の木 / sakura=桜 / summer=濃い緑 / autumn=赤と黄 / winter=雪
+let seasonLook = 'summer';
+export const setSeasonLook = (look) => { seasonLook = look || 'summer'; };
+export const seasonLookNow = () => seasonLook;
+export const buildingImage = (name, mode) => tintedImage(`assets/building/${name}.png`, mode, VARIANT_SIZE, seasonLook);
+// 季節に合わせて、絵の色を変える（木の葉の色。冬は、どの絵にも上のほうへうっすら雪）
+function seasonPaint(g, c, path, look) {
+  const leafy = /obj_tree|obj_grass/.test(path);
+  if (!(leafy && look !== 'summer') && look !== 'winter') return;
+  const im = g.getImageData(0, 0, c.width, c.height);
+  const d = im.data;
+  const w = c.width, h = c.height;
+  if (leafy) {
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const r = d[i], gr = d[i + 1], b = d[i + 2];
+      if (!(gr > r * 1.04 && gr > b * 1.04)) continue; // 緑の所（葉）だけ
+      const l = (r + gr + b) / 3;
+      if (look === 'spring' || look === 'sakura') { const k = look === 'sakura' ? 1 : 0.8; d[i] = Math.min(255, l * 1.5 + 70 * k); d[i + 1] = Math.min(255, l * 1.15 + 34); d[i + 2] = Math.min(255, l * 1.25 + 52); }
+      else if (look === 'autumn') { const yel = ((i / 4) % w) > w * 0.5 === (Math.floor(i / 4 / w) > h * 0.45); d[i] = Math.min(255, l * 1.7 + 40); d[i + 1] = Math.min(255, l * (yel ? 1.35 : 0.75) + (yel ? 20 : 0)); d[i + 2] = l * 0.45; }
+      else if (look === 'winter') { d[i] = l * 0.9 + 40; d[i + 1] = l * 0.9 + 44; d[i + 2] = l * 0.9 + 46; }
+    }
+  }
+  if (look === 'winter') {
+    // 上から見えている面に、うっすら雪（列ごとに、いちばん上の点から少し下までを白くする）
+    const cap = Math.max(2, Math.round(h * 0.055));
+    for (let x = 0; x < w; x++) {
+      let y = 0;
+      while (y < h && d[(y * w + x) * 4 + 3] < 128) y++;
+      for (let k = 0; k < cap && y + k < h; k++) {
+        const i = ((y + k) * w + x) * 4;
+        if (d[i + 3] < 128) break;
+        const a = 0.85 * (1 - k / cap);
+        d[i] += (244 - d[i]) * a; d[i + 1] += (246 - d[i + 1]) * a; d[i + 2] += (250 - d[i + 2]) * a;
+      }
+    }
+  }
+  g.putImageData(im, 0, 0);
+}
 // 内装の絵などにも使う。maxSize は作り置きする横幅の上限。
-export function tintedImage(path, mode, maxSize) {
+export function tintedImage(path, mode, maxSize, look = '') {
   const img = getImage(path);
   if (!img) return null;
-  const key = `${path}:${mode}`;
+  const key = `${path}:${mode}:${look}`;
   let c = variants.get(key);
   if (c) return c;
   const size = Math.min(maxSize, img.width);
@@ -31,6 +69,7 @@ export function tintedImage(path, mode, maxSize) {
   const g = c.getContext('2d');
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, 0, 0, c.width, c.height);
+  if (look) { try { seasonPaint(g, c, path, look); } catch (e) { /* 中身を読めない環境では、元の絵のまま */ } }
   if (mode !== 'lit') {
     try {
       const im = g.getImageData(0, 0, c.width, c.height);
@@ -115,6 +154,8 @@ function drawBox(ctx, def, x, y, span, mode) {
 // くすんだ色。同じ種類のマスがとなりにあると、つながって見える。nb = { u, d, l, r }（上・下・左・右に同じ種類があるか）
 const G = BUILDING_BY_ID;
 export const LAND_COLORS = ['#6c8a5e', '#688659']; // 草地（何も置いていない地面）。白いキャラクターが見える、くすんだ緑
+// 季節ごとの草地の色（冬は、うっすら雪）
+export const LAND_SEASON = { spring: ['#78966a', '#749264'], sakura: ['#78966a', '#749264'], summer: LAND_COLORS, autumn: ['#8a8a5c', '#868658'], winter: ['#c2ccc9', '#bec8c5'] };
 // 外側の角だけ丸めた四角（となりに同じ種類がある側は、まっすぐつなぐ）
 function blob(g, x, y, w, h, nb, r) {
   const tl = !nb.u && !nb.l ? r : 0;
@@ -181,6 +222,7 @@ export function drawGround(g, type, x, y, ts, nb, lv = 2) {
     g.fillStyle = shade(color, 0.86);
     for (const [px, py] of [[0.25, 0.3], [0.65, 0.2], [0.5, 0.65], [0.8, 0.75], [0.2, 0.8]]) g.fillRect(x + ts * px, y + ts * py, Math.max(1, ts * 0.06), Math.max(1, ts * 0.06));
   } else if (type === 'pond') {
+    const ice = seasonLook === 'winter'; // 冬は、池に氷
     blob(g, x, y, ts + 0.5, ts + 0.5, nb, ts * 0.38);
     g.fillStyle = shade(color, 0.8); // 岸
     g.fill();
@@ -189,7 +231,7 @@ export function drawGround(g, type, x, y, ts, nb, lv = 2) {
     const x0 = x + (nb.l ? 0 : m);
     const y0 = y + (nb.u ? 0 : m);
     blob(g, x0, y0, x + ts + 0.5 - (nb.r ? 0 : m) - x0, y + ts + 0.5 - (nb.d ? 0 : m) - y0, nb, ts * 0.3);
-    g.fillStyle = color;
+    g.fillStyle = ice ? '#cfe4ec' : color;
     g.fill();
     // さざ波（マスごとに位置を変えて、つなぎ目を目立たせない）
     g.strokeStyle = 'rgba(255,255,255,0.28)';

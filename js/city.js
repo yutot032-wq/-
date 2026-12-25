@@ -2,6 +2,7 @@
 // 画面は js/scenes/town.js・town3d.js・interior.js。
 import { CITY } from '../data/city.js';
 import { BUILDING_BY_ID } from '../data/buildings.js';
+import { eventGiftMul } from './season.js';
 
 const U = CITY.upgrade;
 const DAY = 86400000;
@@ -108,7 +109,8 @@ const MATERIAL_SHOP = { wood: 'sawmill', cloth: 'tailor', machine: 'factory' };
 // 家具を贈る霊玉（製材所・仕立て屋・工場を増築していると、その材料の家具が割引）
 export function giftCost(state, f) {
   const shop = MATERIAL_SHOP[f.material];
-  return shop && facilityStage(state, shop) >= 2 ? Math.round(f.cost * (1 - U.facility.giftCut)) : f.cost;
+  const base = Math.round(f.cost * eventGiftMul(f.id)); // 行事の記念の家具は、その行事の間だけ安い
+  return shop && facilityStage(state, shop) >= 2 ? Math.round(base * (1 - U.facility.giftCut)) : base;
 }
 // 土地を買う霊玉の割引（市役所の段階）と、うわさを集めなおす霊玉の倍率（郵便局を増築していると半分）
 export const landCut = (state) => U.facility.landCut[facilityStage(state, 'cityhall')] || 0;
