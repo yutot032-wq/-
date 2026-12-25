@@ -8,6 +8,8 @@ import { FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, MATERIAL_FACILITY } from '../
 import { LUNCH_HOURS, WEEKDAYS } from '../data/schedule.js';
 import { STAGES } from '../data/stages.js';
 import { addItem } from './state.js';
+import { CITY } from '../data/city.js';
+import { capMul, facilityStage, houseCap, humanity, landCut, workersOf, worksAt, workerMax } from './city.js';
 
 const T = CONFIG.town;
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -20,7 +22,7 @@ export function townSize(state) {
 }
 // 次に土地を買う値段（買うほど上がる）
 export function landCost(state) {
-  return Math.round((T.landCostBase * Math.pow(T.landCostGrowth, state.town.bought || 0)) / 10) * 10;
+  return Math.round((T.landCostBase * Math.pow(T.landCostGrowth, state.town.bought || 0) * (1 - landCut(state))) / 10) * 10; // 市役所を増築していると割引
 }
 export function canBuyLand(state) {
   return townSize(state) < T.maxSize;
@@ -97,10 +99,10 @@ export function roomOf(cell, id) {
 }
 // あと何体住めるか
 export function vacancy(cell) {
-  return T.houseMax - cell.residents.length;
+  return houseCap(cell) - cell.residents.length; // 定員は、建て替えの段階で増える（3 → 4 → 6）
 }
 export function jobOf(state, id) {
-  return state.town.cells.find((c) => c.worker === id) || null;
+  return state.town.cells.find((c) => worksAt(c, id)) || null;
 }
 // 家に住ませる（1体につき家は1軒。ほかの家に住んでいたら引っ越す）。満室なら false。
 // 贈られた家具は、引っ越し先の自分の部屋へ持っていく。住んだ日数は数え直す。
@@ -123,12 +125,33 @@ export function moveOut(cell, id) {
   if (room.gifts.length) cell.gifts = [...(cell.gifts || []), ...room.gifts];
 }
 // 店の店員を決める（1体につき店は1軒。ほかの店で働いていたら移る）
+// その店から、その店員を外す（1体目がいなくなったら、2体目が1体目になる）
+function leaveShop(cell, id) {
+  const rest = workersOf(cell).filter((w) => w !== id);
+  cell.worker = rest[0] || null;
+  cell.helpers = rest.slice(1);
+  if (!cell.helpers.length) delete cell.helpers;
+}
 export function assignWorker(state, cell, id, now = Date.now()) {
   tickTown(state, now);
-  if (id) for (const c of state.town.cells) if (c.worker === id && c !== cell) { c.worker = null; c.progress = 0; }
+  if (id) for (const c of state.town.cells) if (c !== cell && worksAt(c, id)) { leaveShop(c, id); if (!c.worker) c.progress = 0; }
   cell.worker = id;
+  delete cell.helpers;
   cell.progress = 0;
   cell.last = now;
+}
+// 建て替えた店（店員が2体以上）: タップしたIDKを店員に加える／すでに店員なら外す。いっぱいなら false
+export function toggleWorker(state, cell, id, now = Date.now()) {
+  tickTown(state, now);
+  if (worksAt(cell, id)) { leaveShop(cell, id); return true; }
+  if (workersOf(cell).length >= workerMax(cell)) return false;
+  for (const c of state.town.cells) if (c !== cell && worksAt(c, id)) { leaveShop(c, id); if (!c.worker) c.progress = 0; }
+  const list = [...workersOf(cell), id];
+  cell.worker = list[0];
+  cell.helpers = list.slice(1);
+  if (!cell.helpers.length) delete cell.helpers;
+  cell.last = now;
+  return true;
 }
 
 // ================= 1日の時間割（IDKごと。data/idk.js の life） =================
@@ -265,10 +288,11 @@ export function townFacts(state) {
   const jobBy = {}; // IDKのid → 働いている店
   for (const c of cells) {
     for (const r of c.residents) homeBy[r.id] = c;
-    if (c.worker) jobBy[c.worker] = c;
+    for (const w of workersOf(c)) jobBy[w] = c;
   }
   const byType = cells.reduce((m, c) => { (m[c.type] ||= []).push(c); return m; }, {});
   if (byType.swing) byType.park = [...(byType.park || []), ...byType.swing]; // すべり台もブランコも「遊び場」
+  const human = humanity(state);
   return {
     homeBy, jobBy, byType,
     map: tileMap(state), // マス → そこにあるもの
@@ -276,6 +300,7 @@ export function townFacts(state) {
     fun: cells.filter((c) => (c.type === 'bathhouse' || c.type === 'cinema') && c.worker), // 営業している銭湯・映画館
     homes: cells.filter((c) => c.residents.length), // 住人のいる家
     residents: Object.keys(homeBy).length, // 街に住んでいる数
+    human, city: human.stage, // にんげん度と、街の段階（0=隠れ里 … 4=大都市）
   };
 }
 // そのIDKの拠点（家。無ければ店。どちらも無ければ街の入口）
@@ -322,7 +347,7 @@ export function mood(state, id, facts = townFacts(state)) {
     { label: `同居（${friendNames(id)}と同じ家）`, ok: friendsOf(id).some((f) => !!roomOf(home, f)) },
     { label: '好みの家具を贈られた', ok: liked },
     { label: '銭湯（営業している）', ok: facts.fun.some((c) => c.type === 'bathhouse') },
-    { label: '映画館（営業中・2体以上住む）', ok: facts.fun.some((c) => c.type === 'cinema') && facts.residents >= 2 },
+    { label: '映画館（営業中・2体以上住む）', ok: facts.fun.some((c) => c.type === 'cinema') && (facts.residents >= 2 || facilityStage(state, 'cinema') >= 2) },
     { label: 'おねがいをかなえてもらった（1日のあいだ）', ok: ((state.cheer || {})[id] || 0) > Date.now() },
   ];
   return { level: items.filter((i) => i.ok).length, max: items.length, items };
@@ -334,12 +359,19 @@ export function production(cell) {
   const def = BUILDING_BY_ID[cell.type];
   if (def.kind !== 'shop' || !def.products.length) return null; // 施設は品物を作らない
   const id = def.products.includes(cell.product) ? cell.product : def.products[0];
-  return { id, name: ITEM_BY_ID[id].name, time: ITEM_BY_ID[id].time, cap: def.cap };
+  return { id, name: ITEM_BY_ID[id].name, time: ITEM_BY_ID[id].time, cap: Math.round(def.cap * capMul(cell)) }; // 在庫の上限は、建て替えの段階で増える
 }
 // 生産の速さ = 店との相性（得意1.0・普通0.7・苦手0.4）×（1 + 機嫌の分）
+// 店員が2体以上いる店は、店員ごとに生産する（2体目からは、data/city.js の helperRate 倍）
+export function workerRate(state, cell, id, facts = townFacts(state)) {
+  const first = cell.worker === id;
+  return T.affinity[affinityOf(id, cell.type)] * (1 + T.moodSpeed * mood(state, id, facts).level) * (first ? 1 : CITY.upgrade.shop.helperRate);
+}
+// 店員が全員働いているときの速さ（画面に出す数字）
 export function productionRate(state, cell, facts = townFacts(state)) {
-  if (!cell.worker) return 0;
-  return T.affinity[affinityOf(cell.worker, cell.type)] * (1 + T.moodSpeed * mood(state, cell.worker, facts).level);
+  let rate = 0;
+  for (const id of workersOf(cell)) rate += workerRate(state, cell, id, facts);
+  return rate;
 }
 // 時間を進めて生産する。店員が勤務していた時間だけ進む（閉じていた間のぶんも、時間割と休日から計算する）。
 export function tickTown(state, now = Date.now()) {
@@ -351,12 +383,19 @@ export function tickTown(state, now = Date.now()) {
     cell.last = now;
     if (!p || !cell.worker) continue;
     if (cell.stock >= p.cap) { cell.progress = 0; continue; }
-    const sec = dutySeconds(cell.worker, from, now);
-    if (sec <= 0) continue;
-    facts ||= townFacts(state);
-    cell.progress += sec * productionRate(state, cell, facts);
+    // 店員ごとに、勤務していた時間だけ進む
+    let work = 0;
+    for (const id of workersOf(cell)) {
+      const sec = dutySeconds(id, from, now);
+      if (sec <= 0) continue;
+      facts ||= townFacts(state);
+      work += sec * workerRate(state, cell, id, facts);
+    }
+    if (work <= 0) continue;
+    cell.progress += work;
     const made = Math.min(Math.floor(cell.progress / p.time), p.cap - cell.stock);
     cell.stock += made;
+    cell.made = (cell.made || 0) + made; // 作った品物の累計（建て替えの条件）
     cell.progress = cell.stock >= p.cap ? 0 : cell.progress - made * p.time;
   }
 }

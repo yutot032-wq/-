@@ -11,6 +11,7 @@ import { drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '..
 import { ui, drawHeader } from '../ui.js';
 import { DAILY, SHORT } from '../../data/text.js';
 import { dailyRumor } from '../daily.js';
+import { refreshMul } from '../city.js';
 
 const H = CONFIG.screen.h;
 
@@ -92,7 +93,7 @@ export class RumorScene {
     }
 
     text(ctx, '信憑度が低いうわさは、ガセ（何も出ない・人間の待ち伏せ）のことがある。そのかわり報酬は多め', 60, 650, { size: 17, color: '#d8c8a8', bold: false });
-    const cost = CONFIG.rumor.refreshCost;
+    const cost = Math.round(CONFIG.rumor.refreshCost * refreshMul(st)); // 郵便局を増築していると半分
     ui.button(ctx, { x: 880, y: 630, w: 360, h: 60 }, `噂を集めなおす（霊玉${cost}）`, () => {
       st.orbs -= cost;
       refreshRumors(st);

@@ -8,6 +8,7 @@ import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { NEXT, fill } from '../data/text.js';
 import { SHINY } from '../data/shiny.js';
+import { worksAt } from './city.js';
 import { dailyOpen } from './daily.js';
 import { requestList, requestState } from './requests.js';
 import { addEvidence, addItem, bump, formCheck, mark, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
@@ -250,7 +251,7 @@ export function nextStep(state) {
   const formable = owned.find((id) => formCheck(state, id).ok);
   if (formable) return go(fill(NEXT.form, { name: name(formable) }), 'training');
   const closed = cells.find((c) => BUILDING_BY_ID[c.type]?.kind === 'shop' && !c.worker);
-  const jobless = owned.find((id) => !cells.some((c) => c.worker === id));
+  const jobless = owned.find((id) => !cells.some((c) => worksAt(c, id)));
   if (closed && jobless) return go(fill(NEXT.work, { shop: BUILDING_BY_ID[closed.type].name, name: name(jobless) }), 'town');
   if (cells.reduce((n, c) => n + (c.stock || 0), 0) >= 6) return go(NEXT.stock, 'town');
   const rq = requestList(state).find((r) => r.kind !== 'furniture' && requestState(state, r).ok); // すぐかなえられるおねがい

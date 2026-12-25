@@ -5,12 +5,14 @@ import { FULL, W } from '../screen.js';
 // 視点: 1本指（左ドラッグ）で移動 / 2本指のひねり（右ドラッグ・Shift＋ドラッグの左右）で回転 /
 //       2本指を上下（右ドラッグの上下）で傾き / つまむ（ホイール）で拡大縮小。
 import { CONFIG } from '../../data/config.js';
+import { CITY } from '../../data/city.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { bump, timeOfDay } from '../state.js';
 import { activityAt, canBuild, canPlace, cellAt, production, sizeOf, townSize, unlockText } from '../townLogic.js';
 import { drawItem, panel, shinyCanvas, text } from '../draw.js';
 import { ui } from '../ui.js';
+import { workersOf } from '../city.js';
 import { TownScene } from './town.js';
 
 const H = CONFIG.screen.h;
@@ -18,6 +20,7 @@ const HOME = { yaw: 0, pitch: 0.82 };
 // 街の中の場所 → 画面の場所（立体の絵は画面ぜんたいに描いているので、そのぶんずらす）
 const proj = (view, x, y, z) => { const p = view.project(x, y, z, FULL.w, H); if (p) p.x += FULL.x; return p; };
 const MARK = { ok: '#7dff9a', bad: '#ff5a5a', sel: '#ffd35c' };
+const SCAFFOLD = CITY.upgrade.scaffold;
 
 // この端末で立体の表示（WebGL）が使えるか。一度だけ調べる
 let webgl = null;
@@ -255,7 +258,7 @@ export class Town3DScene extends TownScene {
     // 窓の明かり（平面の街と同じ決まり）: 店は店員が働いているとき、家は起きている住人が中にいるとき。街灯は夕方と夜いつも
     v.light(tod, (c) => {
       const def = BUILDING_BY_ID[c.type];
-      if (def.kind === 'shop') return !!c.worker && activityAt(c.worker, true, now) === 'work';
+      if (def.kind === 'shop') return workersOf(c).some((w) => activityAt(w, true, now) === 'work');
       if (def.kind === 'house') return c.residents.some((r) => { const w = this.walkers[r.id]; return w && w.dest === c && w.inside && !w.moving && w.act !== 'sleep'; });
       return !!def.light;
     });
@@ -339,6 +342,36 @@ export class Town3DScene extends TownScene {
       ctx.fill();
       text(ctx, `${c.stock}`, p.x + r * 0.8, p.y + bob - r * 0.7 + 1, { size: 13, align: 'center', color: '#fff' });
       if (free) ui.hit({ x: p.x - 28, y: p.y - 28, w: 56, h: 56 }, () => this.collect(c), `受け取る:${c.type}`);
+    }
+    // 建て替えの演出: 足場が組まれて、外れる（建物の箱のまわりに、足場の線を重ねる）
+    {
+      const nowMs = Date.now();
+      for (const b of v.boxes) {
+        const age = (nowMs - (b.cell.builtT || 0)) / 1000;
+        if (!(age >= 0 && age < SCAFFOLD)) continue;
+        const a = Math.min(1, age / 0.3, (SCAFFOLD - age) / 0.5);
+        const { min, max } = b.box;
+        const P = (x, y, z) => proj(v, x, y, z);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, a);
+        ctx.strokeStyle = '#8a6a3a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        const line = (p, q) => { if (p && q) { ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } };
+        for (let i = 0; i <= 4; i++) { // 柱
+          const t = i / 4;
+          line(P(min.x + (max.x - min.x) * t, 0, max.z), P(min.x + (max.x - min.x) * t, max.y, max.z));
+          line(P(max.x, 0, min.z + (max.z - min.z) * t), P(max.x, max.y, min.z + (max.z - min.z) * t));
+          line(P(min.x, 0, min.z + (max.z - min.z) * t), P(min.x, max.y, min.z + (max.z - min.z) * t));
+        }
+        for (let y = 0.4; y <= max.y + 0.01; y += 0.4) { // 横木
+          line(P(min.x, y, max.z), P(max.x, y, max.z));
+          line(P(max.x, y, min.z), P(max.x, y, max.z));
+          line(P(min.x, y, min.z), P(min.x, y, max.z));
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     // 住民のおねがいの印（外にいれば頭の上、中にいれば家の屋根の上）
     if (!this.photo) for (const m of this.requestMarks()) {

@@ -38,3 +38,32 @@ export const LIGHTS = {
   night: { amb: ['#7080c8', 0.3], sun: ['#8494d8', 0.12], sky: '#141a33', sprite: '#7e88b8', dir: [0.4, 1, 0.6] },
 };
 export const WINDOW = { lit: '#ffd84a', day: '#c4e6f2', dark: '#2b3350', lampOff: '#d8d4c0' };
+
+// 建て替え（追加仕様04）: 同じ場所で上へ育てた建物の模型。元の模型の壁を上へ伸ばし、屋根・煙突など壁より上にあるものを持ち上げ、
+// 階ごとに帯と窓を足す。1階の看板・のれん・入口はそのまま残るので、元の建物の特徴（屋根の色、看板、のれん、煙突）が残る。
+export function stackedModel(parts, stage) {
+  const body = parts[0];
+  if (stage <= 1 || !body || (body.s !== 'box' && body.s !== 'rbox')) return parts;
+  const [w, h, d] = body.d;
+  const [bx, y0, bz] = body.p;
+  const top = y0 + h;
+  const fh = Math.max(0.62, h * 0.8); // 1階ぶんの高さ
+  const add = fh * (stage - 1);
+  const out = parts.map((p, i) => {
+    if (i === 0) return { ...p, d: [w, h + add, d] };
+    if (p.p[1] >= top - 0.03 && p.s !== 'flat' && p.s !== 'disc' && p.bucket !== 'shadow') return { ...p, p: [p.p[0], p.p[1] + add, p.p[2]] };
+    return p;
+  });
+  for (let k = 1; k < stage; k++) {
+    const fy = top + (k - 1) * fh;
+    out.push({ s: 'box', p: [bx, fy - 0.03, bz], d: [w + 0.07, 0.07, d + 0.07], c: '#8a6f68' }); // 階の境の帯
+    const n = Math.max(2, Math.round(w / 0.6));
+    for (let i = 0; i < n; i++) {
+      const x = bx - w / 2 + (i + 0.5) * (w / n);
+      out.push({ s: 'win', p: [x, fy + fh * 0.28, bz + d / 2], d: [0.26, fh * 0.44] });
+      out.push({ s: 'win', p: [x, fy + fh * 0.28, bz - d / 2], d: [0.26, fh * 0.44], face: 'b', detail: true });
+    }
+    out.push({ s: 'win', p: [bx - w / 2, fy + fh * 0.28, bz], d: [0.3, fh * 0.44], face: 'l' }, { s: 'win', p: [bx + w / 2, fy + fh * 0.28, bz], d: [0.3, fh * 0.44], face: 'r' });
+  }
+  return out;
+}

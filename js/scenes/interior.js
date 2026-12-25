@@ -17,6 +17,7 @@ import { activityAt, affinityOf, giftBlock, daysLived, furnitureOf, hangoutOf, h
 import { drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { tintedImage } from '../buildingArt.js';
 import { ui, drawHeader } from '../ui.js';
+import { giftCost, houseCap, stageOf, workersOf } from '../city.js';
 
 const H = CONFIG.screen.h;
 const STRIP = { x: 0, y: 668, w: 1280, h: 52 }; // 画面下の帯（顔と名前）
@@ -73,8 +74,9 @@ export class InteriorScene {
     const st = this.game.state;
     const f = FURNITURE_BY_ID[id];
     const room = roomOf(this.cell, this.sel);
-    if (st.orbs < f.cost || giftBlock(st, room, id)) return;
-    st.orbs -= f.cost;
+    const cost = giftCost(st, f);
+    if (st.orbs < cost || giftBlock(st, room, id)) return;
+    st.orbs -= cost;
     room.gifts.push(id);
     this.gifting = false;
     this.game.toast(`${idkName(st, room.id)}に「${f.name}」を贈った。さっそく部屋に置いてくれた`);
@@ -113,7 +115,7 @@ export class InteriorScene {
       this.factsT = this.t;
       const at = new Date();
       const free = (id) => ['free', 'holiday'].includes(activityAt(id, !!this.facts.jobBy[id], at));
-      this.guests = def.enter ? ownedIds(st).filter((id) => free(id) && hangoutOf(st, id, this.facts, at) === cell) : def.food ? ownedIds(st).filter((id) => id !== cell.worker && activityAt(id, !!this.facts.jobBy[id], at) === 'lunch' && lunchShopOf(st, id, this.facts) === cell) : [];
+      this.guests = def.enter ? ownedIds(st).filter((id) => free(id) && hangoutOf(st, id, this.facts, at) === cell) : def.food ? ownedIds(st).filter((id) => !workersOf(cell).includes(id) && activityAt(id, !!this.facts.jobBy[id], at) === 'lunch' && lunchShopOf(st, id, this.facts) === cell) : [];
     }
     const now = new Date();
     if (this.house && !roomOf(cell, this.sel)) this.sel = cell.residents[0]?.id || null;
@@ -200,6 +202,16 @@ export class InteriorScene {
       else if (act === 'sleep') status = '勤務時間外（家で寝ている）';
       else status = '勤務時間外';
       this.states[who] = { act, status };
+      // 建て替えた店: 2体目からの店員も、働いている間は店に立つ
+      workersOf(cell).slice(1).forEach((id, k) => {
+        if (activityAt(id, true, now) === 'work') this.person(ctx, id, W * (WORKER_X + 0.1 * (k + 1)) + Math.sin(this.t * 1.1 + k + 1) * 10, feet - Math.abs(Math.sin(this.t * 4.6 + k)) * 5, r * 0.94, 1, true);
+      });
+    }
+    if (stageOf(cell) > 1) {
+      // 2段階より上は、画面の隅に「2階あり」の印
+      const tag = { x: 14, y: 72, w: 132, h: 40 };
+      panel(ctx, tag, { fill: 'rgba(20,14,34,0.85)', stroke: '#ffd35c', radius: 8 });
+      text(ctx, `${stageOf(cell)}階あり`, tag.x + tag.w / 2, tag.y + tag.h / 2 + 1, { size: 20, align: 'center', color: '#ffd35c' });
     }
     if (place) { if (!guests.length) text(ctx, SHORT.placeEmpty, W * 0.5, 110, { size: 30, align: 'center', color: '#f4efe6', outline: true }); }
     else if (!here) text(ctx, !who ? SHORT.shopNoWorker : act === 'lunch' ? SHORT.shopLunch : SHORT.shopClosed, W * 0.5, 110, { size: 30, align: 'center', color: who ? '#f4efe6' : '#ff9a8a', outline: true });
@@ -218,12 +230,24 @@ export class InteriorScene {
   drawHouse(ctx, tod, now) {
     const rooms = this.cell.residents.length ? this.cell.residents : [null];
     const n = rooms.length;
+    if (n > 3) {
+      // 建て替えた家（4〜6部屋）: 2段に並べる（上が2階）
+      const cols = Math.ceil(n / 2);
+      const size = Math.min(Math.floor((H - 60 - STRIP.h) / 2), Math.floor(W / cols));
+      rooms.forEach((room, i) => {
+        const row = i < cols ? 1 : 0; // 先に入った住人が1階（下の段）
+        const inRow = row ? cols : n - cols;
+        const x0 = (W - size * inRow) / 2;
+        this.drawRoom(ctx, room, x0 + (row ? i : i - cols) * size, 60 + (1 - row) * 0 + row * size, size, tod, now, row ? i : i - cols, false);
+      });
+      return;
+    }
     const size = Math.min(H, Math.floor(W / n)); // 部屋は正方形
     const x0 = (W - size * n) / 2;
     const y0 = n === 1 ? 0 : Math.max(60, (H - STRIP.h + 60 - size) / 2); // 2〜3部屋のときは、上の帯と下の帯のあいだに置く
     rooms.forEach((room, i) => this.drawRoom(ctx, room, x0 + i * size, Math.min(y0, H - size), size, tod, now, i));
   }
-  drawRoom(ctx, room, x, y, size, tod, now, i) {
+  drawRoom(ctx, room, x, y, size, tod, now, i, stretch = true) {
     const st = this.game.state;
     const facts = this.facts;
     const def = BUILDING_BY_ID[this.cell.type];
@@ -251,7 +275,7 @@ export class InteriorScene {
       ctx.drawImage(bg, x, y, size, size);
       // 横に広い画面では、いちばん左と右の部屋の端の色を外へ延ばす
       const n = Math.max(1, this.cell.residents.length);
-      if (i === 0) this.blend(ctx, bg, x, y, size * n, size);
+      if (i === 0 && stretch) this.blend(ctx, bg, x, y, size * n, size);
     }
     else {
       ctx.fillStyle = '#8a7c6c';
@@ -313,27 +337,30 @@ export class InteriorScene {
       }
       if (!who) { text(ctx, '閉店中。街の画面で「店員」をえらぶと、IDKが働きはじめます。', 16, cy, { size: 20, color: '#ff9a8a' }); return; }
       face(who, 32);
-      text(ctx, `店員: ${idkName(st, who)}`, 62, cy, { size: 22, maxW: 250 });
+      const crew = workersOf(cell);
+      crew.slice(1).forEach((id, k) => face(id, 32 + (k + 1) * 30));
+      text(ctx, crew.length > 1 ? `店員${crew.length}体` : `店員: ${idkName(st, who)}`, 62 + (crew.length - 1) * 30, cy, { size: crew.length > 1 ? 18 : 22, maxW: 250 - (crew.length - 1) * 30 });
       text(ctx, `いま: ${this.states[who].status}`, 320, cy, { size: 19, color: '#ffd35c', maxW: 340 });
       const p = production(cell);
       const info = p ? `${p.name} ${cell.stock}/${p.cap}（相性: ${AFFINITY_NAMES[affinityOf(who, cell.type)]}・速さ×${productionRate(st, cell, this.facts).toFixed(2)}）` : BUILDING_BY_ID[cell.type].effect;
       text(ctx, info, 670, cy, { size: 18, color: '#bfeaff', maxW: 596 });
       return;
     }
-    const max = CONFIG.town.houseMax;
+    const max = houseCap(cell);
+    const sw = max > 3 ? Math.floor(654 / max) : 218; // 定員が増えたら、枠を細くして並べる
     for (let i = 0; i < max; i++) {
       const room = cell.residents[i];
-      const r = { x: 6 + i * 218, y: STRIP.y + 3, w: 212, h: STRIP.h - 6 };
+      const r = { x: 6 + i * sw, y: STRIP.y + 3, w: sw - 6, h: STRIP.h - 6 };
       const on = room && room.id === this.sel;
       panel(ctx, r, { fill: on ? '#463c60' : '#2a2438', stroke: on ? '#ffd35c' : 'rgba(255,255,255,0.2)', radius: 8 });
       if (!room) { text(ctx, '空き', r.x + r.w / 2, cy, { size: 16, align: 'center', color: '#8a84a0', bold: false }); continue; }
       face(room.id, r.x + 26);
-      text(ctx, idkName(st, room.id), r.x + 52, cy - 10, { size: 18, maxW: r.w - 58 });
-      text(ctx, ACTIVITY_NAMES[this.states[room.id].act], r.x + 52, cy + 12, { size: 14, bold: false, color: '#ffd35c', maxW: r.w - 58 });
+      text(ctx, idkName(st, room.id), r.x + 52, cy - 10, { size: max > 3 ? 13 : 18, maxW: r.w - 58 });
+      text(ctx, ACTIVITY_NAMES[this.states[room.id].act], r.x + 52, cy + 12, { size: max > 3 ? 11 : 14, bold: false, color: '#ffd35c', maxW: r.w - 58 });
       if (!this.gifting && !this.detail) ui.hit({ x: r.x, y: r.y - 24, w: r.w, h: r.h + 24 }, () => { this.sel = room.id; this.game.sfx('tap'); }, `住人:${room.id}`);
     }
     if (who) text(ctx, `${idkName(st, who)}: ${this.states[who].status}`, 670, cy, { size: 19, color: '#ffd35c', maxW: 596 });
-    else text(ctx, `空き家。街の画面で「住人」をえらぶと、IDKが住みはじめます（1軒に${max}体まで）。`, 670, cy, { size: 16, color: '#c9c0da', bold: false, maxW: 596 });
+    else text(ctx, `空き家。街の画面で「住人」をえらぶと、IDKが住みはじめます（${max}体まで）。`, 670, cy, { size: 16, color: '#c9c0da', bold: false, maxW: 596 });
   }
 
   // くわしい様子: 時間割・休日・好物・機嫌の内訳
@@ -375,14 +402,14 @@ export class InteriorScene {
     FURNITURE.slice(this.page * per, (this.page + 1) * per).forEach((f, i) => {
       const r = { x: p.x + 30 + (i % 6) * 184, y: p.y + 70 + Math.floor(i / 6) * 150, w: 176, h: 140 };
       const why = giftBlock(st, room, f.id);
-      const ok = st.orbs >= f.cost && !why;
+      const ok = st.orbs >= giftCost(st, f) && !why;
       const liked = likes.includes(f.id);
       panel(ctx, r, { fill: ok ? '#463c60' : '#2a2438' });
       ctx.save();
       if (!ok) ctx.globalAlpha = 0.45;
       drawThing(ctx, f.id, f, r.x + r.w / 2, r.y + 78, Math.min(1, 120 / f.w, 60 / f.h));
       text(ctx, f.name, r.x + r.w / 2, r.y + 100, { size: 15, align: 'center', maxW: r.w - 8 });
-      text(ctx, `${f.place === 'floor' ? '床' : '壁'}・霊玉 ${f.cost}`, r.x + r.w / 2, r.y + 122, { size: 14, align: 'center', bold: false, color: '#bfeaff' });
+      text(ctx, `${f.place === 'floor' ? '床' : '壁'}・霊玉 ${giftCost(st, f)}`, r.x + r.w / 2, r.y + 122, { size: 14, align: 'center', bold: false, color: '#bfeaff' });
       ctx.restore();
       if (why) text(ctx, why, r.x + r.w / 2, r.y + 16, { size: 12, align: 'center', color: '#ff9a8a' });
       else if (liked) text(ctx, '好み！', r.x + r.w - 10, r.y + 16, { size: 13, align: 'right', color: '#ffd35c' });

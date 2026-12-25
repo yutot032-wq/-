@@ -8,6 +8,7 @@ import { GUIDE, TIPS, TUTORIAL, fill } from '../data/text.js';
 import { affinityOf, isHouse, isShop, pendingStock, sizeOf, vacancy } from './townLogic.js';
 import { font, panel, rr, text, wrapText } from './draw.js';
 import { ui } from './ui.js';
+import { worksAt } from './city.js';
 
 const STEPS = ['trial', 'house', 'shop', 'collect', 'level'];
 const off = () => !!globalThis.__noGuide; // 動作確認のとき、案内を出さない
@@ -16,7 +17,7 @@ export function guideOn(state) {
   return !!state && !!state.guide && !state.guide.done && !off() && state.tutorial >= TUTORIAL.length;
 }
 const homeless = (st) => Object.keys(st.idk).find((id) => !st.town.cells.some((c) => c.residents.some((r) => r.id === id)));
-const jobless = (st) => Object.keys(st.idk).find((id) => !st.town.cells.some((c) => c.worker === id));
+const jobless = (st) => Object.keys(st.idk).find((id) => !st.town.cells.some((c) => worksAt(c, id)));
 
 // いまの一歩。することが無ければ null。
 function currentStep(st) {

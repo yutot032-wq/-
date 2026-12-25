@@ -12,6 +12,7 @@ import { addEvidence, addItem, bump } from './state.js';
 import { friendsOf, furnitureOf, giftBlock, homeOf, jobOf, roomOf } from './townLogic.js';
 import { currentChapter, rollEvidence } from './progress.js';
 import { dayKey } from './daily.js';
+import { giftCost } from './city.js';
 
 const Q = CONFIG.requests;
 const pickOne = (list, rng) => list[Math.floor(rng() * list.length)];
@@ -90,7 +91,8 @@ export function requestState(state, r) {
     const f = FURNITURE_BY_ID[r.what];
     const placed = !!room && room.gifts.includes(r.what);
     const block = placed || !room ? null : giftBlock(state, room, r.what);
-    return { ok: placed || (!block && state.orbs >= f.cost), need: placed ? `${f.name}（もう贈った）` : `${f.name}（贈るのに霊玉${f.cost}）`, cost: placed ? 0 : f.cost, how: block || (placed || state.orbs >= f.cost ? '' : '霊玉が足りない') };
+    const cost = giftCost(state, f);
+    return { ok: placed || (!block && state.orbs >= cost), need: placed ? `${f.name}（もう贈った）` : `${f.name}（贈るのに霊玉${cost}）`, cost: placed ? 0 : cost, how: block || (placed || state.orbs >= f.cost ? '' : '霊玉が足りない') };
   }
   if (r.kind === 'live') {
     const ok = !!roomOf(homeOf(state, r.id), r.who);

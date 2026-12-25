@@ -6,7 +6,7 @@
 //   ・画質「軽い」は、輪郭線と細かい飾りを省き、描く細かさも下げる。
 import * as THREE from '../../vendor/three.module.min.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
-import { MODELS, GROUND, LAND, LIGHTS, WINDOW, fallbackModel } from '../../data/models3d.js';
+import { MODELS, GROUND, LAND, LIGHTS, WINDOW, fallbackModel, stackedModel } from '../../data/models3d.js';
 import { compileModel, place } from './geo.js';
 
 const IDK_H = 0.62; // IDKの背の高さ（マス）。建物の扉（0.6）とほぼ同じ
@@ -141,10 +141,11 @@ export class TownView {
     this.tmp = new THREE.Object3D();
     this.models = {};
   }
-  model(type, lod) {
-    const key = type + (lod ? ':far' : '');
+  // stage … 建て替えの段階（2・3は、上へ階を積んだ模型）
+  model(type, lod, stage = 1) {
+    const key = type + (stage > 1 ? `@${stage}` : '') + (lod ? ':far' : '');
     if (!this.models[key]) {
-      const parts = MODELS[type] || fallbackModel(BUILDING_BY_ID[type]);
+      const parts = stackedModel(MODELS[type] || fallbackModel(BUILDING_BY_ID[type]), stage);
       this.models[key] = compileModel(lod ? parts.slice(0, 2) : parts, { detail: this.q.detail });
     }
     return this.models[key];
@@ -200,7 +201,7 @@ export class TownView {
       const key = `${Math.floor(c.x / CHUNK)},${Math.floor(c.y / CHUNK)}`;
       let ch = chunkOf.get(key);
       if (!ch) chunkOf.set(key, (ch = { near: {}, far: {}, x: (Math.floor(c.x / CHUNK) + 0.5) * CHUNK - half, z: (Math.floor(c.y / CHUNK) + 0.5) * CHUNK - half }));
-      const m = this.model(c.type);
+      const m = this.model(c.type, false, c.stage || 1);
       const rot = c.rot || 0;
       // 足元の影（建物の形に合わせた四角。少し右手前へずらす）
       if (s > 1) place(all, (this.models[`shadow${s}`] ||= compileModel([{ s: 'flat', p: [0.1, 0.004, 0.12], d: [s * 0.86, s * 0.8], bucket: 'shadow' }])), x, z);
@@ -208,7 +209,7 @@ export class TownView {
       const { solid, ...rest } = m.buckets;
       if (solid) place(ch.near, { buckets: { solid } }, x, z, rot);
       const r = place(all, { buckets: rest }, x, z, rot);
-      if (s > 1) place(ch.far, this.model(c.type, true), x, z, rot);
+      if (s > 1) place(ch.far, this.model(c.type, true, c.stage || 1), x, z, rot);
       else if (solid) place(ch.far, { buckets: { solid } }, x, z, rot);
       if (r.win) this.winRanges.push({ cell: c, kind: def.kind, start: r.win[0], count: r.win[1] });
       if (def.light) lamps.push([x, z]);
