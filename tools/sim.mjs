@@ -151,10 +151,10 @@ export const SCENARIOS = {
     } else { b.order = 'advance'; brute(b); if (b.bossActive() && b.boss.stun <= 0) b.useItem('decoy'); }
   } },
   // 壁を切らさず朧車に触れさせない。弱ってきたらカメラで止めて、10秒以内に倒す
-  sky_fish: { ids: ['kappa', 'zashiki', 'kuchisake', 'hanako', 'ittan'], items: ['camera'], play(b) {
+  sky_fish: { ids: ['kappa', 'zashiki', 'kuchisake', 'hanako', 'ittan'], items: ['camera'], play(b, s) {
     if (b.allyCount('kappa') < 2) b.deploy('kappa');
     brute(b);
-    if (b.bossActive() && b.boss.stun <= 0 && b.boss.hp < b.boss.maxHp * 0.3) b.useItem('camera');
+    if (b.bossActive() && b.boss.hp < b.boss.maxHp * 0.22 && (s.cam == null || b.time - s.cam > 9.5) && b.useItem('camera')) s.cam = b.time;
   } },
   // 同時に4体まで。お菓子で気をそらして、120秒以内に倒す
   yokaiz: { ids: ['kappa', 'kuchisake', 'hanako', 'turbo_baba'], items: ['candy'], play(b) {
@@ -167,10 +167,11 @@ export const SCENARIOS = {
   // 問いかけには「言わない」。同時に4体まで。火を持つ仲間（筋肉ネコ）の攻撃を当てる
   yukionna: { ids: ['kappa', 'kinniku_neko', 'kuchisake', 'hanako'], require: ['kinniku_neko'], items: [], play(b) {
     if (b.choice) b.answerChoice(0);
-    if (b.allyCount() < 4) {
+    // あらわれるまでは3体まで（筋肉ネコのぶんを1つ、あけておく）。あらわれたら、まず筋肉ネコ
+    if (b.bossActive() && !b.allyCount('kinniku_neko')) { b.deploy('kinniku_neko'); return; }
+    if (b.allyCount() < (b.bossActive() ? 4 : 3)) {
       if (!b.allyCount('kappa')) b.deploy('kappa');
-      else if (b.bossActive() && !b.allyCount('kinniku_neko')) b.deploy('kinniku_neko');
-      else if (b.energy > 250 || b.bossActive()) pick(b, ['kinniku_neko', 'kuchisake', 'hanako', 'kappa']);
+      else if (b.energy > 250 || b.bossActive()) pick(b, b.bossActive() ? ['kinniku_neko', 'kuchisake', 'hanako', 'kappa'] : ['kuchisake', 'hanako', 'kappa']);
     }
   } },
   // 遠距離なし。あらわれたらポマードで止めて、90秒以内に倒す
@@ -179,13 +180,14 @@ export const SCENARIOS = {
     if (b.bossActive() && b.boss.stun <= 0 && b.time - b.bossSpawnTime > 3) b.useItem('pomade');
   } },
   // ずっと「待て」。飾り窓には近づかず、出てきた本体を遠距離で倒す。カメラで止める
-  doll: { ids: ['kappa', 'zashiki', 'hanako', 'suit_gaikotsu', 'tsuchinoko'], items: ['camera'], play(b) {
-    b.order = 'hold';
-    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+  // 遠距離は連れていかない。本体が出てきて立ち止まるまでは「待て」。止まったらカメラで動きを止めて「進め」で本体だけを倒す
+  doll: { ids: ['kappa', 'suit_gaikotsu', 'kuchisake', 'tsuchinoko', 'chupacabra'], items: ['camera'], play(b) {
+    const out = b.bossActive() && b.time - b.bossSpawnTime > 5;
+    b.order = out ? 'advance' : 'hold';
+    if (b.allyCount('kappa') < 2) b.deploy('kappa');
     if (!b.allyCount('suit_gaikotsu')) b.deploy('suit_gaikotsu');
-    if (b.allyCount('hanako') < 2) b.deploy('hanako');
-    if (b.energy > 300) pick(b, ['zashiki', 'kappa', 'tsuchinoko']);
-    if (b.bossActive() && b.boss.stun <= 0) b.useItem('camera');
+    if (b.energy > 250 || out) pick(b, ['chupacabra', 'tsuchinoko', 'kuchisake', 'suit_gaikotsu']);
+    if (out && b.boss.stun <= 0) b.useItem('camera');
   } },
   // 水に関わる仲間なし。90秒までは「待て」、骨つき肉で気をそらす
   yeti: { ids: ['suit_gaikotsu', 'zashiki', 'hanako', 'kuchisake', 'chupacabra'], items: ['bone_meat'], play(b) {

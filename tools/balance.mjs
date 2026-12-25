@@ -6,6 +6,7 @@
 //   node tools/balance.mjs --n=400    … 1ステージあたりの戦闘数を変える
 //   node tools/balance.mjs --fit      … 目標に収まるよう、強さの補正を合わせ込んで data/fit.js に書き出す
 //   node tools/balance.mjs --refit    … ステージと腕試しの補正だけを合わせ直す（IDKの強さは変えない。仕上げ用）
+//   node tools/balance.mjs --fitnew=id,id … 新しく足したIDKの強さと、その腕試しだけを合わせ込む（前からいるIDKとステージの補正は変えない）
 //   node tools/balance.mjs --solo     … 1体だけで勝てる編成だけを手早く調べる
 //   node tools/balance.mjs --out=ファイル … 結果を文章ファイルにも書き出す
 //
@@ -161,9 +162,24 @@ if (args.solo) {
   process.exit(0);
 }
 // --refit: IDKの強さはそのままに、ステージと腕試しの補正だけを検証と同じ戦闘数で合わせ直す（目標の幅が狭いので、最後の仕上げに使う）
-if (args.fit || args.refit) {
+// --fitnew=id,id,…: 前からいるIDKとステージの補正はそのままに、新しく足したIDKの強さだけを「前からいるIDKの平均」に合わせ、その腕試しだけを合わせ込む
+//   （全部を合わせ直すと、新しいIDKに引っぱられてステージが弱くなり、前からいる強いIDKが1体で勝てる所が増えるため）
+const NEWIDS = typeof args.fitnew === 'string' ? args.fitnew.split(',') : [];
+if (args.fit || args.refit || args.fitnew) {
   const n = Math.max(60, Math.round(N / 2));
-  for (let round = 0; round < (args.refit ? 0 : 3); round++) {
+  for (let round = 0; round < (args.fitnew ? 4 : 0); round++) {
+    console.log(`新しいIDKの合わせ込み ${round + 1}/4…`);
+    for (const t of TARGETS) if (t.kind === 'trial' && NEWIDS.includes(t.id)) setFit(t, fitTarget(t, n));
+    const rec = pickRates(n);
+    const old = IDKS.filter((y) => !NEWIDS.includes(y.id) && rec[y.id]).map((y) => diffOf(rec[y.id]));
+    const mean = old.reduce((a, c) => a + c, 0) / old.length;
+    for (const id of NEWIDS) {
+      const cur = FIT.idk[id] ?? 1;
+      FIT.idk[id] = Math.round(Math.max(0.5, Math.min(2.4, cur * (1 - (diffOf(rec[id]) - mean) * 0.9))) * 100) / 100;
+    }
+    console.log('  ' + NEWIDS.map((id) => `${id} ${FIT.idk[id]}`).join(' / '));
+  }
+  for (let round = 0; round < (args.refit || args.fitnew ? 0 : 3); round++) {
     console.log(`合わせ込み ${round + 1}/3: ステージと腕試しの強さ…`);
     for (const t of TARGETS) setFit(t, fitTarget(t, n));
     console.log('  IDKの強さ…');
@@ -177,7 +193,7 @@ if (args.fit || args.refit) {
       });
     }
   }
-  for (const t of TARGETS) setFit(t, fitTarget(t, N));
+  for (const t of TARGETS) if (!args.fitnew || (t.kind === 'trial' && NEWIDS.includes(t.id))) setFit(t, fitTarget(t, N));
   const body = `// 検証機能（tools/balance.mjs --fit）が書き出す、強さの補正。手で書き換えてもよい。
 // stage / trial … そのステージ・腕試しの敵の体力と攻撃にかかる倍率
 // idk … そのIDKの体力と攻撃にかかる倍率

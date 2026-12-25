@@ -46,12 +46,12 @@ function fight(t, ids, seed, { form, level, noCrit = false } = {}) {
   const LOCK = ['mega', 'yukionna', 'yokaiz', 'yumeotoko', 'hand', 'ittan'];
   const parties = LOCK.map((skip) => LOCK.filter((id) => id !== skip)); // 6体から5体をえらぶ、6とおり
   let total = 0, hame = 0, wins = 0, maxStop = 0;
-  for (const [label, opt] of [['適正レベル・その形態', {}], ['レベル42・第4形態（いちばん強い形）', { level: 42, form: 4 }]]) {
+  for (const [label, opt] of [['適正レベル・その形態', {}], ['第4形態（いちばん強い形）で、相手の適正レベルの6割', { form: 4, ratio: 0.6 }]]) {
     let t0 = 0, h0 = 0, w0 = 0;
     for (const t of targets) {
-      if (opt.level && t.level < 20) continue; // 第4形態で、序盤に行くことはない
+      if (opt.form && t.level < 20) continue; // 第4形態で、序盤に行くことはない
       for (let i = 0; i < Math.max(4, Math.round(N / 6)); i++) {
-        const { b } = fight(t, parties[i % parties.length], i * 17 + 3, opt);
+        const { b } = fight(t, parties[i % parties.length], i * 17 + 3, opt.form ? { form: opt.form, level: Math.max(1, Math.round(t.level * opt.ratio)) } : {});
         t0++;
         if (b.result === 'win') { w0++; if (b.stats.enemyAttacks === 0) h0++; }
       }
@@ -67,13 +67,13 @@ function fight(t, ids, seed, { form, level, noCrit = false } = {}) {
   const FAST = ['jinmenken', 'kuchisake', 'ittan', 'turbo_baba', 'akachibi', 'sky_fish'];
   const WALLS = ['yeti', 'bigfoot', 'suit_gaikotsu']; // くらべる相手（同じコスト帯〜近いコストの壁役）
   const stages = targets.filter((t) => t.kind === 'invasion' && t.chapter >= 4);
-  for (const [label, opt] of [['全員 第2形態（メガは「ギガ」＝加速・弱）', { form: 2 }], ['全員 第4形態（メガは「ペタ」＝加速・強）', { form: 4 }]]) {
+  for (const [label, opt] of [['全員 第2形態（メガは「ギガ」＝加速・弱）', { form: 2 }], ['全員 第4形態（メガは「ペタ」＝加速・強）。レベルは相手の6割', { form: 4, ratio: 0.6 }]]) {
     const rate = (wall) => {
       let w = 0, n = 0;
       for (const t of stages) for (let i = 0; i < N; i++) {
         const r = seeded(i * 13 + 5);
         const fast = [...FAST].sort(() => r() - 0.5).slice(0, 3);
-        const { b } = fight(t, [wall, ...fast, 'hanako'], i * 31 + 7, { form: opt.form, level: t.level });
+        const { b } = fight(t, [wall, ...fast, 'hanako'], i * 31 + 7, { form: opt.form, level: Math.max(1, Math.round(t.level * (opt.ratio || 1))) });
         n++; if (b.result === 'win') w++;
       }
       return w / n;
@@ -90,13 +90,14 @@ function fight(t, ids, seed, { form, level, noCrit = false } = {}) {
 {
   const CRIT = ['akachibi', 'yokaiz', 'hand'];
   const bosses = targets.filter((t) => (t.kind === 'invasion' && t.stage.boss) || t.kind === 'trial');
-  for (const [label, opt] of [['適正レベル', {}], ['レベル42・第4形態', { level: 42, form: 4 }]]) {
+  for (const [label, opt] of [['適正レベル', {}], ['第4形態で、相手の適正レベルの6割', { form: 4, ratio: 0.6 }]]) {
     let on = 0, off = 0, n = 0, fastest = 999, fastestName = '';
     for (const t of bosses) {
-      if (opt.level && t.level < 20) continue;
+      if (opt.form && t.level < 20) continue;
+      const o2 = opt.form ? { form: opt.form, level: Math.max(1, Math.round(t.level * opt.ratio)) } : {};
       for (let i = 0; i < Math.max(4, Math.round(N / 5)); i++) {
         const ids = [...CRIT, 'kappa', 'zashiki'];
-        const a = fight(t, ids, i * 7 + 1, opt), c = fight(t, ids, i * 7 + 1, { ...opt, noCrit: true });
+        const a = fight(t, ids, i * 7 + 1, o2), c = fight(t, ids, i * 7 + 1, { ...o2, noCrit: true });
         if (a.b.result === 'win' && c.b.result === 'win') { on += a.bossT; off += c.bossT; n++; if (a.bossT < fastest) { fastest = a.bossT; fastestName = t.name; } }
       }
     }
