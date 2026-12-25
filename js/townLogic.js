@@ -179,14 +179,15 @@ export function lifeText(id) {
 }
 // その時刻の行動: 'sleep'（昼寝もふくむ）| 'work' | 'lunch' | 'free' | 'holiday'
 // hasJob が false なら、勤務の時間も自由時間（食事はする）。休日は働かない。
-export function activityAt(id, hasJob, date = new Date()) {
+// noOvertime が true なら、延びた営業時間（残業）を数えない（生産の計算用。残業しても、品物は増えない）
+export function activityAt(id, hasJob, date = new Date(), noOvertime = false) {
   const l = IDK_BY_ID[id].life;
   const h = date.getHours() + date.getMinutes() / 60;
   if (!inRange(h, [l.wake, l.sleep])) return 'sleep';
   if (l.nap && l.nap.some((n) => inRange(h, n))) return 'sleep';
   const meal = mealHour(id);
   if (inRange(h, [meal, (meal + LUNCH_HOURS) % 24])) return 'lunch';
-  const ext = hasJob ? CITY.life.extraHours[cityLevel] : 0; // 営業時間の延び（残業）。仕事の無い者には関係ない
+  const ext = hasJob && !noOvertime ? CITY.life.extraHours[cityLevel] : 0; // 営業時間の延び（残業）。仕事の無い者には関係ない
   if (!l.work.some((w) => inRange(h, ext ? [w[0], (w[1] + ext) % 24] : w))) return 'free';
   // 休日は「その日に起きた曜日」で決める（夜型は日付をまたぐため）
   const local = (date.getTime() - date.getTimezoneOffset() * 60000) / 3600000 - l.wake;
@@ -198,14 +199,14 @@ export function activityOf(state, id, date = new Date()) {
   return activityAt(id, !!jobOf(state, id), date);
 }
 // t0〜t1（ミリ秒）のあいだに、その店員が勤務していた秒数。閉じていた間の生産の計算に使う。
-export function dutySeconds(id, t0, t1) {
+export function dutySeconds(id, t0, t1, noOvertime = false) {
   if (t1 <= t0) return 0;
-  if (t1 - t0 <= 60000) return activityAt(id, true, new Date(t1)) === 'work' ? (t1 - t0) / 1000 : 0;
+  if (t1 - t0 <= 60000) return activityAt(id, true, new Date(t1), noOvertime) === 'work' ? (t1 - t0) / 1000 : 0;
   const step = 600000; // 10分きざみ
   let sec = 0;
   for (let t = t0; t < t1; t += step) {
     const end = Math.min(t1, t + step);
-    if (activityAt(id, true, new Date((t + end) / 2)) === 'work') sec += (end - t) / 1000;
+    if (activityAt(id, true, new Date((t + end) / 2), noOvertime) === 'work') sec += (end - t) / 1000;
   }
   return sec;
 }
@@ -406,7 +407,7 @@ export function tickTown(state, now = Date.now()) {
     // 店員ごとに、勤務していた時間だけ進む
     let work = 0;
     for (const id of workersOf(cell)) {
-      const sec = dutySeconds(id, from, now);
+      const sec = dutySeconds(id, from, now, !CITY.life.overtimeOutput); // 街の段階で延びた営業時間は、品物を増やさない（育成が速くなりすぎないように）
       if (sec <= 0) continue;
       facts ||= townFacts(state);
       work += sec * workerRate(state, cell, id, facts);
