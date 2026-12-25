@@ -223,3 +223,8 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - **交通**（`js/transit.js`）: 駅を2つ以上、線路でつなぐと路線（3本まで）。家から職場まで12マス以上の住民は電車で通う。道と線路が交わると踏切。
 - **季節**（`js/season.js`・`js/seasonArt.js`）: 端末の日付で四季と8つの行事。行事ごとに記念の家具（期間中は安い。あとでも買える）。
 - 検証と計測: `docs/街づくり_検証.md`。道具: `node tools/citytest.mjs`（生産の増え方）、`tools/perf.sh "cityperf.js&only=3"`（重さ）、`tools/check.sh upgrade.js near.js citystage.js transit.js season.js`。
+
+## 戦闘の見た目の大きさと、倒してもらう霊力
+
+- **見た目の大きさ**（`data/config.js` の `battleView`）: IDKと人間を1.3倍、朧車と拠点を1.2倍で描く。足元を軸に拡大するだけで、当たり判定・射程・速さ・位置の計算は変えていない。同じ場所のキャラは、足元の高さを上下にずらして並べ、手前を後から描く。確認: `tools/check.sh bigunits.js`。
+- **敵を倒すと霊力がもらえる**: 量は敵ごと（`data/enemies.js` の `soul`）。ボスと腕試しの相手は対象外。霊力の上限は超えない。「霊力増加」は掛けない。抜け道を防ぐため、1回の戦闘でもらえる合計に上限（`killEnergy.capPerBattle` = 800）。確認: `tools/check.sh killenergy.js`。調整の前後は `docs/バランス検証_倒して霊力.md`。

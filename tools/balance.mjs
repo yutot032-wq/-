@@ -244,8 +244,11 @@ let hame = 0;
 const count = (t, ids, win, b) => {
   total++;
   if (win && b.stats.enemyAttacks === 0) hame++;
-  stageStat[t.name] ??= { n: 0, w: 0 };
+  stageStat[t.name] ??= { n: 0, w: 0, ke: 0, capped: 0, time: 0 };
   stageStat[t.name].n++;
+  stageStat[t.name].ke += b.killEnergy;
+  stageStat[t.name].time += b.time;
+  if (b.killEnergy >= CONFIG.killEnergy.capPerBattle - 0.5) stageStat[t.name].capped++;
   if (win) stageStat[t.name].w++;
   const key = ids.join('+');
   comps[key] ??= { n: 0, w: 0, e: 0 };
@@ -326,6 +329,15 @@ for (const t of TARGETS.filter((x) => x.stage.boss && x.kind === 'invasion')) {
   const gap = rates[0][1] - rates[rates.length - 1][1];
   const lone = best && best[1].w / best[1].n - mean >= 0.35; // 1編成だけが35ポイント以上高い
   out(`- ${t.name}（${ENEMY_BY_ID[t.stage.boss].type}）: 全体${pct(mean)} / いちばん勝つ編成 ${best ? best[0].split('+').map((id) => IDK_BY_ID[id].name).join('・') + pct(best[1].w / best[1].n) + `（${best[1].n}戦）` : 'なし'} / IDKごとの開き ${Math.round(gap * 100)}ポイント（${IDK_BY_ID[rates[0][0]].name}〜${IDK_BY_ID[rates[rates.length - 1][0]].name}）${lone || gap > 0.3 ? '  ← 偏りあり' : ''}`);
+}
+
+out();
+// ---- 11. 敵を倒してもらう霊力（1回の戦闘の平均と、上限に届いた割合。時間でたまる分とくらべる） ----
+out(`## 11. 敵を倒してもらう霊力（1回の戦闘の上限 ${CONFIG.killEnergy.capPerBattle}）`);
+for (const t of TARGETS) {
+  const s = stageStat[t.name];
+  const regen = carAt(t.level).regen * (s.time / s.n);
+  out(`- ${t.name.padEnd(16, '　')} 倒して ${String(Math.round(s.ke / s.n)).padStart(4)} / 時間で ${String(Math.round(regen)).padStart(5)}（${Math.round((s.ke / s.n) / regen * 100)}%）/ 上限に届いた戦闘 ${Math.round(s.capped / s.n * 100)}% / 平均 ${Math.round(s.time / s.n)}秒`);
 }
 
 if (args.out) fs.writeFileSync(args.out, lines.join('\n') + '\n');

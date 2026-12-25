@@ -22,7 +22,14 @@ const SPEED_BTN = { x: 1096, y: 8, w: 84, h: 42 };
 const PAUSE_BTN = { x: 1188, y: 8, w: 84, h: 42 };
 const HOME_BTN = { x: 1004, y: 8, w: 84, h: 42 };
 const PANEL_Y = 528;
+const VIEW = CONFIG.battleView;
+const VS = VIEW.unitScale; // キャラを描く倍率（見た目だけ）
+const BS = VIEW.baseScale; // 朧車と拠点を描く倍率
+// 足元の高さ（見た目だけ）: 戦闘が持つ小さなずれ（-9〜9）を、上下に広げて並べる。同じ場所に重なっても見分けられる
+const rowOf = (u) => VIEW.rowTop + ((u.yOff + 9) / 18) * (VIEW.rowBottom - VIEW.rowTop);
+const liftY = (y) => L.groundY - (L.groundY - y) * VS; // 地面からの高さを、キャラの倍率に合わせる
 // ---- 手触りの演出（見た目だけ。戦闘の計算は js/battle.js で、ここからは変えない）----
+const ENERGY_POS = { x: 44, y: 584 }; // 左下の、霊力の数字（倒してもらった霊力の粒が飛んでいく先）
 const ORB_POS = { x: 948, y: 29 }; // 上の帯の、霊玉の所持数（撃破で飛び散った粒が吸い込まれる先）
 const FEEL = {
   hitStop: 0.05, // 強い一撃・撃破で、全体の動きを止める秒数（倍速のときは、その分だけ短くなる）
@@ -79,6 +86,7 @@ export class BattleScene {
     this.freezeGap = 0;
     this.shake = 0; // 画面の揺れの大きさ
     this.orbPop = 0; // 所持数の数字が跳ねる
+    this.energyPop = 0; // 霊力の数字が跳ねる（倒してもらった霊力の粒が届いたとき）
     this.slotPress = {}; // 出撃ボタンが沈む
     this.slotPop = {}; // 出撃できるようになった瞬間に跳ねる
     this.slotReady = {};
@@ -132,12 +140,23 @@ export class BattleScene {
     const maxNums = this.light ? FEEL.numsLight : FEEL.nums;
     let stop = false;
     for (const e of b.fx.splice(0)) {
-      const top = L.groundY - e.r * 2 - 10;
+      const er = e.r * (e.base ? BS : VS); // 見た目の大きさ
+      const top = L.groundY - er * 2 - 10;
       if (e.k === 'dmg') {
         if (this.nums.length >= maxNums) this.nums.shift();
         this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: 0.6, big: e.strong || e.heavy, ally: e.side === 'ally' });
         if (e.strong) stop = true;
         if (e.heavy) this.shake = Math.max(this.shake, e.base ? 4 : 5); // 大型の攻撃で、小さく揺れる
+      } else if (e.k === 'soul') {
+        // 倒した場所から小さな「＋15」が浮き、霊力の粒が左下の霊力の表示へ飛んでいく
+        if (this.nums.length >= maxNums) this.nums.shift();
+        this.nums.push({ x: e.x, y: top - 16, n: e.n, t: 0.9, soul: true });
+        const n = this.light ? 1 : Math.min(4, 1 + Math.floor(e.n / 15));
+        for (let i = 0; i < n && this.parts.length < maxParts; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+          const v = 110 + Math.random() * 120;
+          this.parts.push({ kind: 'orb', soul: true, to: ENERGY_POS, x: e.x, y: L.groundY - er, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, hold: 0.22 + Math.random() * 0.16, r: 3 + Math.random() * 1.5 });
+        }
       } else if (e.k === 'kill') {
         if (!e.base) stop = true;
         // はじけるかけら
@@ -145,7 +164,7 @@ export class BattleScene {
         for (let i = 0; i < bits && this.parts.length < maxParts; i++) {
           const a = (i / bits) * Math.PI * 2 + Math.random();
           const v = 90 + Math.random() * 120;
-          this.parts.push({ kind: 'bit', x: e.x, y: L.groundY - e.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0.45, max: 0.45, r: 3 + Math.random() * 3, color: e.side === 'enemy' ? '#e8e0f4' : '#bfeaff' });
+          this.parts.push({ kind: 'bit', x: e.x, y: L.groundY - er, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0.45, max: 0.45, r: 3 + Math.random() * 3, color: e.side === 'enemy' ? '#e8e0f4' : '#bfeaff' });
         }
         // 敵を倒すと、霊玉の粒が飛び散ってから、所持数へ吸い込まれる
         if (e.side === 'enemy' && !e.base) {
@@ -153,7 +172,7 @@ export class BattleScene {
           for (let i = 0; i < n && this.parts.length < maxParts; i++) {
             const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
             const v = 140 + Math.random() * 160;
-            this.parts.push({ kind: 'orb', x: e.x, y: L.groundY - e.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, hold: 0.28 + Math.random() * 0.2, r: 4 + Math.random() * 2 });
+            this.parts.push({ kind: 'orb', x: e.x, y: L.groundY - er, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, hold: 0.28 + Math.random() * 0.2, r: 4 + Math.random() * 2 });
           }
         }
       }
@@ -169,11 +188,12 @@ export class BattleScene {
         if (p.t < p.hold) { p.vy += 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 3 * dt; }
         else {
           // 所持数へ向かって、だんだん速く
-          const dx = ORB_POS.x - p.x;
-          const dy = ORB_POS.y - p.y;
+          const to = p.to || ORB_POS;
+          const dx = to.x - p.x;
+          const dy = to.y - p.y;
           const d = Math.hypot(dx, dy) || 1;
           const sp = 500 + (p.t - p.hold) * 2600;
-          if (d < sp * dt + 6) { p.dead = true; this.orbPop = 0.22; }
+          if (d < sp * dt + 6) { p.dead = true; if (p.soul) this.energyPop = 0.22; else this.orbPop = 0.22; }
           else { p.x += (dx / d) * sp * dt; p.y += (dy / d) * sp * dt; }
         }
       } else {
@@ -190,6 +210,7 @@ export class BattleScene {
     for (const u of b.units) if (u.knockT > 0) u.knockT -= dt;
     if (this.shake > 0) this.shake = this.shake < 0.4 ? 0 : this.shake * Math.pow(0.0015, dt);
     if (this.orbPop > 0) this.orbPop -= dt;
+    if (this.energyPop > 0) this.energyPop -= dt;
     for (const k in this.slotPress) if (this.slotPress[k] > 0) this.slotPress[k] -= dt;
     for (const k in this.slotPop) if (this.slotPop[k] > 0) this.slotPop[k] -= dt;
     for (const r of this.ruleFx) if (r && r.crack > 0) r.crack -= dt;
@@ -261,9 +282,9 @@ export class BattleScene {
   drawFeel(ctx) {
     for (const p of this.parts) {
       if (p.kind === 'orb') {
-        ctx.fillStyle = 'rgba(191,234,255,0.35)';
+        ctx.fillStyle = p.soul ? 'rgba(170,150,255,0.35)' : 'rgba(191,234,255,0.35)';
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#dff6ff';
+        ctx.fillStyle = p.soul ? '#cfc4ff' : '#dff6ff';
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.globalAlpha = Math.max(0, p.t / p.max);
@@ -273,6 +294,7 @@ export class BattleScene {
       }
     }
     for (const n of this.nums) {
+      if (n.soul) { text(ctx, `＋${n.n}`, n.x, n.y, { size: 13, align: 'center', color: '#b9a8ff', outline: true, alpha: Math.min(1, n.t / 0.3) }); continue; } // 倒してもらった霊力（小さく）
       const a = Math.min(1, n.t / 0.25);
       const pop = n.t > 0.5 ? 1 + (n.t - 0.5) * 4 : 1; // 出た瞬間だけ少し大きい
       text(ctx, `${n.n}`, n.x, n.y, { size: Math.round((n.big ? 20 : 14) * pop), align: 'center', color: n.ally ? '#ff9a8a' : n.big ? '#ffd35c' : '#fff6d8', outline: true, alpha: a });
@@ -346,14 +368,19 @@ export class BattleScene {
     const fall = ended ? Math.max(0, Math.min(1, (this.endT - FEEL.endSlow) / 0.45)) : 0;
     const carDown = ended && b.result === 'lose';
     ctx.save();
+    ctx.translate(car.x, cy); ctx.scale(BS, BS); ctx.translate(-car.x, -cy); // 朧車を、キャラとつり合う大きさに（足元は地面のまま）
+    ctx.save();
     if (carDown) { ctx.translate(car.x, cy); ctx.rotate(-fall * 0.22); ctx.translate(-car.x, -cy + fall * 26); ctx.globalAlpha = 1 - fall * 0.5; }
     drawCar(ctx, car.x + (car.hitFlash > 0 || (carDown && !fall) ? Math.sin(this.t * 90) * 3 : 0), cy, this.t);
     ctx.restore();
     drawBar(ctx, car.x - 70, cy - 172, 140, 10, car.hp / car.maxHp, '#6fd08c');
     text(ctx, `朧車 ${Math.ceil(car.hp)}`, car.x, cy - 186, { size: 16, align: 'center', outline: true });
+    ctx.restore();
 
     const nest = b.nest;
     const nx = nest.x + (nest.hitFlash > 0 ? Math.sin(this.t * 90) * 3 : 0);
+    ctx.save();
+    ctx.translate(nest.x, cy); ctx.scale(BS, BS); ctx.translate(-nest.x, -cy); // 拠点も同じ倍率
     ctx.save();
     const nestDown = ended && b.result === 'win' && !nest.alive;
     ctx.globalAlpha = nest.alive ? 1 : nestDown ? 1 - fall * 0.65 : 0.35;
@@ -437,6 +464,7 @@ export class BattleScene {
       drawBar(ctx, nest.x - 70, ty + 14, 140, 10, nest.hp / nest.maxHp, '#b07be0');
       text(ctx, nest.alive ? `${name} ${Math.ceil(nest.hp)}` : `${name}（落ちた）`, nest.x - 10, ty, { size: 16, align: 'center', outline: true, maxW: 230 });
     }
+    ctx.restore();
   }
 
   drawHoldLine(ctx) {
@@ -455,8 +483,20 @@ export class BattleScene {
 
   drawUnits(ctx) {
     const b = this.battle;
+    // 足元の高さの順に描く（手前＝下にいるものを、後から描く）
     const units = [...b.units].sort((a, b2) => a.yOff - b2.yOff);
     for (const u of units) {
+      // 見た目だけ大きくする: 足元（地面の上の点）を軸に、まるごと拡大する。計算上の位置や大きさ（u.x・u.radius）は変えない
+      ctx.save();
+      ctx.translate(u.x, L.groundY + rowOf(u));
+      ctx.scale(VS, VS);
+      ctx.translate(-u.x, -(L.groundY + u.yOff));
+      this.drawUnit(ctx, b, u);
+      ctx.restore();
+    }
+  }
+  drawUnit(ctx, b, u) {
+    {
       const facing = u.side === 'ally' ? 1 : -1;
       const big = u.isBoss ? 1.25 : 1;
       let y = L.groundY + u.yOff - u.radius;
@@ -514,7 +554,7 @@ export class BattleScene {
         ctx.arc(u.x + 10, L.groundY - 2, 4, 0, Math.PI * 2);
         ctx.fill();
         text(ctx, `${u.name}（潜っている）`, u.x, L.groundY - 40, { size: 16, align: 'center', color: '#9fe0ff', outline: true });
-        continue;
+        return;
       }
 
       if (u.down > 0) {
@@ -526,7 +566,7 @@ export class BattleScene {
         drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
         ctx.restore();
         text(ctx, `あと${Math.max(1, Math.ceil(u.down))}秒で立ち上がる`, u.x, L.groundY + u.yOff - u.radius * 1.5, { size: 15, align: 'center', color: '#b8f0c8', outline: true });
-        continue;
+        return;
       }
 
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
@@ -593,6 +633,8 @@ export class BattleScene {
     const b = this.battle;
     for (const e of b.effects) {
       const p = 1 - e.t / e.max; // 0→1
+      const grow = e.type === 'hit' || e.type === 'fall' || e.type === 'poof'; // キャラに付く演出は、キャラと同じ倍率で描く
+      if (grow) { ctx.save(); ctx.translate(e.x, L.groundY); ctx.scale(VS, VS); ctx.translate(-e.x, -L.groundY); }
       if (e.type === 'hit') {
         ctx.strokeStyle = `rgba(255,240,170,${1 - p})`;
         ctx.lineWidth = 3;
@@ -653,9 +695,10 @@ export class BattleScene {
         }
         ctx.lineCap = 'butt';
       }
+      if (grow) ctx.restore();
     }
     for (const t of b.texts) {
-      text(ctx, t.text, t.x, t.y, { size: t.big ? 32 : 18, align: 'center', color: t.big ? '#ffb0a0' : '#fff6d8', outline: true, alpha: Math.min(1, t.t / (t.max * 0.4)) });
+      text(ctx, t.text, t.x, liftY(t.y), { size: t.big ? 32 : 18, align: 'center', color: t.big ? '#ffb0a0' : '#fff6d8', outline: true, alpha: Math.min(1, t.t / (t.max * 0.4)) });
     }
   }
 
@@ -739,10 +782,12 @@ export class BattleScene {
     text(ctx, '霊力', 16, 552, { size: 18, color: '#9fe0ff' });
     const full = b.energy >= cap; // 満タンのときは、ゆっくり脈打つ
     const beat = full ? 0.5 + 0.5 * Math.sin(this.t * 2.6) : 0;
-    text(ctx, `${Math.floor(b.energy)}`, 16, 584, { size: 28 + Math.round(beat * 3), color: full ? `rgb(${Math.round(244 - beat * 85)},${Math.round(239 - beat * 15)},${Math.round(230 + beat * 25)})` : '#f4efe6' });
+    text(ctx, `${Math.floor(b.energy)}`, 16, 584, { size: 28 + Math.round(beat * 3) + Math.round(Math.max(0, this.energyPop) * 22), color: full ? `rgb(${Math.round(244 - beat * 85)},${Math.round(239 - beat * 15)},${Math.round(230 + beat * 25)})` : '#f4efe6' });
     text(ctx, `/ ${cap}`, 96, 587, { size: 16, bold: false, color: '#b8b0c8' });
     const mul = b.regenMul;
     text(ctx, `毎秒 +${Math.round(b.carInfo.regen * mul * 10) / 10}`, 16, 612, { size: 16, bold: false, color: mul > 1 ? '#ffd35c' : mul < 1 ? '#ff9a8a' : '#b8b0c8' });
+    // 倒してもらった霊力の合計（1回の戦闘の上限に届いたら、色を変えて知らせる）
+    if (b.killEnergy > 0) { const done = b.killEnergy >= CONFIG.killEnergy.capPerBattle; text(ctx, done ? `倒して +${Math.round(b.killEnergy)}（上限）` : `倒して +${Math.round(b.killEnergy)}`, 202, 612, { size: 13, bold: false, align: 'right', color: done ? '#ff9a8a' : '#b9a8ff' }); }
     drawBar(ctx, 16, 626, 186, 8, b.energy / cap, '#6fc3e8');
     const n = b.allyCount();
     text(ctx, `場の仲間 ${n} / ${b.fieldMax}`, 16, 660, { size: 17, color: n >= b.fieldMax ? '#ff9a8a' : '#f4efe6' });

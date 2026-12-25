@@ -10,6 +10,16 @@ export const CONFIG = {
     groundY: 440, // 地面の高さ
     spawnOffset: 50, // 朧車・拠点からどれだけ離れた所に出現するか
   },
+  // 戦闘中の見た目の大きさ（見た目だけ。当たり判定・射程・速さ・位置の計算は変えない）
+  battleView: {
+    unitScale: 1.3, // IDKと人間を描く倍率（第3・第4形態、大型、ボスの比率はそのまま）
+    baseScale: 1.2, // 朧車と敵の拠点を描く倍率
+    rowTop: -4, rowBottom: 50, // 同じ場所にいるキャラを、足元の高さで上下にずらす幅（地面からの点。手前=下のものを後から描く）
+  },
+  // 敵を倒すと、その場で霊力がもらえる（量は data/enemies.js の soul）。霊力の上限は超えない。「霊力増加」の倍率は掛けない。
+  killEnergy: {
+    capPerBattle: 800, // 1回の戦闘でもらえる合計の上限（拠点やボスをわざと残して、湧く敵で稼ぎ続けるのを防ぐ）
+  },
   energyStart: 100, // 霊力の開始値（上限と回復は朧車の強化で決まる）
   range: { none: 0, near: 14, mid: 170, far: 320 }, // 射程（相手との隙間、px）
   speed: { none: 0, verySlow: 18, slow: 30, slowish: 38, normal: 50, fastish: 62, fast: 80, veryFast: 110 }, // 移動速度（px/秒）

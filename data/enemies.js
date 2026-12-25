@@ -1,35 +1,36 @@
 // 敵のデータ。数値はレベル1のときの値（仮値）。戦闘ではステージのレベルと強さの補正がかかる。
 // 役割は味方と同じ4種類（wall=壁 / fast=速攻 / power=火力 / ranged=遠距離）。
 // ability の書き方は data/idk.js と同じ（特殊効果は 回復・足止め・吹き飛ばし・霊力増加 の4種類だけ）。
+// soul … 倒したときにもらえる霊力（弱い敵5〜10・ふつう15〜25・大型40〜60）。ボスと腕試しの相手は、倒した時点で決着なので持たない。
 // ボスだけ summon { every, ids } を持てる（every 秒ごとに ids の手下を呼ぶ）。
 // 人間の画像は assets/human/{id}.png。置けばいつでも仮の絵と差し替わる（id は下の id と同じ）。
 
 // 腕試しでIDKのボスが連れている手下（IDKの影）
 export const MINIONS = {
-  kage_small: { id: 'kage_small', name: '小さな影', role: 'fast', hp: 70, atk: 9, interval: 1.0, range: 'near', speed: 'normal', size: 'small' },
-  kage_mid: { id: 'kage_mid', name: '影', role: 'power', hp: 200, atk: 20, interval: 1.3, range: 'near', speed: 'slowish', size: 'normal', ability: { bonusVsRole: { wall: 1.5 } } },
-  kage_big: { id: 'kage_big', name: '大きな影', role: 'wall', hp: 600, atk: 40, interval: 1.8, range: 'near', speed: 'slow', size: 'large' },
-  kage_dash: { id: 'kage_dash', name: '走る影', role: 'fast', hp: 45, atk: 12, interval: 0.8, range: 'near', speed: 'fast', size: 'small', ability: { dash: true } },
-  kage_shot: { id: 'kage_shot', name: '投げる影', role: 'ranged', hp: 40, atk: 12, interval: 1.8, range: 'far', speed: 'slow', size: 'small', ability: { projectile: true } },
+  kage_small: { id: 'kage_small', soul: 6, name: '小さな影', role: 'fast', hp: 70, atk: 9, interval: 1.0, range: 'near', speed: 'normal', size: 'small' },
+  kage_mid: { id: 'kage_mid', soul: 18, name: '影', role: 'power', hp: 200, atk: 20, interval: 1.3, range: 'near', speed: 'slowish', size: 'normal', ability: { bonusVsRole: { wall: 1.5 } } },
+  kage_big: { id: 'kage_big', soul: 45, name: '大きな影', role: 'wall', hp: 600, atk: 40, interval: 1.8, range: 'near', speed: 'slow', size: 'large' },
+  kage_dash: { id: 'kage_dash', soul: 6, name: '走る影', role: 'fast', hp: 45, atk: 12, interval: 0.8, range: 'near', speed: 'fast', size: 'small', ability: { dash: true } },
+  kage_shot: { id: 'kage_shot', soul: 8, name: '投げる影', role: 'ranged', hp: 40, atk: 12, interval: 1.8, range: 'far', speed: 'slow', size: 'small', ability: { projectile: true } },
 };
 
 // 人間（侵攻の敵）
 export const HUMANS = [
-  { id: 'murabito', name: '村人', role: 'fast', hp: 60, atk: 8, interval: 1.0, range: 'near', speed: 'fastish', size: 'small', color: '#8a9098',
+  { id: 'murabito', soul: 6, name: '村人', role: 'fast', hp: 60, atk: 8, interval: 1.0, range: 'near', speed: 'fastish', size: 'small', color: '#8a9098',
     desc: '最弱。くわを持って走ってくる。' },
-  { id: 'ryoken', name: '猟犬', role: 'fast', hp: 38, atk: 9, interval: 0.7, range: 'near', speed: 'veryFast', size: 'small', color: '#8a9098', ability: { dash: true },
+  { id: 'ryoken', soul: 5, name: '猟犬', role: 'fast', hp: 38, atk: 9, interval: 0.7, range: 'near', speed: 'veryFast', size: 'small', color: '#8a9098', ability: { dash: true },
     desc: 'とても速い。体力は低い。骨つき肉に弱い。' },
-  { id: 'ryoshi', name: '猟師', role: 'ranged', hp: 45, atk: 9, interval: 2.2, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { stunOnHit: { duration: 1.5 }, projectile: true },
+  { id: 'ryoshi', soul: 15, name: '猟師', role: 'ranged', hp: 45, atk: 9, interval: 2.2, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { stunOnHit: { duration: 1.5 }, projectile: true },
     desc: '網を撃つ。当たると足止めされる。' },
-  { id: 'kidotai', name: '機動隊員', role: 'wall', hp: 320, atk: 9, interval: 1.4, range: 'near', speed: 'slowish', size: 'normal', color: '#8a9098',
+  { id: 'kidotai', soul: 20, name: '機動隊員', role: 'wall', hp: 320, atk: 9, interval: 1.4, range: 'near', speed: 'slowish', size: 'normal', color: '#8a9098',
     desc: '盾で硬い。' },
-  { id: 'kisha', name: '記者', role: 'ranged', hp: 40, atk: 1, interval: 3.0, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { stunOnHit: { duration: 2 } },
+  { id: 'kisha', soul: 15, name: '記者', role: 'ranged', hp: 40, atk: 1, interval: 3.0, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { stunOnHit: { duration: 2 } },
     desc: 'カメラの閃光で足止めしてくる。攻撃力はほぼない。' },
-  { id: 'kagakusha', name: '科学者', role: 'ranged', hp: 36, atk: 30, interval: 2.4, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { projectile: true },
+  { id: 'kagakusha', soul: 18, name: '科学者', role: 'ranged', hp: 36, atk: 30, interval: 2.4, range: 'far', speed: 'slow', size: 'normal', color: '#8a9098', ability: { projectile: true },
     desc: '光線を撃つ。火力は高いが体力が低い。' },
-  { id: 'heishi', name: '兵士', role: 'power', hp: 170, atk: 26, interval: 1.2, range: 'near', speed: 'normal', size: 'normal', color: '#8a9098', ability: { bonusVsRole: { wall: 1.5 } },
+  { id: 'heishi', soul: 25, name: '兵士', role: 'power', hp: 170, atk: 26, interval: 1.2, range: 'near', speed: 'normal', size: 'normal', color: '#8a9098', ability: { bonusVsRole: { wall: 1.5 } },
     desc: '標準的な強敵。壁役に強い。' },
-  { id: 'robo', name: '捕獲ロボ', role: 'wall', hp: 850, atk: 36, interval: 2.4, range: 'near', speed: 'slow', size: 'large', color: '#8a9098', tags: ['large'], ability: { knockback: 50 },
+  { id: 'robo', soul: 50, name: '捕獲ロボ', role: 'wall', hp: 850, atk: 36, interval: 2.4, range: 'near', speed: 'slow', size: 'large', color: '#8a9098', tags: ['large'], ability: { knockback: 50 },
     desc: '体力が非常に高く、吹き飛ばしてくる。' },
   // ---- ボス（足止め・吹き飛ばし・回復は半分だけ効く）。どれも特殊効果4種類の範囲で作る ----
   // stationary=砦の前から動かない / closeWeak=近接の攻撃で受けるダメージの倍率 / takenMul=受けるダメージの倍率

@@ -44,6 +44,7 @@ export class Battle {
     this.befriend = false;
     this.carInfo = car;
     this.energy = CONFIG.energyStart;
+    this.killEnergy = 0; // 敵を倒してもらった霊力の合計（1回の戦闘の上限まで）
     this.units = [];
     this.effects = []; // 描画用の一時的な演出
     this.texts = []; // 浮かぶ文字
@@ -106,7 +107,7 @@ export class Battle {
   // 敵を1体つくる（レベルと補正の倍率をかける）
   makeEnemy(def, extra = {}) {
     const u = this.makeUnit('enemy', { ...def, hp: def.hp * this.scale, atk: def.atk * this.scale, color: def.color || '#2b2438' },
-      { defId: def.id, isMinion: !def.color, human: !!def.color, ...extra });
+      { defId: def.id, isMinion: !def.color, human: !!def.color, soul: def.soul || 0, ...extra });
     if (this.enraged) this.enrageUnit(u);
     return u;
   }
@@ -788,6 +789,15 @@ export class Battle {
         if (!this.trial) this.finish('win');
       } else if (t.side === 'enemy') {
         this.killed[t.defId] = (this.killed[t.defId] || 0) + 1;
+        // 倒した敵のぶんの霊力を、その場でもらう（ボスは対象外。霊力の上限と、1回の戦闘の合計の上限まで。「霊力増加」は掛けない）
+        if (t.soul && !t.isBoss) {
+          const gain = Math.max(0, Math.min(t.soul, CONFIG.killEnergy.capPerBattle - this.killEnergy, this.energyCap - this.energy));
+          if (gain > 0) {
+            this.energy += gain;
+            this.killEnergy += gain;
+            if (!this.headless) this.fx.push({ k: 'soul', x: t.x, r: t.radius, n: Math.round(gain) });
+          }
+        }
         if (t.isBoss && this.trial) {
           this.say(quote(SHORT.giveUp), t.x, L.groundY - 150, true);
           this.emit('onBossDefeated');
