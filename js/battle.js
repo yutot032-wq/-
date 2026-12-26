@@ -222,7 +222,8 @@ export class Battle {
     return false;
   }
   alliesInFront() {
-    return this.units.filter((u) => u.alive && u.side === 'ally' && u.x > this.frontX + CONFIG.holdBand + 10).length;
+    const squads = new Set(); // 組（小さいおじさん）は、1組で1体と数える
+    return this.units.filter((u) => u.alive && u.side === 'ally' && u.x > this.frontX + CONFIG.holdBand + 10 && !(u.squad && (squads.has(u.squad) || !squads.add(u.squad)))).length;
   }
   // 弱点の道具などでボスを止める（腕試し）。吹き飛ばしが付く道具は、同じ効果の一部として動かす。
   stunBoss(kind, duration, knockback = 0) {
@@ -308,7 +309,7 @@ export class Battle {
     const it = this.items.find((i) => i.id === id);
     const weak = this.rules.find((r) => r.type === 'useItem' && r.item === id);
     // 足止めの耐性中のボスには、弱点の道具も効かない（むだ使いを防ぐため、使わせない）
-    if (weak && weak.effect.kind === 'stun' && this.boss.ccImmune > 0) {
+    if (weak && weak.effect.kind === 'stun' && (this.bosses.length ? this.bosses.every((m) => !m.alive || m.ccImmune > 0) : this.boss.ccImmune > 0)) { // 組のボスは、全員が耐性中のときだけ
       this.say(`いまは効かない（あと${Math.ceil(this.boss.ccImmune)}秒）`, this.boss.x, L.groundY - 150);
       return false;
     }
@@ -316,7 +317,6 @@ export class Battle {
     it.cd = R.itemCooldown;
     this.itemsUsed[id] = (this.itemsUsed[id] || 0) + 1;
     this.sounds.push('item');
-    this.lastItem = { id, time: this.time };
     this.emit('onItem', id);
     if (this.trial) {
       const boss = this.boss;
@@ -634,6 +634,9 @@ export class Battle {
     }
     if (u.isBoss && this.trial && this.stage.boss.submerge) this.updateBossState(u, dt);
     if (u.isBoss && !this.trial && this.bossDef.phases) this.updatePhase(u);
+    // 足止めの間も進む時間（止めても、まねが解けている時間や、あべこべの弱りは延びない）
+    if (u.contraryWeak > 0) u.contraryWeak -= dt;
+    if (u.isBoss && u.ab.mimicBoss) this.updateMimicBoss(u, dt);
     if (u.stun > 0) {
       u.stun -= dt;
       u.moving = false;
@@ -645,7 +648,6 @@ export class Battle {
     let rate = (1 - u.slow) * (1 + u.haste); // 鈍足と加速（どちらも無ければ 1）
     if (u.side === 'ally' && this.pairOn[u.defId]) rate *= this.pairOn[u.defId];
     if (u.ab.contrary) rate *= 1 + (this.contraryMul(u) - 1) * R.contraryWeak.speedShare; // 天邪鬼: 体力が減るほど攻撃が速い
-    if (u.contraryWeak > 0) u.contraryWeak -= dt;
     u.cd -= dt * rate;
     // クラーケン: 出撃から一定時間で穴に帰る（倒されたわけではないので、倒れた数には数えない）
     if (u.hidden && (u.life -= dt) <= 0) {
@@ -660,7 +662,9 @@ export class Battle {
       if (own < u.ab.web.max) {
         const d = u.side === 'ally' ? 1 : -1;
         const w = u.ab.web;
-        this.webs.push({ x: clampX(u.x + d * (w.ahead + own * 46)), side: u.side, owner: u.uid, stun: w.stun, slow: w.slow, slowT: w.slowT, dmg: (w.dmg || 0) * u.atk, by: u });
+        let slot = 0; // 空いている場所に張る（同じ場所に重ねない）
+        while (slot < w.max && this.webs.some((o) => o.owner === u.uid && Math.abs(o.x - clampX(u.x + d * (w.ahead + slot * 46))) < 20)) slot++;
+        this.webs.push({ x: clampX(u.x + d * (w.ahead + slot * 46)), side: u.side, owner: u.uid, stun: w.stun, slow: w.slow, slowT: w.slowT, dmg: (w.dmg || 0) * u.atk, by: u });
         u.webCd = w.cooldown;
         u.atkAnim = 0.28;
       } else u.webCd = 0.5;
@@ -668,7 +672,6 @@ export class Battle {
     // 腕試しの九尾の狐: かぞえているうちに、尾が増える
     if (u.isBoss && u.ab.tails && u.ab.tails.every && u.tails < u.ab.tails.max && (u.tailT = (u.tailT ?? u.ab.tails.every) - dt) <= 0) { u.tailT = u.ab.tails.every; u.tails++; this.say(`尾が${u.tails}本`, u.x, L.groundY - 150); if (this.trial) this.emit('onBossTail', u.tails); }
     // 腕試しのドッペルゲンガー: 場でいちばんコストの高い仲間に化け直す
-    if (u.isBoss && u.ab.mimicBoss) this.updateMimicBoss(u, dt);
     if (u.freezeCd > 0) u.freezeCd -= dt;
     // 重力（メガ）: 近くの敵を遅くし、近くの味方を速くする
     if (u.ab.slowAura || u.ab.hasteAura) {

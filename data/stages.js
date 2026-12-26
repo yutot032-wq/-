@@ -121,7 +121,7 @@ export function ushiStage(stage) {
 }
 // 噂がガセで「人間の待ち伏せ」だったときのステージ（その章の2つ目を短くしたもの）
 function ambushStage(chapter) {
-  const base = STAGE_BY_ID[`${chapter}-2`];
+  const base = STAGE_BY_ID[`${Math.min(chapter, CHAPTERS.length)}-2`]; // 全ステージを落としたあとの噂は「第6章」扱いなので、最後の章のステージを使う
   return { ...base, id: `ambush-${chapter}`, ambush: true, name: '人間の待ち伏せ', fortName: '待ち伏せの陣', fortHp: base.fortHp * 0.6, reward: { orbs: Math.round(base.reward.orbs * 0.6) } };
 }
 export function stageById(id) {

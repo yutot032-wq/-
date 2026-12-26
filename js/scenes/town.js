@@ -16,7 +16,7 @@ import { TINT, drawIdk, drawItem, drawOrb, drawSky, drawTentacles, panel, text, 
 import { LAND_COLORS, LAND_SEASON, buildingImage, drawBuilding, drawGround, seasonLookNow, setSeasonLook } from '../buildingArt.js';
 import { eventOf, seasonOf, treeLook } from '../season.js';
 import { drawSeason } from '../seasonArt.js';
-import { EVENTS, SEASONS, SUMMER_CHAT } from '../../data/season.js';
+import { SEASONS, SUMMER_CHAT } from '../../data/season.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 import { fieldTo, goalTile, makeNav, nextPoint } from '../townPath.js';
 
@@ -25,7 +25,7 @@ import { CITY } from '../../data/city.js';
 import { CITY_CHAT, HUMAN_CHAT, LIKE_HUMANS, SILENCE } from '../../data/cityText.js';
 import { buildLines, findCrossings, gateDown, isRush, newTrain, planCommute, stepTrain } from '../transit.js';
 import { drawHumanGauge, humanLines } from '../cityUi.js';
-import { cityStoryDue, nearLabel, nearOf, previewNear, cityStage, downgrade, downgradeBlock, houseCap, maxStage, stageName, stageOf, upgrade, upgradeCheck, usage, workerMax, workersOf, worksAt } from '../city.js';
+import { cityStoryDue, nearLabel, nearOf, previewNear, cityStage, downgrade, downgradeBlock, houseCap, maxStage, stageName, stageOf, upgrade, upgradeCheck, workerMax, workersOf, worksAt } from '../city.js';
 import { declineRequest, fulfilRequest, requestLine, requestList, requestState, tickRequests } from '../requests.js';
 const H = CONFIG.screen.h;
 const T = CONFIG.town;
@@ -241,7 +241,6 @@ export class TownScene {
           who.sayT = 3.2;
           who.play = false;
           this.hushT = 5; // このあと、みんなが黙る
-          this.hushBy = who;
           this.game.save();
           return;
         }
@@ -678,7 +677,6 @@ export class TownScene {
     const st = game.state;
     const tod = timeOfDay();
     const n = townSize(st);
-    const z = this.cam.zoom;
     const ts = this.ts;
     const night = tod === 'night';
     const evening = tod === 'evening';
@@ -975,7 +973,7 @@ export class TownScene {
     text(ctx, 'どの店で何を作るか。黄色の枠が、いま作っている品物（建ててある店は、ここで切り替えられる）', p.x + 150, p.y + 30, { size: 14, bold: false, color: '#c9c0da', maxW: p.w - 330 });
     const rowH = Math.floor((p.h - 58) / shops.length);
     const nameW = 196;
-    const chipW = Math.floor((p.w - nameW - 30) / 6);
+    const chipW = Math.floor((p.w - nameW - 30) / Math.max(6, ...shops.map((d) => d.products.length))); // いちばん品物の多い店に合わせる
     const likedBy = (id) => IDKS.filter((y) => y.food === id);
     shops.forEach((def, i) => {
       const y = p.y + 50 + i * rowH;
@@ -1097,14 +1095,25 @@ export class TownScene {
       // 家: 住人全員の顔と名前、空きの数
       const left = vacancy(cell);
       text(ctx, `住人 ${cell.residents.length} / ${houseCap(cell)}${left ? `（あと${left}体住める）` : '（満室）'}`, 24 + 8 + def.name.length * 26, 590, { size: 17, bold: false, color: left ? '#6fd08c' : '#ffd35c' });
+      // 4体から先は、右のボタンに隠れないよう2段に分けて小さく並べる
+      const many = cell.residents.length > 3;
+      const cols = many ? Math.ceil(cell.residents.length / 2) : cell.residents.length;
+      const slot = Math.min(190, Math.floor((W - 24 - 12 - 7 * 98 - 8) / Math.max(1, cols)));
       cell.residents.forEach((r, i) => {
         const y = IDK_BY_ID[r.id];
-        const x = 24 + i * 190;
+        const x = 24 + (many ? i % cols : i) * slot;
         const m = mood(st, r.id, this.facts);
+        if (many) {
+          const yy = 642 + Math.floor(i / cols) * 40;
+          drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, shiny: !!st.idk[r.id].shinyOn, name: idkName(st, r.id), color: y.color, x: x + 20, y: yy, r: 18 });
+          text(ctx, idkName(st, r.id), x + 44, yy - 9, { size: 15, maxW: slot - 48 });
+          text(ctx, `${ACTIVITY_NAMES[activityAt(r.id, !!this.facts.jobBy[r.id])]}・機嫌 ${m.level}/${m.max}`, x + 44, yy + 10, { size: 12, bold: false, color: '#ffd35c', maxW: slot - 48 });
+          return;
+        }
         drawIdk(ctx, { id: r.id, form: st.idk[r.id].form, shiny: !!st.idk[r.id].shinyOn, name: idkName(st, r.id), color: y.color, x: x + 28, y: 652, r: 26 });
-        text(ctx, idkName(st, r.id), x + 62, 634, { size: 17, maxW: 124 });
-        text(ctx, ACTIVITY_NAMES[activityAt(r.id, !!this.facts.jobBy[r.id])], x + 62, 658, { size: 13, bold: false, color: '#ffd35c', maxW: 124 });
-        text(ctx, `機嫌 ${m.level}/${m.max}`, x + 62, 680, { size: 13, bold: false, color: '#c9c0da', maxW: 124 });
+        text(ctx, idkName(st, r.id), x + 62, 634, { size: 17, maxW: slot - 66 });
+        text(ctx, ACTIVITY_NAMES[activityAt(r.id, !!this.facts.jobBy[r.id])], x + 62, 658, { size: 13, bold: false, color: '#ffd35c', maxW: slot - 66 });
+        text(ctx, `機嫌 ${m.level}/${m.max}`, x + 62, 680, { size: 13, bold: false, color: '#c9c0da', maxW: slot - 66 });
       });
       if (!cell.residents.length) text(ctx, `空き家。「住人」でIDKをえらぶと、ここに住む（${houseCap(cell)}体まで）。`, 24, 640, { size: 18, bold: false, color: '#c9c0da', maxW: 540 });
     } else if (isShop(cell)) {
@@ -1199,12 +1208,16 @@ export class TownScene {
     const cell = this.selected;
     const def = BUILDING_BY_ID[cell.type];
     ui.block(ctx);
-    const p = { x: W / 2 - 350, y: 170, w: 700, h: 380 };
+    const cols = def.products.length > 3 ? 2 : 1; // 品物が多い店は2列に並べる
+    const rows = Math.ceil(def.products.length / cols);
+    const ph = 76 + rows * 72 + 88;
+    const p = { x: W / 2 - (cols > 1 ? 560 : 350), y: Math.max(64, Math.round((H + 60 - ph) / 2)), w: cols > 1 ? 1120 : 700, h: ph };
     panel(ctx, p);
     text(ctx, `${def.name}で作るものをえらぶ`, W / 2, p.y + 40, { size: 26, align: 'center' });
     def.products.forEach((id, i) => {
       const it = ITEM_BY_ID[id];
-      const r = { x: p.x + 40, y: p.y + 76 + i * 72, w: p.w - 80, h: 64 };
+      const cw = (p.w - 80 - (cols - 1) * 16) / cols;
+      const r = { x: p.x + 40 + (i % cols) * (cw + 16), y: p.y + 76 + Math.floor(i / cols) * 72, w: cw, h: 64 };
       const on = production(cell).id === id;
       panel(ctx, r, { fill: on ? '#3d5048' : '#463c60', stroke: on ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
       drawItem(ctx, id, r.x + 38, r.y + 32, 22);
@@ -1215,6 +1228,6 @@ export class TownScene {
         this.chooser = null;
       }, `作る:${id}`);
     });
-    ui.button(ctx, { x: W / 2 - 120, y: p.y + 306, w: 240, h: 56 }, 'やめる', () => { this.chooser = null; }, { size: 20 });
+    ui.button(ctx, { x: W / 2 - 120, y: p.y + p.h - 74, w: 240, h: 56 }, 'やめる', () => { this.chooser = null; }, { size: 20 });
   }
 }

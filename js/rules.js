@@ -51,6 +51,8 @@ export const RULE_TYPES = {
     init: 'ok',
     onCarHit(r, b, attacker) {
       if (!attacker.isBoss) return;
+      if (r.lastT === b.time) return; // 1回の攻撃で2発あたる相手（ハッピー）でも、1回と数える
+      r.lastT = b.time;
       r.count = (r.count || 0) + 1;
       if (r.count >= r.max) setBroken(r);
     },
@@ -206,7 +208,12 @@ export const RULE_TYPES = {
 };
 function hasPair(b, count = 2) {
   const n = {};
-  for (const u of b.units) if (u.alive && u.side === 'ally' && u.down <= 0 && (n[u.defId] = (n[u.defId] || 0) + 1) >= count) return true;
+  const squads = new Set(); // 組（小さいおじさん）は、1組で1体と数える
+  for (const u of b.units) {
+    if (!u.alive || u.side !== 'ally' || u.down > 0) continue;
+    if (u.squad) { if (squads.has(u.squad)) continue; squads.add(u.squad); }
+    if ((n[u.defId] = (n[u.defId] || 0) + 1) >= count) return true;
+  }
   return false;
 }
 

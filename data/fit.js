@@ -44,7 +44,7 @@ export const FIT = {
     "turbo_baba": 0.7,
     "suit_gaikotsu": 0.58,
     "kinniku_neko": 0.47,
-    "nekoinu": 0.26,
+    "nekoinu": 0.27,
     "yumeotoko": 0.25,
     "akachibi": 0.55,
     "sky_fish": 0.69,

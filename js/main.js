@@ -110,13 +110,14 @@ function doTap(p) {
   if (!ui.tap(p.x, p.y)) game.scene.onTap?.(p.x, p.y);
   else game.sfx('tap');
 }
+let downScene = null; // 押しはじめたときの画面。押している間に画面が変わったら、離したときのタップは出さない（1回の押しで2度押されるのを防ぐ）
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sfxUnlock();
   if (blocked) return;
   const p = toLogical(e);
   pointers.set(e.pointerId, { ...p, sx: p.x, sy: p.y });
-  if (pointers.size === 1) moved = false;
+  if (pointers.size === 1) { moved = false; downScene = game.scene; }
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -160,7 +161,7 @@ function pointerEnd(e) {
   const prev = pointers.get(e.pointerId);
   if (!prev) return;
   pointers.delete(e.pointerId);
-  if (e.type === 'pointerup' && !blocked && game.scene.draggable && !moved && pointers.size === 0) doTap(toLogical(e));
+  if (e.type === 'pointerup' && !blocked && game.scene.draggable && game.scene === downScene && !moved && pointers.size === 0) doTap(toLogical(e));
 }
 canvas.addEventListener('pointerup', pointerEnd);
 canvas.addEventListener('pointercancel', pointerEnd);

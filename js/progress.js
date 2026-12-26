@@ -219,7 +219,7 @@ export function applyInvasionResult(state, battle, stage) {
   state.orbs += orbs;
   if (evidence) addEvidence(state, evidence, 1);
   common(state, battle);
-  const chapterDone = first && !stage.night && stage.boss ? stage.chapter : 0;
+  const chapterDone = first && !stage.night && !stage.special && stage.boss ? stage.chapter : 0; // 特別ステージは、章のクリアに数えない
   if (chapterDone) refreshRumors(state);
   return {
     kind: 'invasion', win, stageId: stage.id, stageName: stage.name, orbs, first, evidence, night: !!stage.night, ushi: !!stage.ushi, ambush: !!stage.ambush,

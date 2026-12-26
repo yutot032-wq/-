@@ -44,8 +44,9 @@ function pickDaily(state, date) {
   const id = owned[h % owned.length];
   const level = topLevel(state);
   const fast = owned.filter((x) => IDK_BY_ID[x].role === 'fast').length;
+  const banFast = (TRIALS[id].rules || []).some((r) => r.type === 'banDeploy' && r.role === 'fast'); // 速攻役が禁じ手の相手に、速攻役だけの日は出さない
   // 検証で勝率が合わせられた条件だけを出す。速攻役だけの日は、速攻役が2体以上いるときだけ
-  const conds = DAILY_CONDS.filter((c) => DAILY_FIT[fitKey(id, c.id, level)] != null && (c.id !== 'fastOnly' || fast >= 2));
+  const conds = DAILY_CONDS.filter((c) => DAILY_FIT[fitKey(id, c.id, level)] != null && (c.id !== 'fastOnly' || (fast >= 2 && !banFast)));
   const cond = conds.length ? conds[(h >>> 9) % conds.length].id : 'noItems';
   return { day, id, cond, done: false };
 }
@@ -77,7 +78,7 @@ export function dailyRumor(state, date = new Date()) {
   const d = ensureDaily(state, date);
   const level = topLevel(state);
   return {
-    daily: true, idkId: d.id, cond: d.cond, level, truth: 'real', shiny: hash(`${d.day}*`) % Math.round(1 / SHINY.chance) === 0, // 色違いの日もある（日付で決まる） cred: 3, danger: TRIALS[d.id].danger,
+    daily: true, idkId: d.id, cond: d.cond, level, truth: 'real', shiny: hash(`${d.day}*`) % Math.round(1 / SHINY.chance) === 0, cred: 3, danger: TRIALS[d.id].danger, // 色違いの日もある（日付で決まる）
     orbs: dailyOrbs(level),
     text: fill(DAILY.rumor, { name: IDK_BY_ID[d.id].name }) + DAILY.conds[d.cond].rumor,
   };

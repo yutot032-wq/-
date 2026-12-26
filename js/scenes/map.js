@@ -117,7 +117,7 @@ export class MapScene {
     const ids = [...new Set([...s.spawn.table.map((e) => e.id), ...(s.boss ? [s.boss] : [])])];
     ids.forEach((id, i) => {
       const e = ENEMY_BY_ID[id];
-      const seen = st.humans[id] != null;
+      const seen = s.special ? !!(st.invasion.special || {})[s.id] : st.humans[id] != null; // 特別ステージの相手は人間ではないので、クリアしたかどうかで見せる
       const x = p.x + 54 + i * 76;
       drawHuman(ctx, { id, name: e.name, color: e.color, x, y: p.y + 200, r: 22, silhouette: !seen });
       if (seen) drawRole(ctx, e.role, x - 22, p.y + 176, 7);

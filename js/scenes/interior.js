@@ -63,7 +63,6 @@ export class InteriorScene {
     this.t = 0;
     this.speechT = 0;
     this.line = '';
-    this.lineIndex = 0;
     this.sel = null; // 家: えらんでいる住人
     this.gifting = false;
     this.detail = false; // くわしい様子（時間割・機嫌）の窓

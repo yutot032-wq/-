@@ -422,7 +422,6 @@ export class TownView {
     // 絵の中でキャラが描かれている範囲（足元を地面に付けるため）。読み込めたら調べる
     m = { mat: null, box: { top: 1, bottom: 0 }, aspect: 1 };
     const tex = new THREE.Texture();
-    const img = new Image();
     const raw = new Image();
     raw.onerror = () => { if (fallback) use(fallback()); };
     raw.onload = () => use(recolor ? recolor(raw) : raw);

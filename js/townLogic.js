@@ -159,7 +159,6 @@ export function toggleWorker(state, cell, id, now = Date.now()) {
 const inRange = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 // いまの街の段階（0=隠れ里 … 4=大都市）。townFacts が入れ直す。段階が上がるほど、勤務の終わりが延びる（data/city.js の life.extraHours）
 let cityLevel = 0;
-export const cityLevelNow = () => cityLevel;
 // 同じ家の住人1体と、同じ時間割・同じ好物になるIDK（ドッペルゲンガー。data/idk.js の copyLife）。ひとり暮らしのときは、自分の時間割（昼型）
 const COPY = {}; // id → まねている同居人の id（townFacts が入れ直す）
 export function copyMateOf(state, id) {

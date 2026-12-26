@@ -8,7 +8,7 @@ import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
 import { shinyShort, spareKinds, toggleShiny, mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
-import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
+import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText, tintPanel } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -139,7 +139,7 @@ export class TrainingScene {
     const gather = Math.min(1, t / 1.6); // 影が集まる
     if (gather < 1) {
       const e = gather * gather;
-      for (let i = 0; i < G.form4Need; i++) {
+      for (let i = 0; i < (def.forms[3].evolveBy ? 0 : G.form4Need); i++) { // 特別ステージで進化する仲間は、重ねる仲間がいない
         const ang = (i / G.form4Need) * Math.PI * 2 + t * 1.5;
         const d = (1 - e) * (300 + (i % 3) * 60);
         ctx.globalAlpha = 0.9;
@@ -293,7 +293,7 @@ export class TrainingScene {
       text(ctx, def.forms[1].look, q.x + 20, q.y + 94, { size: 15, bold: false, color: '#c9c0da', maxW: q.w - 40 });
     } else if (o.form === 2) {
       const f3 = def.forms[2];
-      text(ctx, `真の姿「${f3.name}」: ${f3.abilityText}`, q.x + 20, q.y + 60, { size: 16, bold: false, maxW: q.w - 40 });
+      text(ctx, `真の姿「${f3.name}」: ${f3.abilityText || def.abilityText}`, q.x + 20, q.y + 60, { size: 16, bold: false, maxW: q.w - 40 });
       const need = (label, haveN, n, itemId, x, y) => {
         drawItem(ctx, itemId, x + 14, y, 13);
         text(ctx, `${label} ${haveN}/${n}`, x + 32, y, { size: 14, color: haveN >= n ? '#6fd08c' : '#ff9a8a', maxW: 140 });

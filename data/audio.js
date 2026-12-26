@@ -37,7 +37,6 @@ export const SE_RULES = {
 };
 
 // ---- 攻撃音: キャラ（IDK・人間の id）ごと。書いていないキャラは打撃 ----
-export const ATTACK_SE_DEFAULT = 'melee_hit';
 export const ATTACK_SE = {
   // 霊力弾
   hanako: 'ranged_spirit', zashiki: 'ranged_spirit', kagakusha: 'ranged_spirit', nekoinu: 'ranged_spirit', yumeotoko: 'ranged_spirit', yukionna: 'ranged_spirit', mega: 'ranged_spirit', doppel: 'ranged_spirit',
@@ -46,4 +45,3 @@ export const ATTACK_SE = {
   // スラッシュ
   kuchisake: 'melee_slash', ittan: 'melee_slash', chupacabra: 'melee_slash', ryoken: 'melee_slash', heishi: 'melee_slash', tengu: 'melee_slash', sky_fish: 'melee_slash', suppai: 'melee_slash', kyubi: 'melee_slash',
 };
-export const attackSe = (id) => ATTACK_SE[id] || ATTACK_SE_DEFAULT;

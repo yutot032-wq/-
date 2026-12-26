@@ -12,7 +12,7 @@ import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
 import { carInfo, unitDef, zukanEntry } from '../state.js';
 import { ENEMY_BY_ID } from '../../data/enemies.js';
-import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
+import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawShadow, getImage, panel, rr, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -246,6 +246,7 @@ export class BattleScene {
   // 撤退してホームへ（1タップで戻れる。失うのは使った道具だけ。報酬は出ない）
   retreat() {
     const b = this.battle;
+    if (b.result) return; // 決着がついたあとは撤退できない（勝ちの報酬が消えないように）
     b.retreated = true;
     b.finish('lose');
     const st = this.game.state;
@@ -1018,7 +1019,8 @@ export class BattleScene {
 
   drawOverlay(ctx) {
     const b = this.battle;
-    if (this.tip != null && !b.choice) { this.drawTip(ctx); return; }
+    if (this.tip != null) { // 説明が残っているときは、問いかけや早撃ちより先に説明を出す（止まったままにならないように）
+      this.drawTip(ctx); return; }
     // 開戦時の早撃ち勝負
     if (b.choice && b.choice.duel) { this.drawDuel(ctx); return; }
     // 開戦時の問いかけ
@@ -1042,8 +1044,8 @@ export class BattleScene {
       if (rd <= 0) { ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {}, ''); return; }
       ctx.fillStyle = `rgba(10,6,18,${Math.min(0.72, rd)})`;
       ctx.fillRect(FULL.x, 0, FULL.w, H);
+      ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {}, ''); // 暗くなりはじめたら、下のボタン（ホーム・一時停止）は押せない
       if (rd < 0.8) return;
-      ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {}, '');
       const win = b.result === 'win';
       text(ctx, win ? '勝利！' : '敗北…', W / 2, 250, { size: 72, align: 'center', color: win ? '#ffd35c' : '#9fb0d8', outline: true });
       if (!win) {

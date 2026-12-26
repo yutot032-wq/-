@@ -98,7 +98,7 @@ export function requestState(state, r) {
     const placed = !!room && room.gifts.includes(r.what);
     const block = placed || !room ? null : giftBlock(state, room, r.what);
     const cost = giftCost(state, f);
-    return { ok: placed || (!block && state.orbs >= cost), need: placed ? `${f.name}（もう贈った）` : `${f.name}（贈るのに霊玉${cost}）`, cost: placed ? 0 : cost, how: block || (placed || state.orbs >= f.cost ? '' : '霊玉が足りない') };
+    return { ok: placed || (!block && state.orbs >= cost), need: placed ? `${f.name}（もう贈った）` : `${f.name}（贈るのに霊玉${cost}）`, cost: placed ? 0 : cost, how: block || (placed || state.orbs >= cost ? '' : '霊玉が足りない') };
   }
   if (r.kind === 'live') {
     const ok = !!roomOf(homeOf(state, r.id), r.who);

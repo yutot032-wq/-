@@ -40,7 +40,6 @@ export class HomeScene {
     this.t = 0;
     this.speech = null;
     this.speechT = 0;
-    this.lineIndex = 0;
     tickTown(game.state);
     ensureRumors(game.state);
     this.refresh();
