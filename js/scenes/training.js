@@ -1,5 +1,6 @@
 import { FULL, W } from '../screen.js';
 // 育成: 霊玉でレベルを上げる、好物をあげる、形態の解放、朧車の強化。
+import { shopOfItem } from '../../data/buildings.js';
 import { CONFIG, levelCost } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
@@ -266,7 +267,7 @@ export class TrainingScene {
     const have = st.items[def.food] || 0;
     ui.button(ctx, { x: p.x + 416, y: p.y + 290, w: 370, h: 72 }, `好物をあげる（${food.name}×${G.foodPerLevel}）`, () => this.feed(id), { size: 20, fill: '#5a6a3a', enabled: !maxed && have >= G.foodPerLevel, id: '好物をあげる' });
     drawItem(ctx, def.food, p.x + 440, p.y + 392, 16);
-    text(ctx, `${food.name}: ${have}個　あげると霊玉なしでレベル+1（街の店で作れる）`, p.x + 464, p.y + 392, { size: 14, bold: false, color: '#c9c0da', maxW: 330 });
+    text(ctx, `${food.name}: ${have}個　あげると霊玉なしでレベル+1（${shopOfItem(food.id) ? `街の${shopOfItem(food.id).name}で作れる` : '街の店で作れる'}）`, p.x + 464, p.y + 392, { size: 14, bold: false, color: '#c9c0da', maxW: 330 });
 
     // 形態の解放
     const q = { x: p.x + 30, y: p.y + 420, w: p.w - 60, h: 186 };

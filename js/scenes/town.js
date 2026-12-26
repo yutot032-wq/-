@@ -3,7 +3,7 @@ import { FULL, W } from '../screen.js';
 // 住民は時間割どおりに、家・店・食事の店・お気に入りの場所のあいだを歩く。下にあるものほど後から描く（住民も同じ順序に入れる）。
 import { CONFIG } from '../../data/config.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
-import { IDK_BY_ID } from '../../data/idk.js';
+import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES, WEEKDAYS } from '../../data/schedule.js';
 import { FRIEND_LINES, IDK_LINES, PLAY_LINES } from '../../data/text.js';
@@ -61,6 +61,7 @@ export class TownScene {
     this.downs = []; // いま遮断機が下りている踏切
     this.facts = townFacts(game.state); // 街のようす（1秒に1回だけ作り直す）
     this.reqOpen = false; // 住民のおねがいの窓
+    this.goodsOpen = false; // 「店の品物」の窓（どの店で何を作るかの一覧）
     this.upg = false; // 建て替えの窓
     this.showFx = false; // 「効果を見る」: となり同士の効果の付いている建物を、色で示す
     this.hoverG = null; // カーソルの下のマス（建てる・動かすときの下見）
@@ -80,7 +81,7 @@ export class TownScene {
       tickRequests(this.game.state);
       this.planWalkers();
       // 街の段階が上がったら、その紙芝居を見せる（建てている最中や、窓を開いている間は待つ）
-      if (this.mode === 'view' && !this.selected && !this.chooser && !this.reqOpen && !this.upg && !this.photo) {
+      if (this.mode === 'view' && !this.selected && !this.chooser && !this.reqOpen && !this.goodsOpen && !this.upg && !this.photo) {
         const due = cityStoryDue(this.game.state, this.facts.city);
         if (due) { this.game.go('story', { id: due, next: { scene: 'town' } }); return; }
       }
@@ -755,7 +756,7 @@ export class TownScene {
           ctx.restore();
         }
       } });
-      if (label || c.stock > 0) marks.push({ c, x, y, s, label, on });
+      if (label || c.stock > 0 || (def.kind === 'shop' && def.products.length)) marks.push({ c, x, y, s, label, on });
     }
     const r = IDK_R * ts;
     for (const [id, w] of Object.entries(this.walkers)) {
@@ -872,6 +873,21 @@ export class TownScene {
       if (m.label && (!small || m.label === '閉店')) {
         text(ctx, m.label, cx, top, { size: Math.max(10, Math.round(0.27 * ts)), align: 'center', color: m.label === '閉店' ? '#ff9a8a' : m.label === '行列' ? '#ffb86a' : m.label === '営業中' ? '#ffd35c' : m.label === 'Zzz' ? '#cfe0ff' : '#d8d0e8', outline: true });
       }
+      const made = production(m.c);
+      if (made) {
+        // 店の右上に、いま作っている品物の絵（なんの店かが、すぐわかるように。引いて見ているときも出す）
+        const pr = Math.max(8, 0.24 * ts);
+        const px = m.x + m.s * ts - pr * 0.7;
+        const py = m.y + pr * 0.5;
+        ctx.fillStyle = 'rgba(244,239,230,0.92)';
+        ctx.strokeStyle = '#1d1826';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawItem(ctx, made.id, px, py, pr * 0.74);
+      }
       if (m.c.stock > 0) {
         // たまった品物（タップで受け取る）
         const br = Math.max(9, 0.28 * ts);
@@ -936,6 +952,7 @@ export class TownScene {
     if (this.chooser === 'owner' || this.chooser === 'worker') this.drawIdkChooser(ctx);
     if (this.chooser === 'product') this.drawProductChooser(ctx);
     if (this.reqOpen) this.drawRequests(ctx);
+    if (this.goodsOpen) this.drawGoods(ctx);
     if (this.upg && this.selected) this.drawUpgrade(ctx, this.selected);
     if (this.confirmRemove) {
       const c = this.selected;
@@ -943,6 +960,55 @@ export class TownScene {
       const who = c.residents.length ? c.residents.map((x) => idkName(st, x.id)).join('・') : idkName(st, c.worker);
       drawConfirm(ctx, `${def.name}を撤去しますか？\n${who}が${c.residents.length ? '住んでいます' : '働いています'}。`, () => this.remove(c), () => { this.confirmRemove = false; }, '撤去する');
     }
+  }
+
+  // 「店の品物」: どの店で何を作るかを、1枚で見せる。建ててある店は、いま作っている品物に印を付け、ここから作るものを切り替えられる
+  drawGoods(ctx) {
+    const st = this.game.state;
+    ui.block(ctx);
+    const shops = BUILDINGS.filter((b) => b.kind === 'shop' && b.products.length);
+    const p = { x: FULL.x + Math.max(8, (FULL.w - 1264) / 2), y: 60, w: Math.min(1264, FULL.w - 16), h: 654 };
+    panel(ctx, p, { fill: '#2a2438' });
+    text(ctx, '店の品物', p.x + 24, p.y + 28, { size: 24, color: '#ffd35c' });
+    text(ctx, 'どの店で何を作るか。黄色の枠が、いま作っている品物（建ててある店は、ここで切り替えられる）', p.x + 150, p.y + 30, { size: 14, bold: false, color: '#c9c0da', maxW: p.w - 330 });
+    const rowH = Math.floor((p.h - 58) / shops.length);
+    const nameW = 196;
+    const chipW = Math.floor((p.w - nameW - 30) / 6);
+    const likedBy = (id) => IDKS.filter((y) => y.food === id);
+    shops.forEach((def, i) => {
+      const y = p.y + 50 + i * rowH;
+      const cells = st.town.cells.filter((c) => c.type === def.id);
+      const built = cells.length > 0;
+      panel(ctx, { x: p.x + 10, y, w: p.w - 20, h: rowH - 4 }, { fill: built ? '#3a3350' : '#2f2a40', stroke: 'rgba(255,255,255,0.12)', radius: 8 });
+      const span = rowH - 14;
+      ctx.save();
+      if (!built) ctx.globalAlpha = 0.5;
+      drawBuilding(ctx, def, p.x + 18, y + 4, span / (def.size || 1));
+      ctx.restore();
+      text(ctx, def.name, p.x + 24 + span, y + rowH / 2 - 9, { size: 17, maxW: nameW - span - 16 });
+      const lock = unlockText(st, def);
+      text(ctx, built ? `建ててある${cells.length > 1 ? ` ×${cells.length}` : ''}` : lock || 'まだ建てていない', p.x + 24 + span, y + rowH / 2 + 11, { size: 12, bold: false, color: built ? '#9fe0b0' : '#ff9a8a', maxW: nameW - span - 16 });
+      def.products.forEach((id, k) => {
+        const it = ITEM_BY_ID[id];
+        const r = { x: p.x + nameW + 14 + k * chipW, y: y + 3, w: chipW - 6, h: rowH - 10 };
+        const making = cells.filter((c) => production(c) && production(c).id === id).length;
+        panel(ctx, r, { fill: making ? '#4a4068' : 'rgba(0,0,0,0.18)', stroke: making ? '#ffd35c' : 'rgba(255,255,255,0.15)', radius: 8 });
+        drawItem(ctx, id, r.x + 20, r.y + r.h / 2, Math.min(15, r.h / 2 - 3));
+        const who = likedBy(id);
+        const sub = who.length ? `${who.map((w) => w.name).join('・')}の好物` : it.tool ? '道具' : it.material ? '材料' : '';
+        text(ctx, it.name, r.x + 40, r.y + r.h / 2 - (sub ? 8 : 0), { size: 15, maxW: r.w - 46 });
+        if (sub) text(ctx, sub, r.x + 40, r.y + r.h / 2 + 10, { size: 11, bold: false, color: who.length ? '#ffc9a0' : '#bfeaff', maxW: r.w - 46 });
+        if (st.items[id]) text(ctx, `${st.items[id]}`, r.x + r.w - 6, r.y + 11, { size: 11, align: 'right', bold: false, color: '#c9c0da' });
+        // 建ててある店は、タップで作るものを切り替える（たまっている品物は先に受け取る。2軒以上あるときは、まだその品物を作っていない店を1軒だけ変える）
+        if (built && def.products.length > 1) ui.hit(r, () => {
+          const c = cells.find((x) => !(production(x) && production(x).id === id));
+          if (!c) return;
+          collectCell(st, c); c.product = id; c.progress = 0;
+          this.game.sfx('ok'); this.game.toast(`${def.name}で、${it.name}を作りはじめた`); this.game.save();
+        }, `品物:${id}`);
+      });
+    });
+    ui.button(ctx, { x: p.x + p.w - 170, y: p.y + 6, w: 160, h: 40 }, 'とじる', () => { this.goodsOpen = false; }, { size: 18, id: '店の品物をとじる' });
   }
 
   drawSideButtons(ctx) {
@@ -972,6 +1038,8 @@ export class TownScene {
     }
     // 「効果を見る」: となり同士の効果の付いている建物を、色で示す（緑=上がる / 赤=下がる）
     ui.button(ctx, { x: x - 168, y: 72, w: 160, h: 56 }, this.showFx ? '効果をかくす' : '効果を見る', () => { this.showFx = !this.showFx; }, { size: 18, fill: this.showFx ? '#3d7a52' : '#3d3552', id: '効果を見る' });
+    // 「店の品物」: どの店で何を作るかの一覧
+    ui.button(ctx, { x: x - 168, y: 136, w: 160, h: 56 }, '店の品物', () => { this.goodsOpen = true; }, { size: 18, fill: '#3d3552' });
     // 住民のおねがい（出ているときだけ）
     const reqs = requestList(st).length;
     if (reqs) ui.button(ctx, { x, y: canBuyLand(st) ? 264 : 200, w: 220, h: 56 }, `おねがい（${reqs}件）`, () => { this.reqOpen = true; }, { size: 20, fill: '#8a6a2a', id: 'おねがい' });
@@ -996,6 +1064,7 @@ export class TownScene {
       drawBuilding(ctx, def, r.x + r.w / 2 - span / 2, r.y + 68 - span, span / (def.size || 1));
       text(ctx, def.name, r.x + r.w / 2, r.y + 80, { size: 15, align: 'center', maxW: r.w - 6 });
       if (def.size > 1) text(ctx, `${def.size}×${def.size}`, r.x + 8, r.y + 14, { size: 12, bold: false, color: '#c9c0da' }); // 占めるマスの数
+      (def.products || []).forEach((id, k, all) => drawItem(ctx, id, r.x + r.w - 12 - (all.length - 1 - k) * 16, r.y + 14, 8.5)); // 作る品物
       drawOrb(ctx, r.x + r.w / 2 - 22, r.y + 98, 7);
       text(ctx, `${def.cost}`, r.x + r.w / 2 - 10, r.y + 99, { size: 14, color: '#bfeaff' });
       ctx.restore();

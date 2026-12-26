@@ -5,7 +5,7 @@
 import { CONFIG } from '../data/config.js';
 import { IDK_BY_ID } from '../data/idk.js';
 import { ITEMS, ITEM_BY_ID, EVIDENCE_BY_ID } from '../data/items.js';
-import { BUILDING_BY_ID } from '../data/buildings.js';
+import { BUILDING_BY_ID, shopOfItem } from '../data/buildings.js';
 import { FURNITURE, FURNITURE_BY_ID } from '../data/furniture.js';
 import { REQUEST, REQUEST_LINES, fill } from '../data/text.js';
 import { addEvidence, addItem, bump } from './state.js';
@@ -90,7 +90,7 @@ export function requestState(state, r) {
   const name = IDK_BY_ID[r.id].name;
   if (r.kind === 'item') {
     const have = state.items[r.what] || 0;
-    return { ok: have >= r.n, need: `${ITEM_BY_ID[r.what].name} ×${r.n}（持っている数 ${have}）`, how: have >= r.n ? '' : '街の店で作れる' };
+    return { ok: have >= r.n, need: `${ITEM_BY_ID[r.what].name} ×${r.n}（持っている数 ${have}）`, how: have >= r.n ? '' : shopOfItem(r.what) ? `街の${shopOfItem(r.what).name}で作れる` : '街の店で作れる' };
   }
   if (r.kind === 'furniture') {
     const room = roomOf(homeOf(state, r.id), r.id);

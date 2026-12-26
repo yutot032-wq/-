@@ -334,9 +334,19 @@ export class Town3DScene extends TownScene {
     const free = this.mode === 'view' && !this.chooser && !this.confirmRemove;
     for (const b of v.boxes) {
       const c = b.cell;
-      if (!(c.stock > 0)) continue;
+      const made = production(c);
+      if (!(c.stock > 0) && !made) continue;
       const p = proj(v, (b.box.min.x + b.box.max.x) / 2, b.box.max.y + 0.35, (b.box.min.z + b.box.max.z) / 2);
       if (!p || p.y < 80 || p.y > H || p.x < 0 || p.x > W) continue;
+      if (!(c.stock > 0)) {
+        // 品物がたまっていない店にも、いま作っている品物の小さな絵を出す（なんの店かが、すぐわかるように）
+        ctx.fillStyle = 'rgba(244,239,230,0.85)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y + 6, 13, 0, Math.PI * 2);
+        ctx.fill();
+        drawItem(ctx, made.id, p.x, p.y + 6, 9.5);
+        continue;
+      }
       const bob = Math.sin(this.t * 3 + c.uid) * 3;
       const r = 20;
       ctx.fillStyle = 'rgba(244,239,230,0.95)';

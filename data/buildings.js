@@ -65,6 +65,8 @@ export const BUILDINGS = [
     unlock: { chapter: 5 }, effect: '街に名前を付けられる。大都市の完成のしるし' },
 ];
 export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
+// その品物を作る店（無ければ undefined）
+export const shopOfItem = (itemId) => BUILDINGS.find((b) => (b.products || []).includes(itemId));
 
 // はじめから街にあるもの（最初の土地は 12×12 マス）。x, y は左上のマス。residents は家の住人（1軒に3体まで）、worker は店の店員、product は作るもの。
 export const INITIAL_TOWN = [
