@@ -47,7 +47,8 @@ export class ZukanScene {
       const z = zukanEntry(st, y.id);
       const o = st.idk[y.id];
       const many = IDKS.length > 15; // 25体は 7列×4段（15体までは 5列×3段）
-      const r = many ? { x: 26 + (i % 7) * 176, y: 66 + Math.floor(i / 7) * 162, w: 170, h: 156 } : { x: 30 + (i % 5) * 246, y: 70 + Math.floor(i / 5) * 215, w: 236, h: 207 };
+      const lots = IDKS.length > 28; // 35体は 9列×4段
+      const r = lots ? { x: 24 + (i % 9) * 137.4, y: 66 + Math.floor(i / 9) * 162, w: 132, h: 156 } : many ? { x: 26 + (i % 7) * 176, y: 66 + Math.floor(i / 7) * 162, w: 170, h: 156 } : { x: 30 + (i % 5) * 246, y: 70 + Math.floor(i / 5) * 215, w: 236, h: 207 };
       const k = many ? 0.74 : 1;
       panel(ctx, r, { fill: z.seen ? '#2f3a4a' : '#20262e' });
       drawIdk(ctx, { id: y.id, form: o ? o.form : 1, shiny: !!(o && o.shinyOn), name: y.name, color: y.color, x: r.x + r.w / 2, y: r.y + (many ? 62 : 70) + (z.seen ? Math.sin(this.t * 2 + i) * 3 : 0), r: many ? 34 : 46, silhouette: !z.seen });

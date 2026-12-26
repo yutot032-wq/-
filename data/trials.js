@@ -628,7 +628,7 @@ export const TRIALS = {
     bossTrigger: { type: 'time', seconds: 20 },
     // 昼（6時〜18時）: 動かない石像で、とても硬い。夜は night の内容に変わる（台座から降りて走り回る）。端末の時刻で決まる
     boss: { hp: 5200, atk: 30, interval: 1.4, range: 'near', speed: 'none', size: 'normal', stationary: true, ability: { takenMul: 0.8 } },
-    night: { nightKey: 'kinjiro@night', boss: { hp: 2600, atk: 34, interval: 0.8, range: 'near', speed: 'fast', size: 'normal' } },
+    night: { nightKey: 'kinjiro@night', boss: { hp: 1500, atk: 46, interval: 0.8, range: 'near', speed: 'fast', size: 'normal' } },
     spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SMALL(3), MID(2, 25), BIG(1, 110)] },
     rules: [
       { kind: 'weak', type: 'useItem', item: 'flashlight', when: 'night', effect: { kind: 'stun', stunKind: 'flinch', duration: 8 },
@@ -668,7 +668,7 @@ export const TRIALS = {
     site: { name: '古い屋敷の軒下', spots: ['軒下', '縁の下', '土蔵の戸', '井戸', '庭の灯籠'] },
     nestName: '古塚', nestHp: 1100,
     bossTrigger: { type: 'time', seconds: 30 },
-    boss: { hp: 4800, atk: 24, interval: 1.7, range: 'mid', speed: 'slow', size: 'large', ability: { projectile: true, web: { max: 3, cooldown: 6, ahead: 150, stun: 3 } } },
+    boss: { hp: 4800, atk: 24, interval: 1.7, range: 'mid', speed: 'slow', size: 'large', ability: { projectile: true, web: { max: 2, cooldown: 8, ahead: 110, stun: 3 } } },
     spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 25), BIG(1, 110)] },
     rules: [
       { kind: 'weak', type: 'hitBy', tag: 'fire', damageMul: 1.2, flinch: 3,

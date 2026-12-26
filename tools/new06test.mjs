@@ -67,7 +67,7 @@ function basics() {
     const u = allies(b)[0];
     const x0 = u.x;
     run(b, 12);
-    ok(u.x === x0 && x0 < L.carX + 200, `昼は出した場所（朧車の少し前 x=${Math.round(x0)}）から動かない`);
+    ok(u.x === x0 && x0 < L.carX + 260, `昼は出した場所（朧車の少し前 x=${Math.round(x0)}）から動かない`);
     const b4 = field([unit('kinjiro', 4, 45, false)]);
     b4.deploy('kinjiro');
     const u4 = allies(b4)[0];
@@ -206,7 +206,9 @@ function basics() {
     ok(u4.flying && Math.abs(d / u4.atk - CONFIG.rules.crit.mul) < 0.01, `第4形態は空を飛び、倒れるときに一度だけ超ダメージ（攻撃の${(d / u4.atk).toFixed(1)}倍）`);
     const f3 = buildUnit('happy', { count: 3, level: 45, form: 4 });
     const f3b = buildUnit('happy', { count: 3, level: 45, form: 3 });
-    ok(f3.hp / f3b.hp < 1.3, '特別ステージでの進化は素材を使わないので、重なりの伸びは持っている数のまま');
+    const one4 = buildUnit('happy', { count: 1, level: 45, form: 4 }), one3 = buildUnit('happy', { count: 1, level: 45, form: 3 });
+    ok(Math.abs(f3.hp / one4.hp - f3b.hp / one3.hp) < 0.02, // 第4形態そのものの倍率（検証で合わせた数値）とは別に、重なりの伸びが変わらないことを見る
+      '特別ステージでの進化は素材を使わないので、重なりの伸びは持っている数のまま');
   }
 }
 

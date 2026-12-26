@@ -1,4 +1,4 @@
-// でたらめ操作: 25体ぜんぶを仲間にした状態で、出ているボタンを無作為に押し続け、途中で止まらない（エラーが出ない）ことを確かめる。
+// でたらめ操作: 35体ぜんぶを仲間にした状態で、出ているボタンを無作為に押し続け、途中で止まらない（エラーが出ない）ことを確かめる。
 // 使い方: tools/check.sh monkey.js（&seed=数字 で押し方を変える、&n=回数、&view=3d は CHROME_GL="--use-angle=metal" を付ける）
 import { IDKS } from '../../data/idk.js';
 import { ITEMS, EVIDENCE } from '../../data/items.js';

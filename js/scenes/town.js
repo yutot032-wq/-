@@ -12,7 +12,7 @@ import {
   toggleWorker, activityAt, activityOf, affinityOf, friendsOf, isFriend, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
-import { TINT, drawIdk, drawItem, drawOrb, drawSky, panel, text, wrapText } from '../draw.js';
+import { TINT, drawIdk, drawItem, drawOrb, drawSky, drawTentacles, panel, text, wrapText } from '../draw.js';
 import { LAND_COLORS, LAND_SEASON, buildingImage, drawBuilding, drawGround, seasonLookNow, setSeasonLook } from '../buildingArt.js';
 import { eventOf, seasonOf, treeLook } from '../season.js';
 import { drawSeason } from '../seasonArt.js';
@@ -764,10 +764,12 @@ export class TownScene {
       const x = o.x + w.x * ts;
       const y = o.y + w.y * ts;
       if (x < -ts || x > W + ts || y < -ts || y > H + ts) continue;
+      const pondK = IDK_BY_ID[id].ability.hidden && !w.moving && w.dest && w.dest.type === 'pond'; // クラーケンは、池では触手だけ出す
       things.push({
-        depth: w.y,
+        depth: pondK ? w.dest.y + 1.2 : w.y,
         draw: () => {
           const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 0.06 * ts : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 0.12 * ts : 0;
+          if (pondK) { drawTentacles(ctx, o.x + (w.dest.x + 0.5) * ts, o.y + (w.dest.y + 0.62) * ts, ts, this.t); return; } // クラーケンは、池では触手だけ出す
           drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: y - r * 1.3 - hop, r, facing: w.face, air: true, wide: true });
           if (w.act === 'sleep' && !w.moving) text(ctx, 'Zzz', x + r, y - r * 2.8, { size: Math.max(9, Math.round(0.3 * ts)), color: '#cfe0ff', outline: true });
         },

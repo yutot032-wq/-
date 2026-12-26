@@ -47,6 +47,10 @@ export default async function({g,ui,frames,tap,at,q,log,stop}){
   await showScene('home2',()=>{ st.party=NEW.slice(5); g.go('home'); });
   for(const id of NEW){ if(stop!=='end'&&stop!=='room_'+id) continue; const c=st.town.cells.find(c=>c.residents&&c.residents.some(r=>r.id===id)); g.go('interior',{uid:c.uid}); for(let i=0;i<6;i++){ frames(20); await new Promise(r=>setTimeout(r,60)); } at('room_'+id); }
   if(stop==='end'||stop==='town'){ st.settings.townView=q.get('view')||'2d'; g.go('town'); for(let i=0;i<300&&g.scene.constructor.name==='Town3DScene'&&!g.scene.view;i++) await new Promise(r=>setTimeout(r,20)); for(let i=0;i<6;i++){ frames(20); await new Promise(r=>setTimeout(r,200)); } at('town'); }
+  // クラーケンは、池では触手だけ出す（平面・立体）
+  if(stop==='end'||stop==='pond'){ const pond=newCell(st,'pond',5,20); st.town.cells.push(pond); townFacts(st); st.settings.townView=q.get('view')||'2d'; g.go('town'); for(let i=0;i<300&&g.scene.constructor.name==='Town3DScene'&&!g.scene.view;i++) await new Promise(r=>setTimeout(r,20));
+    let ok=false; for(let i=0;i<60&&!ok;i++){ frames(30); await new Promise(r=>setTimeout(r,30)); const w=g.scene.walkers.kraken; ok=!!(w&&!w.moving&&!w.inside&&w.dest&&w.dest.type==='pond'); }
+    log('池のクラーケン '+(ok?'ok':'NG')); if(!ok) throw new Error('クラーケンが池に着かない'); const sc=g.scene; const n=24; if(sc.view){ Object.assign(sc.view.cam,{x:pond.x+0.5-n/2,z:pond.y+0.5-n/2,dist:6}); } else { sc.cam.zoom=1.3; const t0=sc.ts; sc.cam.x=(n/2-pond.x-0.5)*t0; sc.cam.y=(n/2-pond.y-0.5)*t0; } frames(4); await new Promise(r=>setTimeout(r,300)); frames(2); at('pond'); }
   if(stop==='end'||stop==='map'){ for(const s of STAGES) st.invasion.cleared[s.id]=true; g.go('map'); frames(5); tap('特別wild'); frames(5); at('map'); for(const s of STAGES) delete st.invasion.cleared[s.id]; }
   g.go('home'); frames(3);
   const foe=(b,id,x,extra={})=>{ const e=b.makeEnemy({...ENEMY_BY_ID[id],...extra}); e.x=x; b.units.push(e); return e; };

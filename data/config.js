@@ -52,7 +52,8 @@ export const CONFIG = {
     // 超ダメージ: 確率で出る大きな一撃（確率は能力ごと）。ふつうの mul 倍、ボスには bossMul 倍まで
     crit: { mul: 3, bossMul: 2 },
     // ---- 追加仕様06（戦い方そのものが違う10体）。効果は今までの7種類の範囲内 ----
-    statueOffset: 150, // 昼の二宮金次郎像が立つ場所（朧車の中心から）
+    squadGrowGap: 28, // 組（小さいおじさん）が倒れても、がしゃどくろが大きくなるのは、この秒数に1回まで
+    statueOffset: 220, // 昼の二宮金次郎像が立つ場所（朧車の中心から）
     contraryWeak: { seconds: 3, mul: 0.75, speedShare: 0.5 }, // 天邪鬼: 回復を受けたあと seconds 秒は mul 倍に弱る。攻撃の速さは、攻撃力の上がり幅の speedShare ぶんだけ上がる
     pairs: [{ ids: ['suppai', 'doll'], rate: 1.1 }], // いっしょに場にいると、攻撃が少し速くなる組（加速とは別枠。重ならない）
     mimicShape: ['projectile', 'remoteHand', 'splashRadius', 'multiTarget'], // ドッペルゲンガーがまねる「攻撃の形」
@@ -196,6 +197,8 @@ export const BUDGET = {
     entryStun: 0.3, splashEcho: 0.3, killHeal: 0.1, warp: 0.1, echoCount: 0.1, // 第4形態の能力
     // 追加仕様05（鈍足・加速・超ダメージと、新しい10体の攻撃の形）
     slowAura: 0.3, hasteAura: 0.25, crit: 0.1, combo: 0.3, slowOnHit: 0.1, pierce: 0.15, pierceAll: 0.15, harden: 0.15, deathKnock: 0.1,
+    // 追加仕様06（戦い方そのものが違う10体）
+    squad: 1.2, contrary: 0.5, statue: 0.2, statueStep: 0.05, flurry: 0.2, web: 0.45, tails: 0.4, grow: 0.4, hidden: 0.5, lift: 0.2, mimic: 0.6, lastShot: 0.1,
     dive: 0.3, freeze: 0.3, freezeBonus: 0.15, knockRadius: 0.15, everyN: 0.2, takenMul: 0.2, intervalMul: 0.2, speedMul: 0.05,
   },
 };

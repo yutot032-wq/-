@@ -21,10 +21,19 @@ function brute(b, { max = 99, avoid = [] } = {}) {
   const ids = b.party.map((p) => p.id).filter((id) => !avoid.includes(id));
   if (b.allyCount() >= max) return;
   if (ids.includes('zashiki') && !b.allyCount('zashiki')) b.deploy('zashiki');
-  const wall = ids.find((id) => b.partyById[id].role === 'wall');
+  const wall = ids.find((id) => b.partyById[id].role === 'wall' && !b.partyById[id].ability.statue);
   if (wall && b.allyCount(wall) < 2) b.deploy(wall);
   const danger = b.units.some((u) => u.side === 'enemy' && u.x < 480);
-  if (danger || b.energy >= b.energyCap * 0.5) pick(b, [...ids].sort((a, c) => b.partyById[c].cost - b.partyById[a].cost));
+  if (danger || b.energy >= b.energyCap * 0.5) pick(b, ids.filter((id) => worth(b, id)).sort((a, c) => b.partyById[c].cost - b.partyById[a].cost));
+}
+
+// 出しても働けない仲間は出さない（ふつうの人がそうするように）: 穴の中のクラーケンは触手の届く所に敵が来てから、動かない像は敵が寄ってきてから
+function worth(b, id) {
+  const ab = b.partyById[id].ability;
+  const near = (d) => b.units.some((u) => u.alive && u.side === 'enemy' && u.x - b.car.x < d);
+  if (ab.hidden) return near(ab.hidden.reach);
+  if (ab.statue) return near(CONFIG.rules.statueOffset + 260);
+  return true;
 }
 
 // ---- 自動で遊ぶ（ふつうの遊び方。ルールは気にしない） ----
@@ -32,11 +41,11 @@ export function autoPlay(b, rng = Math.random) {
   if (b.choice) b.answerChoice(Math.floor(rng() * b.choice.options.length));
   if (b.canKnock()) b.call();
   const ids = b.party.map((p) => p.id);
-  const wall = ids.filter((id) => b.partyById[id].role === 'wall').sort((a, c) => b.partyById[a].cost - b.partyById[c].cost)[0];
+  const wall = ids.filter((id) => b.partyById[id].role === 'wall' && !b.partyById[id].ability.statue).sort((a, c) => b.partyById[a].cost - b.partyById[c].cost)[0];
   if (wall && b.allyCount(wall) < 2) b.deploy(wall);
   const danger = b.units.some((u) => u.side === 'enemy' && u.x < 480);
   if (danger || b.energy >= b.energyCap * 0.5) {
-    const order = [...ids].sort((a, c) => b.partyById[c].cost * (0.6 + rng() * 0.8) - b.partyById[a].cost * (0.6 + rng() * 0.8));
+    const order = ids.filter((id) => worth(b, id)).sort((a, c) => b.partyById[c].cost * (0.6 + rng() * 0.8) - b.partyById[a].cost * (0.6 + rng() * 0.8));
     for (const id of order) if (b.deploy(id)) break;
   }
 }
@@ -261,16 +270,25 @@ export const SCENARIOS = {
     if (b.allyCount('kappa') < 2) b.deploy('kappa');
     if (b.allyCount('suit_gaikotsu') < 2) b.deploy('suit_gaikotsu');
     if (b.energy > 300 || b.bossActive()) pick(b, ['hanako', 'chupacabra']);
-    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 620) b.useItem('pomade');
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 800) b.useItem('pomade');
   } },
   // ねぐらに触れない＝ずっと「待て」。花子さんの射程は土蜘蛛より長い。火を持つ筋肉ネコは、近づいてきたときに1体だけ出す。立ち止まっていれば巣にかからない
   tsuchigumo: { ids: ['kappa', 'zashiki', 'hanako', 'kinniku_neko', 'suit_gaikotsu'], require: ['kinniku_neko'], items: [], play(b) {
     b.order = 'hold';
-    if (!b.allyCount('zashiki')) b.deploy('zashiki');
-    if (b.allyCount('kappa') < 2) b.deploy('kappa');
-    if (b.allyCount('hanako') < 2) b.deploy('hanako');
-    if (b.bossActive() && b.boss.x < 760 && !b.allyCount('kinniku_neko')) b.deploy('kinniku_neko');
-    if (b.energy > 380) b.deploy('suit_gaikotsu');
+    // 巣は土蜘蛛の少し前に張られる。あとから歩いてくる仲間がかかるので、出てくる前に並べ終えて、出てからは筋肉ネコと、倒れた壁の補充だけ
+    if (!b.bossActive()) {
+      if (!b.allyCount('zashiki')) b.deploy('zashiki');
+      if (b.allyCount('kappa') < 2) b.deploy('kappa');
+      if (b.allyCount('hanako') < 2) b.deploy('hanako');
+      if (b.allyCount('suit_gaikotsu') < 2 && b.energy > 300) b.deploy('suit_gaikotsu');
+    } else {
+      if (b.boss.x < 900 && !b.allyCount('kinniku_neko')) b.deploy('kinniku_neko');
+      // 筋肉ネコだけを線の先へ通す（線に着くあいだだけ「進め」。線を越えた仲間は、そのまま進む）
+      const cat = find(b, 'kinniku_neko');
+      if (cat && cat.x > b.frontX - 30 && cat.x < b.frontX + 46) b.order = 'advance';
+      if (!b.allyCount('kappa') && !b.allyCount('suit_gaikotsu')) b.deploy('kappa');
+      if (!b.allyCount('hanako')) b.deploy('hanako');
+    }
   } },
   // 倒されるのは1体まで。壁を厚くして、油あげで止めている間に削る。尾が5本になる前（出てから約2分）に倒す
   kyubi: { ids: ['bigfoot', 'kappa', 'hanako', 'zashiki', 'nekoinu'], items: ['aburaage'], play(b) {
@@ -315,7 +333,7 @@ export const SCENARIOS = {
   happy: { ids: ['bigfoot', 'kappa', 'kuchisake', 'chupacabra', 'nekoinu'], items: ['decoy'], play(b) {
     if (b.choice) b.answerChoice(0);
     brute(b);
-    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 760) b.useItem('decoy');
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.time - b.bossSpawnTime > 3) b.useItem('decoy');
   } },
 };
 

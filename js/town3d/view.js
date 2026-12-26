@@ -415,8 +415,8 @@ export class TownView {
   // ghost=true は足元を半透明にする（花子さん）
   // recolor … 読みこんだ絵を作り変える（色違い）。そのときは、別の絵として覚えておく
   // fallback … 絵のファイルがまだ無いとき（追加仕様05の10体）に、かわりに使う仮の絵を作る関数
-  spriteMat(path, ghost, recolor = null, fallback = null) {
-    const key = recolor ? `${path}#s` : path;
+  spriteMat(path, ghost, recolor = null, fallback = null, name = null) {
+    const key = name || (recolor ? `${path}#s` : path); // name … 作り変えた絵に付ける別の名前（池のクラーケンの触手など）
     let m = this.spriteMats.get(key);
     if (m) return m;
     // 絵の中でキャラが描かれている範囲（足元を地面に付けるため）。読み込めたら調べる
@@ -468,7 +468,7 @@ export class TownView {
     for (const w of list) {
       seen.add(w.id);
       let s = this.sprites.get(w.id);
-      const m = this.spriteMat(w.path, w.ghost, w.recolor, w.fallback);
+      const m = this.spriteMat(w.path, w.ghost, w.recolor, w.fallback, w.key);
       if (!s) {
         s = new THREE.Mesh(this.spriteGeo, m.mat);
         s.rotation.order = 'YXZ';

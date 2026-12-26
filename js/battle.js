@@ -243,7 +243,7 @@ export class Battle {
     if (this.result || this.choice) return 'over';
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
     const n = def.ability.squad ? 1 : def.ability.spawnCount || 1; // 組で出るIDKは、1組で1体ぶん
-    if (this.allyCount(id) + n > Math.max(this.stage.sameMax ?? R.sameMax, n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
+    if (this.allyCount(id) + n > Math.max(Math.min(this.stage.sameMax ?? R.sameMax, def.ability.maxSame ?? 99), n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
     if (this.mods.roleOnly && def.role !== this.mods.roleOnly) return 'role';
     if (this.allyCount() + n > this.fieldMax) return 'full';
     if (this.energy < def.cost) return 'energy';
@@ -981,6 +981,7 @@ export class Battle {
       const gr = g.ab.grow;
       if (!gr || !g.alive || g === dead || g.down > 0 || g.grown >= gr.max) continue;
       if (gr.onFoe ? g.side === dead.side : g.side !== dead.side) continue;
+      if (dead.squad) { if (this.time < (g.squadGrowAt || 0)) continue; g.squadGrowAt = this.time + R.squadGrowGap; } // 組（小さいおじさん）は倒れやすいので、続けて倒れても間をあけてしか大きくならない（稼ぎの防止）
       g.grown++;
       const k = (1 + gr.per * g.grown) / (1 + gr.per * (g.grown - 1));
       const add = g.maxHp * (k - 1);

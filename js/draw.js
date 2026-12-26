@@ -748,3 +748,31 @@ export function drawCar(ctx, x, groundY, t, scale = 1) {
   }
   ctx.restore();
 }
+
+// クラーケンの触手（街の池から出ている姿）。戦闘の触手と同じ絵柄で、コードで描く。x, y … 水面の中心。s … 大きさ（マス1つぶんの幅）。t … 時間（ゆらゆら）
+export function drawTentacles(ctx, x, y, s, t = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(230,245,250,0.7)';
+  ctx.lineWidth = Math.max(1, s * 0.03);
+  for (const [dx, k] of [[-0.2, 0], [0.22, 1.7]]) { ctx.beginPath(); ctx.ellipse(dx * s, 0, s * (0.17 + 0.03 * Math.sin(t * 2 + k)), s * 0.055, 0, 0, Math.PI * 2); ctx.stroke(); }
+  for (const [dx, h, ph, dir] of [[-0.2, 0.62, 0, 1], [0.22, 0.48, 1.7, -1]]) {
+    const sw = Math.sin(t * 1.6 + ph) * 0.08 * s;
+    const path = () => { ctx.beginPath(); ctx.moveTo(dx * s, 0); ctx.bezierCurveTo((dx - 0.14 * dir) * s, -h * s * 0.5, (dx + 0.2 * dir) * s + sw, -h * s * 0.8, (dx + 0.1 * dir) * s + sw * 1.6, -h * s); ctx.stroke(); };
+    ctx.strokeStyle = '#1d1826'; ctx.lineWidth = s * 0.17; path();
+    ctx.strokeStyle = '#5a9aa8'; ctx.lineWidth = s * 0.12; path();
+    ctx.fillStyle = '#d8ecec';
+    for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc((dx - 0.02 * dir + i * 0.025 * dir) * s, -h * s * i * 0.22, s * 0.026, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+// 立体の街に貼る、触手の絵（止まった絵）
+let tentacleArt = null;
+export function tentacleCanvas() {
+  if (tentacleArt) return tentacleArt;
+  tentacleArt = document.createElement('canvas');
+  tentacleArt.width = tentacleArt.height = 256;
+  drawTentacles(tentacleArt.getContext('2d'), 128, 236, 250, 0.4);
+  return tentacleArt;
+}

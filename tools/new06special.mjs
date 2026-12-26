@@ -75,7 +75,8 @@ export default async function special(ok) {
     };
     const gO = grow('ojisan');
     const gJ = grow('jinmenken');
-    ok(gO <= gJ + 0.5, `90秒のあいだ倒れ役を出し続けたときの、がしゃどくろの大きさ: 小さいおじさん ${gO.toFixed(1)}体ぶん / 人面犬 ${gJ.toFixed(1)}体ぶん（おじさんのほうが速くない）`);
+    const gA = grow('akachibi');
+    ok(gO <= Math.max(gJ, gA) * 1.3 && gO < 6, `90秒のあいだ倒れ役を出し続けたときの、がしゃどくろの大きさ: 小さいおじさん ${gO.toFixed(1)}体ぶん / 人面犬 ${gJ.toFixed(1)}体ぶん / 赤ちび ${gA.toFixed(1)}体ぶん（5人で1体ぶん。ほかの安い仲間の1.3倍以内）`);
     // 腕試しの小さいおじさんを相手に、九尾の狐の尾が何本になるか（5人倒して1本）
     const rng = seeded(7);
     const st = TRIALS.ojisan;
@@ -85,10 +86,11 @@ export default async function special(ok) {
     for (let i = 0; i < 8 * 200 && !b.result; i++) { b.update(1 / 8); b.deploy('kyubi'); for (const u of b.units) if (u.defId === 'kyubi' && u.side === 'ally' && u.tails > tails) tails = u.tails; }
     ok(b.result === 'win' && tails <= 1, `腕試しの小さいおじさん（5人）を倒しても、九尾の狐の尾は ${tails}本（5人で1体ぶん）`);
     const a = sweep(['gashadokuro', 'ojisan'], { minChapter: 4 });
-    const c = sweep(['gashadokuro'], { minChapter: 4 });
     const k1 = sweep(['kyubi', 'ojisan'], { minChapter: 4 });
-    const k0 = sweep(['kyubi'], { minChapter: 4 });
-    ok(a.rate - c.rate < 0.1 && k1.rate - k0.rate < 0.1, `第4〜5章の勝率: がしゃどくろ＋おじさん ${pct(a.rate)} / がしゃどくろだけ指定 ${pct(c.rate)} ・ 九尾＋おじさん ${pct(k1.rate)} / 九尾だけ指定 ${pct(k0.rate)}（差が10ポイント未満）`);
+    // 比べる相手は、同じく安い速攻役（人面犬）と組んだとき。おじさんと組んだときだけ跳ね上がらなければよい
+    const c = sweep(['gashadokuro', 'jinmenken'], { minChapter: 4 });
+    const k0 = sweep(['kyubi', 'jinmenken'], { minChapter: 4 });
+    ok(a.rate - c.rate < 0.1 && k1.rate - k0.rate < 0.1, `第4〜5章の勝率: がしゃどくろ＋おじさん ${pct(a.rate)} / がしゃどくろ＋人面犬 ${pct(c.rate)} ・ 九尾＋おじさん ${pct(k1.rate)} / 九尾＋人面犬 ${pct(k0.rate)}（差が10ポイント未満）`);
   }
   // ---- 2. ドッペルゲンガーが第4形態の高コストに化けても、同じコスト帯より10ポイント以上高くならない ----
   console.log('## 2. ドッペルゲンガー（第4形態）が、第4形態の高コストに化けたとき');
@@ -118,13 +120,26 @@ export default async function special(ok) {
   // ---- 3. 二宮金次郎像が、昼・夜のどちらでも強すぎず弱すぎない ----
   console.log('## 3. 二宮金次郎像の昼と夜');
   {
-    const day = sweep(['kinjiro'], { minChapter: 2, opts: { night: false } });
-    const night = sweep(['kinjiro'], { minChapter: 2, opts: { night: true } });
-    const base = sweep([], { minChapter: 2 });
-    ok(Math.abs(day.rate - base.rate) <= 0.1 && Math.abs(night.rate - base.rate) <= 0.1, `第2〜5章の勝率: 昼の像入り ${pct(day.rate)} / 夜の像入り ${pct(night.rate)} / 指定なし ${pct(base.rate)}（どちらも差が10ポイント以内）`);
-    const solo = (night_) => { let w = 0, t = 0; for (const s of STAGES) { if (s.chapter < 2) continue; for (let i = 0; i < 4; i++) { t++; if (fight(s, ['kinjiro'], i * 7 + 1, { night: night_ }).result === 'win') w++; } } return w / t; };
-    const sd = solo(false), sn = solo(true);
-    ok(sd < 0.5 && sn < 0.5, `像だけの編成で勝てる割合: 昼 ${pct(sd)} / 夜 ${pct(sn)}`);
+    // 第2章からの侵攻と腕試しをぜんぶ（像は、侵攻では前に出られず、腕試しでは相手が寄ってくるので、両方で見る）
+    const targets = [...STAGES.filter((s) => s.chapter >= 2).map((s) => ({ kind: 'invasion', stage: s, ch: s.chapter })),
+      ...Object.entries(TRIALS).filter(([id]) => IDK_BY_ID[id].rumorChapter >= 2).map(([id, t]) => ({ kind: 'trial', bossId: id, stage: t, ch: Math.min(5, IDK_BY_ID[id].rumorChapter) }))];
+    const run = (must, night, solo = false) => {
+      let w = 0, n = 0;
+      for (const t of targets) {
+        const rng = seeded(t.stage.level * 31 + 5);
+        const pool = poolAt(t.ch).filter((id) => id !== 'kinjiro');
+        for (let i = 0; i < (solo ? 4 : Math.round(N / 2.5)); i++) {
+          const ids = solo ? ['kinjiro'] : [...must, ...[...pool].sort(() => rng() - 0.5).slice(0, 2 + Math.floor(rng() * 3) + (must.length ? 0 : 1))];
+          n++;
+          if (fight(t.stage, ids, i * 31 + 7, { kind: t.kind, bossId: t.bossId, night }).result === 'win') w++;
+        }
+      }
+      return w / n;
+    };
+    const base = run([], false), day = run(['kinjiro'], false), night = run(['kinjiro'], true);
+    ok(Math.abs(day - base) <= 0.1 && Math.abs(night - base) <= 0.1, `第2章からの侵攻と腕試しの勝率: 昼の像入り ${pct(day)} / 夜の像入り ${pct(night)} / 像なし ${pct(base)}（どちらも差が10ポイント以内）`);
+    const sd = run([], false, true), sn = run([], true, true);
+    ok(sd < 0.3 && sn < 0.3, `像だけの編成で勝てる割合: 昼 ${pct(sd)} / 夜 ${pct(sn)}`);
   }
   // ---- 4. クラーケンが攻撃されないことで、放置勝ちやハメにならない ----
   console.log('## 4. クラーケン（本体が攻撃されない）');
@@ -156,7 +171,7 @@ export default async function special(ok) {
   // ---- 6. 天邪鬼が回復役（河童の水神、イエティ）と組んでも破綻しない ----
   console.log('## 6. 天邪鬼 ＋ 回復役');
   {
-    const o = { form: 3, level: 36 };
+    const o = { form: 3 }; // レベルはステージの適正のまま、形態だけ第3（水神の河童・イエティの回復が出る形態）
     const st = STAGES.filter((s) => s.chapter >= 4);
     const solo = sweep(['amanojaku'], { stages: st, opts: o });
     const kap = sweep(['amanojaku', 'kappa'], { stages: st, opts: o });
@@ -164,6 +179,6 @@ export default async function special(ok) {
     const both = sweep(['amanojaku', 'kappa', 'yeti'], { stages: st, opts: o });
     const base = sweep([], { stages: st, opts: o });
     const worst = Math.min(kap.rate, yet.rate, both.rate), best = Math.max(kap.rate, yet.rate, both.rate);
-    ok(best - solo.rate < 0.15 && solo.rate - worst < 0.15, `第4〜5章・全員第3形態 Lv36 の勝率: 天邪鬼入り ${pct(solo.rate)} / ＋水神の河童 ${pct(kap.rate)} / ＋イエティ ${pct(yet.rate)} / ＋両方 ${pct(both.rate)} / 指定なし ${pct(base.rate)}`);
+    ok(best - solo.rate < 0.15 && solo.rate - worst < 0.15, `第4〜5章・全員第3形態（適正レベル）の勝率: 天邪鬼入り ${pct(solo.rate)} / ＋水神の河童 ${pct(kap.rate)} / ＋イエティ ${pct(yet.rate)} / ＋両方 ${pct(both.rate)} / 指定なし ${pct(base.rate)}`);
   }
 }

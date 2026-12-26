@@ -66,6 +66,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (args.fit) {
     FIT.boss ||= {};
     for (const id of ids) fitBoss(STAGES.find((s) => s.id === id));
+    // --json=ファイル … data/fit.js は書きかえず、合わせた分（そのステージの補正と相性）だけをファイルに出す（ステージごとに並べて回し、あとでまとめるとき用）
+    if (args.json) { fs.writeFileSync(args.json, JSON.stringify({ stage: Object.fromEntries(ids.map((id) => [id, FIT.stage[id]])), boss: Object.fromEntries(ids.map((id) => [id, FIT.boss[id]])) })); process.exit(0); }
     fs.writeFileSync(new URL('../data/fit.js', import.meta.url), `// 検証機能（tools/balance.mjs --fit）が書き出す、強さの補正。手で書き換えてもよい。
 // stage / trial … そのステージ・腕試しの敵の体力と攻撃にかかる倍率
 // idk … そのIDKの体力と攻撃にかかる倍率
