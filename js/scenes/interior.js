@@ -14,7 +14,7 @@ import { FURNITURE, FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, SHOP_FIXTURES } fr
 import { ACTIVITY_NAMES, AFFINITY_NAMES } from '../../data/schedule.js';
 import { IDK_LINES, SHORT } from '../../data/text.js';
 import { timeOfDay, idkName, ownedIds } from '../state.js';
-import { activityAt, affinityOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, lunchShopOf, mood, production, productionRate, roomOf, tickTown, townFacts } from '../townLogic.js';
+import { activityAt, affinityOf, foodOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, lunchShopOf, mood, production, productionRate, roomOf, tickTown, townFacts } from '../townLogic.js';
 import { drawHuman, drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { tintedImage } from '../buildingArt.js';
 import { ui, drawHeader } from '../ui.js';
@@ -417,7 +417,7 @@ export class InteriorScene {
     text(ctx, `${this.house ? '住人' : '店員'}: ${idkName(st, who)}`, p.x + 160, p.y + 50, { size: 30, maxW: 520 });
     text(ctx, `いま: ${ACTIVITY_NAMES[this.states[who].act]} ／ ${this.states[who].status}`, p.x + 160, p.y + 92, { size: 20, color: '#ffd35c', maxW: 700 });
     text(ctx, lifeText(who), p.x + 160, p.y + 126, { size: 17, bold: false, color: '#d8d0e8', maxW: 700 });
-    text(ctx, `休日 ${holidayText(who)}曜　好物 ${ITEM_BY_ID[d.food].name}`, p.x + 40, p.y + 176, { size: 19, bold: false, color: '#d8d0e8' });
+    text(ctx, `休日 ${holidayText(who)}曜　好物 ${ITEM_BY_ID[foodOf(st, who)].name}${d.copyLife ? '（同居人と同じ）' : ''}`, p.x + 40, p.y + 176, { size: 19, bold: false, color: '#d8d0e8' });
     if (this.house) text(ctx, `この部屋に住んで${daysLived(roomOf(this.cell, who))}日（${CONFIG.town.furnitureDays}日ごとに、好みの家具が1つ増える）`, p.x + 40, p.y + 208, { size: 19, bold: false, color: '#d8d0e8', maxW: 820 });
     else text(ctx, `この店との相性: ${AFFINITY_NAMES[affinityOf(who, this.cell.type)]}`, p.x + 40, p.y + 208, { size: 19, bold: false, color: '#d8d0e8' });
     const m = mood(st, who, this.facts);

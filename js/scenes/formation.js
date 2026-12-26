@@ -64,7 +64,8 @@ export class FormationScene {
     text(ctx, '仲間（タップで出撃に入れる／外す）', 30, 262, { size: 20, color: '#ffd35c' });
     IDKS.forEach((d, i) => {
       const many = IDKS.length > 16; // 25体は 9列×3段（16体までは 8列×2段）
-      const r = many ? { x: 30 + (i % 9) * 84, y: 278 + Math.floor(i / 9) * 90, w: 80, h: 86 } : { x: 30 + (i % 8) * 95, y: 282 + Math.floor(i / 8) * 130, w: 89, h: 120 };
+      const lots = IDKS.length > 27; // 35体は 12列×3段（枠を細くする。役割は印だけ）
+      const r = lots ? { x: 30 + (i % 12) * 63.5, y: 278 + Math.floor(i / 12) * 90, w: 60, h: 86 } : many ? { x: 30 + (i % 9) * 84, y: 278 + Math.floor(i / 9) * 90, w: 80, h: 86 } : { x: 30 + (i % 8) * 95, y: 282 + Math.floor(i / 8) * 130, w: 89, h: 120 };
       const owned = st.idk[d.id];
       const inParty = st.party.includes(d.id);
       // 仲間の枠は、形態に応じてキャラクターの色で染める。出撃に入っている仲間は、ふちを緑にする（えらんでいる仲間は黄色、第4形態は白）
@@ -77,8 +78,8 @@ export class FormationScene {
         const ol = owned.form >= 3;
         text(ctx, `Lv${owned.level}`, r.x + 7, r.y + 14, { size: 13, color: ol ? '#f4efe6' : '#c9c0da', outline: ol });
         drawRoleBadge(ctx, d.role, r.x + 14, r.y + r.h - 13, 9);
-        text(ctx, ROLES[d.role].name, r.x + 27, r.y + r.h - 12, { size: many ? 12 : 13, color: '#e4dcf2', outline: ol });
-        if (inParty) text(ctx, '出撃', r.x + r.w - 6, r.y + 14, { size: 13, align: 'right', color: '#8ff0a8', outline: true });
+        if (!lots) text(ctx, ROLES[d.role].name, r.x + 27, r.y + r.h - 12, { size: many ? 12 : 13, color: '#e4dcf2', outline: ol });
+        if (inParty) text(ctx, '出撃', r.x + r.w - 6, r.y + (lots ? r.h - 12 : 14), { size: 13, align: 'right', color: '#8ff0a8', outline: true });
         ui.hit(r, () => this.toggleYokai(d.id), `仲間:${d.id}`);
       } else text(ctx, '？？？', r.x + r.w / 2, r.y + (many ? 74 : 104), { size: many ? 13 : 15, align: 'center', color: '#6a6480' });
     });
@@ -89,14 +90,15 @@ export class FormationScene {
     text(ctx, `1回の戦闘で、1種類につき${CONFIG.rules.itemCarry}個まで使える`, tx, 120, { size: 15, color: '#c9c0da', bold: false });
     const tools = ITEMS.filter((it) => it.tool);
     tools.forEach((it, i) => {
-      const r = { x: tx + (i % 3) * 150, y: 140 + Math.floor(i / 3) * 112, w: 140, h: 102 };
+      const wide = tools.length <= 9; // 10種類からは4列に（説明の枠に重ならないように）
+      const r = wide ? { x: tx + (i % 3) * 150, y: 140 + Math.floor(i / 3) * 112, w: 140, h: 102 } : { x: tx + (i % 4) * 113, y: 140 + Math.floor(i / 4) * 112, w: 107, h: 102 };
       const n = st.items[it.id] || 0;
       const on = st.loadout.includes(it.id);
       panel(ctx, r, { fill: on ? '#3d5048' : '#2a2438', stroke: this.focusItem === it.id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
       ctx.save();
       if (!n) ctx.globalAlpha = 0.4;
-      drawItem(ctx, it.id, r.x + 38, r.y + 40, 24);
-      text(ctx, `×${n}`, r.x + 76, r.y + 40, { size: 20 });
+      drawItem(ctx, it.id, r.x + (wide ? 38 : 30), r.y + 40, wide ? 24 : 21);
+      text(ctx, `×${n}`, r.x + (wide ? 76 : 60), r.y + 40, { size: wide ? 20 : 18 });
       text(ctx, it.name, r.x + r.w / 2, r.y + 84, { size: 15, align: 'center', maxW: r.w - 8 });
       ctx.restore();
       if (on) text(ctx, '積む', r.x + r.w - 8, r.y + 14, { size: 14, align: 'right', color: '#6fd08c' });

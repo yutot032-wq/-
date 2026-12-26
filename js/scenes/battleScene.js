@@ -11,6 +11,7 @@ import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
 import { carInfo, unitDef, zukanEntry } from '../state.js';
+import { ENEMY_BY_ID } from '../../data/enemies.js';
 import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui } from '../ui.js';
 
@@ -132,6 +133,12 @@ export class BattleScene {
       if (!b.trial) this.speak(b.bossDef, BOSS_LINES[b.bossDef.id]?.defeat, true);
     }
     if (this.speech && !b.choice && (this.speech.t -= dt) <= 0) this.speech = null;
+    // 早撃ち勝負（ハッピーの腕試し）: 合図までの時間は毎回ちがう。合図から window 秒を過ぎたら負け
+    if (b.choice && b.choice.duel && this.tip == null) {
+      this.duel ||= { t: 0, at: 1.6 + Math.random() * 2.4 };
+      this.duel.t += dt;
+      if (this.duel.t > this.duel.at + b.choice.window) this.endDuel(false, '遅い遅い！ おれの勝ちだ！');
+    }
   }
   // ---- 手触りの演出: 戦闘から届いた出来事（b.fx）を、粒・数字・揺れ・一瞬の停止に変える ----
   feel(dt) {
@@ -487,6 +494,7 @@ export class BattleScene {
     const b = this.battle;
     // 足元の高さの順に描く（手前＝下にいるものを、後から描く）
     const units = [...b.units].sort((a, b2) => a.yOff - b2.yOff);
+    for (const w of b.webs) this.drawWeb(ctx, w);
     for (const u of units) {
       // 見た目だけ大きくする: 足元（地面の上の点）を軸に、まるごと拡大する。計算上の位置や大きさ（u.x・u.radius）は変えない
       ctx.save();
@@ -497,14 +505,41 @@ export class BattleScene {
       ctx.restore();
     }
   }
+  // 土蜘蛛の巣（地面に張った糸。コードで描く）
+  drawWeb(ctx, w) {
+    const y = L.groundY + 14;
+    ctx.save();
+    ctx.translate(w.x, y);
+    ctx.scale(1, 0.34);
+    ctx.strokeStyle = w.side === 'ally' ? 'rgba(240,240,255,0.85)' : 'rgba(255,200,210,0.85)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 44, Math.sin(a) * 44); ctx.stroke(); }
+    for (const rad of [14, 28, 42]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI * 2; const a0 = ((i - 0.5) / 8) * Math.PI * 2; if (i === 0) ctx.moveTo(rad, 0); else ctx.quadraticCurveTo(Math.cos(a0) * rad * 0.8, Math.sin(a0) * rad * 0.8, Math.cos(a) * rad, Math.sin(a) * rad); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // クラーケン: 本体は朧車の下の穴（絵を小さく、車の足もとに）。帰るまでの残り時間を出す
+  drawHole(ctx, u) {
+    const y = L.groundY + 8;
+    drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: u.x - 6, y: y + Math.sin(this.t * 2) * 2, r: 22, facing: 1 });
+    const life = u.ab.hidden.life;
+    drawBar(ctx, u.x - 40, y - 44, 68, 5, Math.max(0, u.life / life), '#7fd0d0');
+    text(ctx, `あと${Math.max(0, Math.ceil(u.life))}秒`, u.x - 6, y - 56, { size: 13, align: 'center', color: '#bfeaff', outline: true });
+  }
   drawUnit(ctx, b, u) {
+    if (u.hidden) { this.drawHole(ctx, u); return; }
     {
       const facing = u.side === 'ally' ? 1 : -1;
-      const big = u.isBoss ? 1.25 : 1;
+      const big = (u.isBoss ? 1.25 : 1) * (u.grown ? Math.min(1.6, 1 + u.grown * 0.03) : 1); // がしゃどくろは、大きくなった分だけ大きく描く（当たり判定は変えない）
+      const fdef = !u.human && IDK_BY_ID[u.defId] ? IDK_BY_ID[u.defId].forms[Math.min(u.form, 4) - 1] : null;
+      const sway = !!(fdef && fdef.sway); // 逆立ちで歩く天邪鬼（第3・第4形態）は、歩くときの揺れが左右
       let y = L.groundY + u.yOff - u.radius;
       if (u.flying) y -= CONFIG.flyHeight + Math.sin(this.t * 3 + u.uid) * 6;
       else if (!u.human && IDK_BY_ID[u.defId]?.float && !(u.down > 0)) y -= Math.sin(this.t * 3 + u.uid) * 4; // 浮いているIDKは、ふわふわ上下する
-      else if (u.moving) y -= Math.abs(Math.sin(u.age * 9)) * 4; // 歩行時の上下の揺れ
+      else if (u.moving && !sway) y -= Math.abs(Math.sin(u.age * 9)) * 4; // 歩行時の上下の揺れ
       // 第4形態（存在進化）: 足元に金色の輪を1つ
       if (u.form >= 4 && u.side === 'ally') {
         const gy = L.groundY + u.yOff;
@@ -525,7 +560,8 @@ export class BattleScene {
       // 手触り: つぶれ・伸び（足もとを軸に）と、位置のずれ。どれも見た目だけ
       let sx = 1;
       let sy = 1;
-      let ox = 0;
+      let ox = sway && u.moving ? Math.sin(u.age * 9) * 5 : 0;
+      if (u.crowd) ox -= (u.crowd[0] - (u.crowd[1] - 1) / 2) * 9 * facing; // 小さいおじさんは、同じ所に重ならないよう少しずつずらして描く
       const hit = Math.max(0, u.hitFlash) / 0.2; // 命中: 少しつぶれて戻る
       if (hit > 0) { sy *= 1 - 0.16 * hit; sx *= 1 + 0.1 * hit; }
       if (u.age < 0.32 && !u.isBoss) { // 出撃: 縮んでから伸びて、勢いよく飛び出す
@@ -615,7 +651,10 @@ export class BattleScene {
         drawShadow(ctx, 0, 0, u.radius, this.t + u.uid);
         if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.8})`; ctx.beginPath(); ctx.arc(0, 0, u.radius, 0, Math.PI * 2); ctx.fill(); }
       } else if (u.human) drawHuman(ctx, { id: u.defId, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash });
-      else drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash, air: true, wide: true }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
+      else if (ENEMY_BY_ID[u.defId]?.idkArt) { const a = ENEMY_BY_ID[u.defId].idkArt; drawIdk(ctx, { id: a.id, form: a.form, invert: a.invert, name: u.name, color: u.color, x: 0, y: -u.radius * 0.5 - Math.sin(this.t * 3) * 5, r: u.radius * 0.9, facing, flash, wide: true }); } // 特別ステージのボス（IDKの絵を借りる）
+      else if (u.mimic) drawIdk(ctx, { id: u.mimic.id, form: u.mimic.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash, air: true, wide: true, dark: true }); // ドッペルゲンガーが化けている間は、相手の絵を黒っぽく
+      else if (u.crowd) drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash, crowd: u.crowd }); // 小さいおじさんは、絵を1人ずつに切り分けて描く
+      else drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash, air: !u.flying, wide: true, night: !u.stationary && !!IDK_BY_ID[u.defId]?.base }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
       if (u.stun > 0) {
         // 足止め中のしるし
         ctx.strokeStyle = '#f4efe6';
@@ -636,6 +675,9 @@ export class BattleScene {
       }
       if (u.ramp > 0) text(ctx, `炎+${Math.round(u.ramp * 100)}%`, u.x + u.radius, top - 6, { size: 13, align: 'center', color: '#9dff6a', outline: true });
       if (u.dry) text(ctx, '乾', u.x + u.radius, top - 6, { size: 14, align: 'center', color: '#ffd35c', outline: true });
+      if (u.ab.tails && u.tails > 0) text(ctx, `尾${u.tails}`, u.x + u.radius, top - (u.isBoss ? 38 : 6), { size: 14, align: 'center', color: '#ffc46a', outline: true }); // 九尾の狐: 今の尾の数
+      if (u.grown > 0) text(ctx, `+${u.grown}`, u.x + u.radius, top - 6, { size: 14, align: 'center', color: '#e8e0d0', outline: true }); // がしゃどくろ: 大きくなった回数
+      if (u.isBoss && u.state === 'unmasked') text(ctx, `正体が写っている（あと${Math.max(0, Math.ceil(u.stateTimer))}秒）`, u.x, top - 38, { size: 16, align: 'center', color: '#d8c8ff', outline: true });
       if (u.isBoss) text(ctx, u.name, u.x, top - 14, { size: 18, align: 'center', color: '#ffb0a0', outline: true });
       if (u.isBoss && u.state === 'surfaced') text(ctx, `あと${Math.max(0, Math.ceil(u.stateTimer))}秒で潜る`, u.x, top - 38, { size: 16, align: 'center', color: '#9fe0ff', outline: true });
       if (u.stun > 0 && u.stunKind === 'freeze') { ctx.fillStyle = 'rgba(170,220,245,0.45)'; ctx.strokeStyle = 'rgba(220,245,255,0.9)'; ctx.lineWidth = 2; rr(ctx, u.x - u.radius * 0.95, y - u.radius * 1.05, u.radius * 1.9, u.radius * 2.1, 6); ctx.fill(); ctx.stroke(); } // 凍っている: 氷のかたまり
@@ -683,6 +725,29 @@ export class BattleScene {
         ctx.arc(e.x, e.y - p * 20, e.r * (0.6 + p), 0, Math.PI * 2);
         ctx.arc(e.x - e.r * 0.6, e.y - p * 34, e.r * (0.3 + p * 0.6), 0, Math.PI * 2);
         ctx.fill();
+      } else if (e.type === 'tentacle') {
+        // クラーケンの触手: 敵の足元から出て、たたいて引っこむ（コードで描く）
+        const up = Math.sin(Math.min(1, p * 1.4) * Math.PI);
+        const h = 70 * up;
+        ctx.save();
+        ctx.translate(e.x - 14, L.groundY + 16);
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath(); ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#1d1826'; ctx.lineWidth = 17;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-16, -h * 0.5, 22, -h * 0.8, 12 + up * 10, -h); ctx.stroke();
+        ctx.strokeStyle = '#5a9aa8'; ctx.lineWidth = 12;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-16, -h * 0.5, 22, -h * 0.8, 12 + up * 10, -h); ctx.stroke();
+        ctx.fillStyle = '#d8ecec';
+        for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(-2 + i * 3, -h * i * 0.24, 2.6, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      } else if (e.type === 'beam') {
+        // 小人の光線銃
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = '#9dffb0'; ctx.lineWidth = 10 * (1 - p) + 2; ctx.shadowColor = '#d8ffe0'; ctx.shadowBlur = 16;
+        ctx.beginPath(); ctx.moveTo(e.x, L.groundY - 120); ctx.lineTo(e.x2, L.groundY - 40); ctx.stroke();
+        ctx.restore();
       } else if (e.type === 'shock') {
         ctx.strokeStyle = `rgba(255,220,140,${1 - p})`;
         ctx.lineWidth = 5;
@@ -838,6 +903,8 @@ export class BattleScene {
       text(ctx, `霊力 ${def.cost}`, r.x + 80, r.y + 68, { size: 18, color: b.energy >= def.cost ? (def.form >= 3 ? '#d6f3ff' : '#9fe0ff') : '#ffb0a8', outline: ol });
       ctx.restore();
       drawRoleBadge(ctx, def.role, r.x + r.w - 15, r.y + 15, 11);
+      // 昼と夜で別のキャラになるIDK（二宮金次郎像）: いまが昼の姿か夜の姿かを、役割のしるしの下に出す
+      if (IDK_BY_ID[def.id].night) text(ctx, def.nightForm ? '☾夜' : '☀昼', r.x + r.w - 20, r.y + 40, { size: 13, align: 'center', color: def.nightForm ? '#bfd0ff' : '#ffe08a', outline: true });
       const cd = b.cooldowns[def.id] || 0;
       if (cd > 0) {
         ctx.save();
@@ -917,9 +984,43 @@ export class BattleScene {
     }, 'dialog');
   }
 
+  endDuel(win, line) {
+    const b = this.battle;
+    if (!b.choice) return;
+    b.answerChoice(win ? 0 : 1);
+    this.duel = null;
+    this.game.sfx(win ? 'ok' : 'ng');
+    this.speak(IDK_BY_ID[this.bossId], line);
+  }
+  // 早撃ち勝負: 「合図を待て」のあいだに押すと負け（フライング）。「撃て！」が出てから window 秒以内に画面を押すと勝ち
+  drawDuel(ctx) {
+    const b = this.battle;
+    const d = this.duel || { t: 0, at: 9 };
+    const go = d.t >= d.at;
+    ui.block(ctx, go ? 0.35 : 0.65);
+    const boss = IDK_BY_ID[this.bossId];
+    drawIdk(ctx, { id: boss.id, shiny: !!(this.rumor && this.rumor.shiny), name: boss.name, color: boss.color, x: W / 2, y: 200, r: 80, facing: -1, wide: true });
+    text(ctx, b.choice.prompt, W / 2, 330, { size: 24, align: 'center', color: '#e4dcf2', outline: true });
+    if (go) {
+      const left = Math.max(0, 1 - (d.t - d.at) / b.choice.window);
+      text(ctx, '撃て！', W / 2, 430, { size: 96, align: 'center', color: '#ffd35c', outline: true });
+      drawBar(ctx, W / 2 - 200, 500, 400, 12, left, '#ffd35c');
+    } else {
+      text(ctx, '合図を待て…', W / 2, 430, { size: 54, align: 'center', color: '#c9c0da', outline: true });
+      text(ctx, '（合図の前に押すと負け）', W / 2, 500, { size: 20, align: 'center', color: '#9a90b0', bold: false });
+    }
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => {
+      if (d.t < 0.4) return; // 画面に入った直後の押しまちがいは数えない
+      if (go) this.endDuel(true, 'ヒャッハー！ 速いな、あんた！');
+      else this.endDuel(false, 'おっと、フライングだ。おれの勝ち！');
+    }, 'dialog');
+  }
+
   drawOverlay(ctx) {
     const b = this.battle;
     if (this.tip != null && !b.choice) { this.drawTip(ctx); return; }
+    // 開戦時の早撃ち勝負
+    if (b.choice && b.choice.duel) { this.drawDuel(ctx); return; }
     // 開戦時の問いかけ
     if (b.choice) {
       ui.block(ctx, 0.6);

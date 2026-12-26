@@ -1,7 +1,7 @@
 // 戦闘の中身（計算のみ。描画や操作は scenes/battleScene.js）。
 // 特殊効果は 回復・足止め・吹き飛ばし・霊力増加 の4種類だけで、どれも下の stun / knock / heal と霊力の計算を通る。
 // ハメ防止の決まり（仕様書7-2）は CONFIG.rules の値で動く。
-import { CONFIG, levelMul } from '../data/config.js';
+import { CONFIG, levelMul, isNight } from '../data/config.js';
 import { IDK_BY_ID } from '../data/idk.js';
 import { ENEMY_BY_ID } from '../data/enemies.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -17,7 +17,9 @@ export class Battle {
   // party: 出撃できるIDK（state.unitDef の結果）/ items: [{id, count}] / car: { hp, cap, regen }
   // power: 敵の強さの補正（省略すると data/fit.js の値）
   // mods: その戦闘だけの条件（今日のうわさ）。regenMul=霊力の回復の倍率 / roleOnly=この役割しか出せない / fieldMax=場に出せる数 / enrageAfter=敵が強化されるまでの秒数
-  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false, mods = {}, bossShiny = false }) {
+  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false, mods = {}, bossShiny = false, night = isNight() }) {
+    this.night = night; // 夜（18時〜6時）か。二宮金次郎像の腕試しは、昼と夜で相手もルールも変わる（stage.night で上書き）
+    if (mode === 'trial' && night && stage.night) stage = { ...stage, ...stage.night };
     this.bossShiny = bossShiny; // 腕試しの相手が色違い（見た目だけ。能力は同じ）
     this.mods = mods;
     this.fieldMax = mods.fieldMax ?? R.fieldMax;
@@ -28,7 +30,7 @@ export class Battle {
     this.stage = stage;
     this.bossId = bossId;
     this.bossDef = this.trial ? IDK_BY_ID[bossId] : stage.boss ? ENEMY_BY_ID[stage.boss] : null;
-    const fit = this.trial ? FIT.trial[bossId] : FIT.stage[stage.baseId || stage.id];
+    const fit = this.trial ? (night && stage.nightKey ? FIT.trial[stage.nightKey] : null) ?? FIT.trial[bossId] : FIT.stage[stage.baseId || stage.id];
     this.scale = levelMul(stage.level) * (power ?? fit ?? 1) * (stage.powerMul || 1);
     // ボスとの相性（data/fit.js の boss）: そのボス戦でだけ、仲間ごとに体力と攻撃へ小さな補正がかかる。
     // 連れていく仲間による勝率の開きを小さくするための数値（tools/bosstest.mjs --fit が合わせる）。出撃前の画面に、得意・苦手として出す。
@@ -63,6 +65,9 @@ export class Battle {
     this.enraged = false;
     this.order = 'advance'; // 'advance'=進め / 'hold'=待て
     this.boss = null;
+    this.bosses = []; // 腕試しの相手が何人もいるとき（小さいおじさん）の全員。this.boss は、そのうち生きている先頭
+    this.webs = []; // 土蜘蛛の巣 { x, side, owner, stun, slow, slowT, dmg }
+    this.pairOn = {}; // いっしょに場にいると攻撃が少し速くなる組（CONFIG.rules.pairs）のうち、いま効いているIDK
     this.bossSpawned = false;
     this.bossSpawnTime = 0;
     this.uid = 1;
@@ -70,7 +75,7 @@ export class Battle {
     this.frontX = L.carX + (L.nestX - L.carX) * CONFIG.holdLineRatio;
     this.escort = !!stage.special?.escort;
     this.choice = stage.special?.openingChoice || null; // 答えるまで戦闘は始まらない
-    this.rules = this.trial ? initRules(stage.rules) : [];
+    this.rules = this.trial ? initRules(stage.rules, { night, party: party.map((p) => p.id) }) : [];
     this.nestName = this.trial ? stage.nestName : stage.fortName;
     this.car = this.makeBase('ally', L.carX, car.hp);
     this.nest = this.makeBase('enemy', L.nestX, Math.round(this.trial ? stage.nestHp * levelMul(stage.level) : stage.fortHp * this.scale));
@@ -98,6 +103,7 @@ export class Battle {
       radius: CONFIG.size[src.size],
       ab, flying: !!ab.flying, dashing: !!ab.dash,
       cd: 0.3, wrapCd: 0, sleepCd: ab.sleep ? (side === 'ally' ? 2 : ab.sleep.cooldown) : 0, ramp: 0, shot: 0, down: 0, windUsed: false, revived: false, stun: 0, stunKind: null, ccImmune: 0, healPool: hp * R.healCapPerSec,
+      squad: 0, tails: 0, grown: 0, webCd: 1.5, stepCd: 0, contraryWeak: 0, hidden: false, mimic: null, // 追加仕様06: 組・尾の数・大きくなった回数・巣を張る間隔・像の一歩・あべこべの弱り・穴の中・化けている相手
       slow: 0, slowT: 0, haste: 0, hasteT: 0, hasteGap: 0, combo: 0, atkCount: 0, freezeCd: 0, diving: !!ab.dive, // 鈍足・加速・連続攻撃の番号・凍らせる間隔・急降下の前か
       age: 0, dry: false, struck: false,
       alive: true, moving: true, hitFlash: 0, atkAnim: 0,
@@ -108,7 +114,7 @@ export class Battle {
   // 敵を1体つくる（レベルと補正の倍率をかける）
   makeEnemy(def, extra = {}) {
     const u = this.makeUnit('enemy', { ...def, hp: def.hp * this.scale, atk: def.atk * this.scale, color: def.color || '#2b2438' },
-      { defId: def.id, isMinion: !def.color, human: !!def.color, soul: def.soul || 0, ...extra });
+      { defId: def.id, isMinion: !def.color, human: !!def.color && !def.idkArt, soul: def.soul || 0, ...extra });
     if (this.enraged) this.enrageUnit(u);
     return u;
   }
@@ -138,7 +144,7 @@ export class Battle {
   // ================= 特殊効果（4種類） =================
   // 足止め。耐性中は効かない。ボスと大型は時間が半分。受けると、切れてから5秒は足止めも吹き飛ばしも受けない。
   stun(target, duration, kind) {
-    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.down > 0) return false;
+    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.down > 0 || target.hidden) return false;
     if (target.isBoss || target.large) duration *= R.ccBigMul;
     target.stun = duration;
     target.stunKind = kind;
@@ -148,7 +154,7 @@ export class Battle {
   }
   // 吹き飛ばし。耐性中は効かない。ボスと大型は距離が半分。
   knock(target, dist, dir) {
-    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.stationary || target.down > 0) return false;
+    if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.stationary || target.down > 0 || target.hidden) return false;
     if (target.isBoss || target.large) dist *= R.ccBigMul;
     target.x = clampX(target.x + dir * dist);
     target.ccImmune = R.ccImmune;
@@ -163,6 +169,7 @@ export class Battle {
     if (got <= 0) return 0;
     u.hp += got;
     u.healPool -= got;
+    if (u.ab.contrary) u.contraryWeak = R.contraryWeak.seconds; // 天邪鬼は、回復を受けると弱くなる（あべこべ）
     return got;
   }
   // 霊力増加は、同時に1体分だけ有効（いちばん大きいものを使う）
@@ -197,20 +204,35 @@ export class Battle {
   bossActive() {
     return !!(this.boss && this.boss.alive);
   }
+  // 場にいる味方の数。組で出るIDK（小さいおじさん）は、1組で1体ぶんと数える
   allyCount(id) {
     let n = 0;
-    for (const u of this.units) if (u.alive && u.side === 'ally' && (!id || u.defId === id)) n++;
+    let seen = null;
+    for (const u of this.units) {
+      if (!u.alive || u.side !== 'ally' || (id && u.defId !== id)) continue;
+      if (u.squad) { if ((seen ||= new Set()).has(u.squad)) continue; seen.add(u.squad); }
+      n++;
+    }
     return n;
+  }
+  // 同じ組の仲間が、まだ場に残っているか
+  squadAlive(t) {
+    if (!t.squad) return false;
+    for (const u of this.units) if (u !== t && u.alive && u.squad === t.squad) return true;
+    return false;
   }
   alliesInFront() {
     return this.units.filter((u) => u.alive && u.side === 'ally' && u.x > this.frontX + CONFIG.holdBand + 10).length;
   }
   // 弱点の道具などでボスを止める（腕試し）。吹き飛ばしが付く道具は、同じ効果の一部として動かす。
   stunBoss(kind, duration, knockback = 0) {
-    const b = this.boss;
-    if (!this.stun(b, duration, kind)) return false;
-    if (knockback && !b.stationary) b.x = clampX(b.x + knockback * R.ccBigMul);
-    return true;
+    let any = false;
+    for (const b of this.bosses) {
+      if (!b.alive || !this.stun(b, duration, kind)) continue;
+      if (knockback && !b.stationary) b.x = clampX(b.x + knockback * R.ccBigMul);
+      any = true;
+    }
+    return any;
   }
 
   // ================= 出撃 =================
@@ -220,7 +242,7 @@ export class Battle {
     if (!def) return 'none';
     if (this.result || this.choice) return 'over';
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
-    const n = def.ability.spawnCount || 1;
+    const n = def.ability.squad ? 1 : def.ability.spawnCount || 1; // 組で出るIDKは、1組で1体ぶん
     if (this.allyCount(id) + n > Math.max(this.stage.sameMax ?? R.sameMax, n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
     if (this.mods.roleOnly && def.role !== this.mods.roleOnly) return 'role';
     if (this.allyCount() + n > this.fieldMax) return 'full';
@@ -236,9 +258,14 @@ export class Battle {
     this.lastDeploy = id;
     this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
     const n = def.ability.spawnCount || 1;
+    const squad = def.ability.squad ? this.uid++ : 0;
     for (let i = 0; i < n; i++) {
       const u = this.makeUnit('ally', def, { defId: id });
-      u.x -= i * 24;
+      u.x -= i * (squad ? 13 : 24);
+      if (squad) { u.squad = squad; u.crowd = [i, n]; }
+      if (u.ab.statue) { u.x = L.carX + R.statueOffset; u.stationary = true; u.stepCd = u.ab.statueStep ? u.ab.statueStep.every : 0; } // 昼の二宮金次郎像: 朧車の少し前に立ち、動かない
+      if (u.ab.hidden) { u.x = L.carX; u.yOff = 0; u.stationary = true; u.hidden = true; u.life = u.ab.hidden.life; u.range = u.ab.hidden.reach; u.liftsLeft = u.ab.multiTarget || 1; } // クラーケン: 本体は朧車の下の穴
+      if (u.ab.mimic) this.mimicAlly(u);
       // 出撃した瞬間に前線へ現れる（いちばん手前の敵の少し手前まで）
       if (u.ab.warp) {
         let front = this.nest.x - this.nest.radius;
@@ -296,6 +323,7 @@ export class Battle {
       if (weak) {
         const e = weak.effect;
         if (e.kind === 'stun') this.stunBoss(e.stunKind, e.duration, e.knockback);
+        if (e.kind === 'unmask') this.unmaskBoss(e.duration);
         if (e.kind === 'surface') {
           boss.state = 'surfaced';
           boss.stateAge = 0;
@@ -386,6 +414,15 @@ export class Battle {
         { ...b, hp: b.hp * this.scale, atk: b.atk * this.scale, name: d.name + (this.bossShiny ? '★' : ''), shiny: this.bossShiny, color: d.color, role: d.role, tags: d.tags, ability: b.ability || {} },
         { defId: this.bossId, isBoss: true, yOff: 0, stationary: !!b.stationary });
       if (b.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
+      this.boss.baseAtk = this.boss.atk;
+      this.bosses = [this.boss];
+      // 何人もで1体の相手（小さいおじさん）: 全員を倒すまで終わらない
+      for (let i = 1; i < (b.squad || 1); i++) {
+        const m = this.makeUnit('enemy', { ...b, hp: b.hp * this.scale, atk: b.atk * this.scale, name: this.boss.name, shiny: this.bossShiny, color: d.color, role: d.role, tags: d.tags, ability: b.ability || {} },
+          { defId: this.bossId, isBoss: true, x: this.boss.x + i * 16, squad: -1 });
+        this.bosses.push(m);
+      }
+      if (b.squad) { this.boss.squad = -1; this.bosses.forEach((m, i) => { m.crowd = [i, b.squad]; }); }
       if (b.submerge) {
         this.boss.state = b.submerge.air ? 'flying' : 'submerged';
         if (b.submerge.air) this.boss.flying = true;
@@ -402,8 +439,8 @@ export class Battle {
       this.boss = this.makeEnemy(d, { isBoss: true, yOff: 0, summonT: d.summon ? d.summon.every * 0.6 : 0, stationary: !!d.stationary, takenMul: d.takenMul || 1, closeWeak: d.closeWeak || 1, baseAtk: d.atk * this.scale, phase: -1 });
       if (d.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
     }
-    if (this.enraged) this.enrageUnit(this.boss);
-    this.units.push(this.boss);
+    if (!this.trial) this.bosses = [this.boss];
+    for (const m of this.bosses) { if (this.enraged) this.enrageUnit(m); this.units.push(m); }
     this.bossSpawned = true;
     this.bossSpawnTime = this.time;
     this.sounds.push('boss');
@@ -488,11 +525,17 @@ export class Battle {
       if (auras) for (const a of auras) if (a.side === u.side && Math.abs(a.x - u.x) <= a.ab.auraHeal.radius) rate = Math.max(rate, a.ab.auraHeal.rate);
       if (rate > 0) this.heal(u, u.maxHp * rate * dt);
     }
+    // いっしょに場にいると、攻撃が少し速くなる組（すっぱいとドール。加速とは別枠で、重ならない）
+    for (const pr of R.pairs) {
+      const on = pr.ids.every((id) => this.units.some((u) => u.alive && u.side === 'ally' && u.defId === id && u.down <= 0));
+      for (const id of pr.ids) this.pairOn[id] = on ? pr.rate : 0;
+    }
     const count = this.units.length; // このフレームで呼ばれた手下は、次のフレームから動く
     for (let i = 0; i < count; i++) {
       const u = this.units[i];
       if (u.alive && !this.result) this.updateUnit(u, dt);
     }
+    if (this.webs.length && !this.result) this.updateWebs();
     if (!this.result && this.rules.length) this.emit('tick', dt);
     let dead = false;
     for (const u of this.units) if (!u.alive) { dead = true; break; }
@@ -512,7 +555,7 @@ export class Battle {
         u.stateAge = 0;
         u.stateTimer = sub.up;
         let near = null;
-        for (const a of this.units) if (a.alive && a.side === 'ally' && a.down <= 0 && (!near || a.x > near.x)) near = a;
+        for (const a of this.units) if (a.alive && a.side === 'ally' && a.down <= 0 && !a.hidden && (!near || a.x > near.x)) near = a;
         if (near && u.x - near.x < 420) {
           u.x = clampX(near.x + near.radius + u.radius + 6);
           this.effects.push({ type: 'shock', x: near.x, r: 70, t: 0.35, max: 0.35 });
@@ -599,8 +642,33 @@ export class Battle {
     }
     u.stunKind = null;
     if (u.state === 'submerged' || u.state === 'flying') { u.moving = false; return; }
-    const rate = (1 - u.slow) * (1 + u.haste); // 鈍足と加速（どちらも無ければ 1）
+    let rate = (1 - u.slow) * (1 + u.haste); // 鈍足と加速（どちらも無ければ 1）
+    if (u.side === 'ally' && this.pairOn[u.defId]) rate *= this.pairOn[u.defId];
+    if (u.ab.contrary) rate *= 1 + (this.contraryMul(u) - 1) * R.contraryWeak.speedShare; // 天邪鬼: 体力が減るほど攻撃が速い
+    if (u.contraryWeak > 0) u.contraryWeak -= dt;
     u.cd -= dt * rate;
+    // クラーケン: 出撃から一定時間で穴に帰る（倒されたわけではないので、倒れた数には数えない）
+    if (u.hidden && (u.life -= dt) <= 0) {
+      u.alive = false;
+      this.say('穴に帰った', u.x + 60, L.groundY - 60);
+      return;
+    }
+    // 土蜘蛛: 少し前の地面に巣を張る（同時に max 個まで）
+    if (u.ab.web && (u.webCd -= dt) <= 0) {
+      let own = 0;
+      for (const w of this.webs) if (w.owner === u.uid) own++;
+      if (own < u.ab.web.max) {
+        const d = u.side === 'ally' ? 1 : -1;
+        const w = u.ab.web;
+        this.webs.push({ x: clampX(u.x + d * (w.ahead + own * 46)), side: u.side, owner: u.uid, stun: w.stun, slow: w.slow, slowT: w.slowT, dmg: (w.dmg || 0) * u.atk, by: u });
+        u.webCd = w.cooldown;
+        u.atkAnim = 0.28;
+      } else u.webCd = 0.5;
+    }
+    // 腕試しの九尾の狐: かぞえているうちに、尾が増える
+    if (u.isBoss && u.ab.tails && u.ab.tails.every && u.tails < u.ab.tails.max && (u.tailT = (u.tailT ?? u.ab.tails.every) - dt) <= 0) { u.tailT = u.ab.tails.every; u.tails++; this.say(`尾が${u.tails}本`, u.x, L.groundY - 150); if (this.trial) this.emit('onBossTail', u.tails); }
+    // 腕試しのドッペルゲンガー: 場でいちばんコストの高い仲間に化け直す
+    if (u.isBoss && u.ab.mimicBoss) this.updateMimicBoss(u, dt);
     if (u.freezeCd > 0) u.freezeCd -= dt;
     // 重力（メガ）: 近くの敵を遅くし、近くの味方を速くする
     if (u.ab.slowAura || u.ab.hasteAura) {
@@ -622,7 +690,7 @@ export class Battle {
         for (let k = 0; k < (u.ab.sleep.targets || 1); k++) {
           let back = null;
           for (const t of this.units) {
-            if (!t.alive || t.side === u.side || t.down > 0 || t.ccImmune > 0 || t.stunKind === 'happy' || used.includes(t)) continue;
+            if (!t.alive || t.side === u.side || t.down > 0 || t.hidden || t.ccImmune > 0 || t.stunKind === 'happy' || used.includes(t)) continue;
             if (!back || (u.side === 'ally' ? t.x > back.x : t.x < back.x)) back = t;
           }
           if (!back) break;
@@ -691,6 +759,11 @@ export class Battle {
       }
       return;
     }
+    // 第4形態の二宮金次郎像: 昼でも、決まった間隔で短く走って前へ進む（敵が射程にいないときだけ）
+    if (u.ab.statueStep && u.stationary && !u.isBoss) {
+      u.stepCd -= dt;
+      if (u.stepCd <= 0) { u.stepCd = u.ab.statueStep.every; u.x = Math.min(u.x + u.ab.statueStep.dist, this.frontX + CONFIG.holdBand); u.stepT = 0.3; }
+    }
     // 「待て」: 手前の線で止まる（すでに線より先へ出ている仲間は、そのまま進む）
     if (u.stationary || (u.side === 'ally' && this.order === 'hold' && u.x >= this.frontX && u.x <= this.frontX + CONFIG.holdBand)) {
       u.moving = false;
@@ -710,7 +783,7 @@ export class Battle {
 
   // u が狙える相手か
   canTarget(u, t) {
-    if (!t.alive || t.side === u.side || t.down > 0) return false;
+    if (!t.alive || t.side === u.side || t.down > 0 || t.hidden) return false;
     if (u.side === 'ally') {
       if (t === this.nest) {
         // 侵攻のボス戦では、ボスがいる間は砦に攻撃が通らない
@@ -766,6 +839,13 @@ export class Battle {
       if (!hits.includes(target)) hits.push(target);
       this.effects.push({ type: 'shock', x: target.x, r: u.ab.splashRadius, t: 0.35, max: 0.35 });
     }
+    // 九尾の狐: 尾が上限までそろうと、攻撃が狐火の範囲攻撃になる
+    if (u.ab.tails && u.ab.tails.fullSplash && u.tails >= u.ab.tails.max) {
+      hits = this.opponents(u).filter((t) => Math.abs(t.x - target.x) - (t.kind === 'base' ? t.radius : 0) <= u.ab.tails.fullSplash);
+      if (!hits.includes(target)) hits.push(target);
+      this.effects.push({ type: 'shock', x: target.x, r: u.ab.tails.fullSplash, t: 0.35, max: 0.35 });
+    }
+    if (u.hidden) this.effects.push({ type: 'tentacle', x: target.x, t: 0.7, max: 0.7 }); // クラーケンの触手は、敵の足元から出る
     if (u.ab.remoteHand) this.effects.push({ type: 'hand', x: target.x, t: 0.45, max: 0.45 });
     if (u.ab.projectile) this.effects.push({ type: 'ball', x: u.x, x2: target.x, t: 0.3, max: 0.3 });
     // 連続攻撃（妖怪っず）: 4発でひとまわり。1発目=ふつう / 2発目=確率で足止め / 3発目=確率で鈍足 / 4発目=強い攻撃
@@ -792,6 +872,8 @@ export class Battle {
       let amount = u.atk * (1 - R.damageSpread + this.rng() * R.damageSpread * 2); // 攻撃ごとに少しだけばらつく
       if (u.ab.bonusVsRole && t.kind === 'unit' && u.ab.bonusVsRole[t.role]) amount *= u.ab.bonusVsRole[t.role];
       if (u.ramp) amount *= 1 + u.ramp; // 攻撃するたびに上がった分
+      if (u.tails) amount *= 1 + u.ab.tails.per * u.tails; // 尾の数だけ強い
+      if (u.ab.contrary) amount *= this.contraryMul(u); // あべこべ: 体力が減るほど強い
       if (alt) amount *= spark ? alt.sparkMul : alt.fireMul;
       if (u.ab.sleepBonus && t.stunKind === 'dream') amount *= u.ab.sleepBonus; // 眠っている相手の夢を食べる
       if (u.ab.freezeBonus && t.stunKind === 'freeze') amount *= u.ab.freezeBonus; // 凍っている相手への攻撃
@@ -802,12 +884,14 @@ export class Battle {
       this.critNow = false;
       for (let k = 0; k < (u.ab.echoHit ? u.ab.echoCount || 1 : 0) && t.alive; k++) dealt += this.damage(t, amount * u.ab.echoHit, u); // 残像の2回目以降（吹き飛ばしは1回分だけ）
       if (u.ab.splashEcho && t.alive) dealt += this.damage(t, amount * u.ab.splashEcho, u); // 八つの頭の2回目（威力半分）
+      if (u.ab.tails && !t.alive && t.kind === 'unit' && !this.squadAlive(t) && u.tails < u.ab.tails.max) { u.tails++; if (u.isBoss && this.trial) this.emit('onBossTail', u.tails); } // 倒すたびに尾が増える（組の相手は、全員倒して1体ぶん）
       if (u.ab.killHeal && !t.alive && t.kind === 'unit') this.heal(u, u.maxHp * u.ab.killHeal); // 倒すと回復（毎秒の上限は heal が守る）
       if (spark && t.alive && t.kind === 'unit') this.stun(t, alt.stun, 'flinch');
       this.effects.push({ type: 'hit', x: t.x - dir * Math.min(t.radius, 30), y: L.groundY - t.radius, t: 0.18, max: 0.18 });
       if (!t.alive || t.kind !== 'unit') continue;
       if (u.ab.knockback) this.knock(t, u.ab.knockback, dir);
       if (u.ab.stunOnHit) this.stun(t, u.ab.stunOnHit.duration, 'flinch');
+      if (u.ab.lift && u.liftsLeft > 0 && this.stun(t, u.ab.lift, 'lift')) u.liftsLeft--; // 触手が持ち上げる（1回の出撃で各触手1度だけ）
       if (freeze) this.stun(t, freeze.duration, 'freeze');
       if (step === 1 && this.rng() < combo.stunChance) this.stun(t, combo.stun, 'flinch');
       if (step === 2 && this.rng() < combo.slowChance) this.applySlow(t, combo.slow, combo.slowT);
@@ -815,6 +899,12 @@ export class Battle {
       if (u.ab.dashStun && first && this.stun(t, u.ab.dashStun, 'flinch')) this.say('ずばっ！', t.x, L.groundY - 110);
     }
     if (freeze) u.freezeCd = freeze.cooldown * (u.freezeMul || 1);
+    // すっぱいの第4形態: ナイフで n 回攻撃するたびに、高速のパンチを hits 回たたき込む
+    const fl = u.ab.flurry;
+    if (fl && ++u.atkCount % fl.n === 0) {
+      for (let k = 0; k < fl.hits && target.alive; k++) dealt += this.damage(target, u.atk * fl.mul, u);
+      this.say('だだだだだっ！', u.x, L.groundY - 110);
+    }
     // まとめて吹き飛ばす（天狗）: 当たった相手のまわりの敵も、吹き飛ばす（ダメージは無い）
     if (u.ab.knockRadius && target.kind === 'unit') for (const t of this.opponents(u)) if (t.kind === 'unit' && t.alive && !hits.includes(t) && Math.abs(t.x - target.x) <= u.ab.knockRadius) this.knock(t, u.ab.knockback, dir);
     if (u.ab.rampUp) u.ramp = Math.min(u.ab.rampUp.max, u.ramp + u.ab.rampUp.per);
@@ -878,8 +968,131 @@ export class Battle {
     }
   }
 
+  // ================= 追加仕様06の仕組み =================
+  // 天邪鬼（あべこべ）: 満タンのとき min 倍、残り2割以下で max 倍。回復を受けた直後は弱る
+  contraryMul(u) {
+    const c = u.ab.contrary;
+    const k = Math.max(0, Math.min(1, (1 - u.hp / u.maxHp) / 0.8));
+    return (c.min + (c.max - c.min) * k) * (u.contraryWeak > 0 ? R.contraryWeak.mul : 1);
+  }
+  // がしゃどくろ: 場で味方が1体倒れるたびに、最大体力と攻撃が上がる（上限あり。倒されると元に戻る）。腕試しの相手は、こちらの仲間が倒れると大きくなる
+  growOthers(dead) {
+    for (const g of this.units) {
+      const gr = g.ab.grow;
+      if (!gr || !g.alive || g === dead || g.down > 0 || g.grown >= gr.max) continue;
+      if (gr.onFoe ? g.side === dead.side : g.side !== dead.side) continue;
+      g.grown++;
+      const k = (1 + gr.per * g.grown) / (1 + gr.per * (g.grown - 1));
+      const add = g.maxHp * (k - 1);
+      g.maxHp += add;
+      g.hp += add;
+      g.atk *= k;
+      if (gr.heal) this.heal(g, g.maxHp * gr.heal);
+      if (!this.headless) this.say('がしゃ…', g.x, L.groundY - g.radius * 2 - 30);
+    }
+  }
+  // 土蜘蛛の巣: 踏んだ相手1体を足止めして消える（足止めの決まり＝耐性5秒・ボスと大型は半分 はそのまま。耐性中の相手は素通りし、巣は残る）。張った本人が倒れると、巣も消える
+  updateWebs() {
+    let used = false;
+    for (const w of this.webs) {
+      if (!w.by.alive) { w.gone = used = true; continue; }
+      for (const t of this.units) {
+        if (!t.alive || t.side === w.side || t.down > 0 || t.hidden || t.flying || !t.moving || Math.abs(t.x - w.x) > t.radius + 6) continue; // 踏んだ（歩いて入った）相手だけ。立ち止まっている相手の足もとに張っても、かからない
+        if (!this.stun(t, w.stun, 'web')) continue;
+        if (w.slow) this.applySlow(t, w.slow, w.stun + w.slowT);
+        if (w.dmg) this.damage(t, w.dmg, w.by);
+        this.say('ねばっ', t.x, L.groundY - 100);
+        if (t.side === 'ally' && this.trial) this.emit('onAllyWebbed', t);
+        w.gone = used = true;
+        break;
+      }
+    }
+    if (used) this.webs = this.webs.filter((w) => !w.gone);
+  }
+  // ドッペルゲンガー: 化ける相手（場の味方のうち、出撃コストがいちばん高い1体）。ドッペルゲンガーどうし、クラーケン、小さいおじさん、昼の二宮金次郎像には化けない
+  mimicTarget(self) {
+    let best = null;
+    for (const a of this.units) {
+      if (a === self || !a.alive || a.side !== 'ally' || a.down > 0 || a.hidden || a.squad || a.ab.statue || a.ab.mimic || a.mimic) continue;
+      const def = this.partyById[a.defId];
+      if (def && (!best || def.cost > best.cost)) best = def;
+    }
+    return best;
+  }
+  // まねるのは体力・攻撃・射程・速さ・攻撃の形だけ。強さは本物の ratio 倍。増えた分（尾・大きさ）は引き継がない。numeric なら、数値だけの固有能力もまねる
+  mimicAlly(u) {
+    const src = this.mimicTarget(u);
+    if (!src) return;
+    const m = u.ab.mimic;
+    const sa = src.ability || {};
+    u.maxHp = u.hp = Math.round(src.hp * m.ratio);
+    u.atk = src.atk * m.ratio;
+    u.interval = src.interval * (sa.intervalMul || 1);
+    u.rangeKey = src.range;
+    u.range = CONFIG.range[src.range] + this.rng() * 6;
+    u.speed = CONFIG.speed[src.speed] * (sa.speedMul || 1);
+    u.radius = CONFIG.size[src.size];
+    u.healPool = u.maxHp * R.healCapPerSec;
+    const ab = {};
+    for (const k of R.mimicShape) if (sa[k] != null) ab[k] = sa[k];
+    if (m.numeric) for (const k of R.mimicNumeric) if (sa[k] != null) ab[k] = sa[k];
+    u.ab = ab;
+    u.dashing = !!ab.dash;
+    u.mimic = { id: src.id, form: src.form, shiny: src.shiny };
+    this.effects.push({ type: 'poof', x: u.x, y: L.groundY - u.radius, r: u.radius, t: 0.4, max: 0.4 });
+  }
+  // 腕試しのドッペルゲンガー: every 秒ごとに、場でいちばんコストの高い仲間に化け直す（射程・速さ・攻撃の間隔をまね、攻撃はコストに応じて上下する）。カメラで正体が写っている間は、影のまま
+  updateMimicBoss(u, dt) {
+    const mb = u.ab.mimicBoss;
+    if (u.state === 'unmasked') {
+      if ((u.stateTimer -= dt) <= 0) { u.state = 'normal'; u.takenMul = 1; u.mimicCd = 0; this.say('また化けた', u.x, L.groundY - 150); }
+      else return;
+    }
+    if ((u.mimicCd = (u.mimicCd ?? 0) - dt) > 0) return;
+    u.mimicCd = mb.every;
+    const src = this.mimicTarget(u);
+    this.setBossShape(u, src);
+  }
+  setBossShape(u, src) {
+    const b = this.stage.boss;
+    const mb = u.ab.mimicBoss;
+    const en = this.enraged ? R.enrageAtkMul : 1;
+    if (!src) {
+      u.mimic = null;
+      u.atk = u.baseAtk * en;
+      u.rangeKey = b.range; u.range = CONFIG.range[b.range]; u.interval = b.interval; u.speed = CONFIG.speed[b.speed] * (this.enraged ? R.enrageSpeedMul : 1);
+      return;
+    }
+    const sa = src.ability || {};
+    u.mimic = { id: src.id, form: src.form, shiny: src.shiny };
+    u.atk = u.baseAtk * en * Math.max(mb.min, Math.min(mb.max, src.cost / mb.cost));
+    u.rangeKey = src.range === 'near' ? 'near' : 'mid'; // 遠くから撃ち続けられると近づけないので、まねる射程は中距離まで
+    u.range = CONFIG.range[u.rangeKey];
+    u.interval = Math.max(0.8, src.interval * (sa.intervalMul || 1));
+    u.speed = Math.min(CONFIG.speed.fastish, CONFIG.speed[src.speed] || CONFIG.speed.normal) * (this.enraged ? R.enrageSpeedMul : 1);
+  }
+  unmaskBoss(duration) {
+    const u = this.boss;
+    u.state = 'unmasked';
+    u.stateAge = 0;
+    u.stateTimer = duration;
+    u.takenMul = this.stage.boss.unmaskTaken || 1.3;
+    this.setBossShape(u, null);
+  }
+  // ハッピーの第4形態: 倒れるとき、頭の上の小人が一度だけ光線銃を撃つ。確定で超ダメージ（ボスには2倍まで、の決まりは守る）
+  lastShot(u) {
+    let near = null;
+    for (const t of this.units) if (t.alive && t.side !== u.side && t.down <= 0 && !t.hidden && (!near || Math.abs(t.x - u.x) < Math.abs(near.x - u.x))) near = t;
+    if (!near) return;
+    this.effects.push({ type: 'beam', x: u.x, x2: near.x, t: 0.4, max: 0.4 });
+    this.say('びーっ！', u.x, L.groundY - 150);
+    this.critNow = true;
+    this.damage(near, u.atk * (near.isBoss ? R.crit.bossMul : R.crit.mul), u);
+    this.critNow = false;
+  }
+
   damage(t, amount, attacker) {
-    if (!t.alive || this.result || t.down > 0) return 0;
+    if (!t.alive || this.result || t.down > 0 || t.hidden) return 0;
     if (t.dry) amount *= t.ab.dryDamageMul;
     if (t.takenMul) amount *= t.takenMul; // 硬いボス
     if (t.ab) {
@@ -941,16 +1154,23 @@ export class Battle {
             if (!this.headless) this.fx.push({ k: 'soul', x: t.x, r: t.radius, n: Math.round(gain) });
           }
         }
-        if (t.isBoss && this.trial) {
+        if (t.isBoss && this.trial && this.bosses.some((m) => m.alive)) {
+          this.boss = this.bosses.find((m) => m.alive); // まだ残っている（全員を倒すまで終わらない）
+        } else if (t.isBoss && this.trial) {
           this.say(quote(SHORT.giveUp), t.x, L.groundY - 150, true);
           this.emit('onBossDefeated');
           this.finish('win');
         } else if (t.isBoss) this.say(fill(SHORT.bossFled, { name: t.name }), t.x, L.groundY - 150, true);
         else this.kills++;
       } else {
-        this.allyDeaths++;
-        this.emit('onAllyDeath', t, attacker);
+        // 組で出るIDK（小さいおじさん）は、全員が倒れて1体と数える
+        if (!this.squadAlive(t)) {
+          this.allyDeaths++;
+          this.emit('onAllyDeath', t, attacker);
+          this.growOthers(t);
+        }
         if (t.ab.lastStrike) this.lastStrike(t);
+        if (t.ab.lastShot) this.lastShot(t);
         if (t.ab.deathKnock) { // 雪崩（イエティ）: 倒れるとき、近くの敵を吹き飛ばす
           for (const o of this.units) if (o.alive && o.side !== t.side && o.down <= 0 && Math.abs(o.x - t.x) <= t.ab.deathKnock.radius) this.knock(o, t.ab.deathKnock.knockback, t.side === 'ally' ? 1 : -1);
           this.effects.push({ type: 'shock', x: t.x, r: t.ab.deathKnock.radius, t: 0.35, max: 0.35 });

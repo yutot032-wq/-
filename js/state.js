@@ -1,9 +1,10 @@
 // セーブデータと、そこから読み取る値（レベル込みの能力、時間帯など）。
-import { CONFIG, levelMul } from '../data/config.js';
+import { CONFIG, levelMul, isNight } from '../data/config.js';
 import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
 import { INITIAL_TOWN, BUILDING_BY_ID } from '../data/buildings.js';
-import { canPlace, townSize } from './townLogic.js';
+import { canPlace, townSize, foodOf } from './townLogic.js';
 import { FIT } from '../data/fit.js';
+import { STAGE_BY_ID } from '../data/stages.js';
 
 const SAVE_KEY = 'mikakunin-daitoshi-save-v2';
 
@@ -271,8 +272,11 @@ export function idkName(state, id) {
   return o ? formDef(IDK_BY_ID[id], o.form).name + (o.shinyOn ? '★' : '') : IDK_BY_ID[id].name; // 色違いは、名前の横に小さな星
 }
 // レベル・形態・重なりから、戦闘で使う能力をつくる（o = { count, level, form }）
-export function buildUnit(id, o) {
-  const def = IDK_BY_ID[id];
+export function buildUnit(id, o, night = isNight()) {
+  let def = IDK_BY_ID[id];
+  // 昼と夜で別のキャラになるIDK（二宮金次郎像）: 夜は def.night の内容で上書きする
+  const nv = night && def.night ? def.night : null;
+  if (nv) def = { ...def, role: nv.role, hp: def.hp * nv.hpMul, atk: def.atk * nv.atkMul, interval: nv.interval, speed: nv.speed, ability: nv.ability, abilityText: nv.abilityText, nightForm: true };
   const g = CONFIG.growth;
   const f = formDef(def, o.form);
   let mul = levelMul(o.level) * (FIT.idk[id] ?? 1);
@@ -280,7 +284,7 @@ export function buildUnit(id, o) {
   if (o.form >= 3) mul *= def.forms[2].statMul ?? g.form3Mul;
   if (o.form >= 4) mul *= f.statMul ?? g.form4Mul;
   // 存在進化で素材にした仲間のぶんは、重なりの伸びとして残る（進化で弱くならないように）
-  mul *= 1 + g.dupBonus * (o.form >= 4 ? g.dupMax : Math.min(g.dupMax, (o.count || 1) - 1));
+  mul *= 1 + g.dupBonus * (o.form >= 4 && !f.evolveBy ? g.dupMax : Math.min(g.dupMax, (o.count || 1) - 1)); // 特別ステージで進化するIDKは素材を使わないので、持っている数のまま
   const third = o.form >= 3;
   return {
     ...def,
@@ -293,8 +297,8 @@ export function buildUnit(id, o) {
     range: (third && f.range) || def.range,
     speed: (o.form >= 2 && f.speed) || def.speed,
     // 第2・第3形態が自分の能力を持っていれば、それを使う（無ければ第1形態と同じ）
-    ability: (o.form >= 2 && f.ability) || def.ability,
-    abilityText: (o.form >= 2 && f.abilityText) || def.abilityText,
+    ability: nv ? nv.ability : (o.form >= 2 && f.ability) || def.ability,
+    abilityText: nv ? nv.abilityText : (o.form >= 2 && f.abilityText) || def.abilityText,
   };
 }
 export function unitDef(state, id) {
@@ -313,6 +317,7 @@ export function evolve(state, id, useShiny = false) {
   const chk = formCheck(state, id);
   if (!chk.ok || chk.next !== 4) return false;
   const o = state.idk[id];
+  if (IDK_BY_ID[id].forms[3].evolveBy) { o.form = 4; return true; } // 特別ステージで進化するIDKは、素材を使わない
   const short = shinyShort(o);
   if (short > 0 && !useShiny) return false;
   o.count -= CONFIG.growth.form4Need;
@@ -352,7 +357,7 @@ export function formCheck(state, id) {
     const lacks = [];
     if (o.level < g.form3Level) lacks.push(`レベル${g.form3Level}`);
     if (Object.entries(req.evidence).some(([ev, n]) => (state.evidence[ev] || 0) < n)) lacks.push('証拠');
-    if ((state.items[def.food] || 0) < req.food) lacks.push('好物');
+    if ((state.items[foodOf(state, id)] || 0) < req.food) lacks.push('好物');
     if (!lacks.length) return { ok: true, next: 3 };
     return { ok: false, next: 3, reason: `足りないもの: ${lacks.join('・')}` };
   }
@@ -360,7 +365,10 @@ export function formCheck(state, id) {
     // 存在進化: レベルと、本人のほかに同じ種類の仲間（素材として消える）
     const lacks = [];
     if (o.level < g.form4Level) lacks.push(`レベル${g.form4Level}`);
-    if (spareCount(o) < g.form4Need) lacks.push(`同じ仲間${g.form4Need}体`);
+    // 特別ステージで進化するIDK（data/idk.js の forms[3].evolveBy）は、同じ仲間は要らない。そのステージのクリアが条件
+    const by = def.forms[3].evolveBy;
+    if (by) { if (!(state.invasion.special || {})[by.stage]) lacks.push(`特別ステージ「${STAGE_BY_ID[by.stage].name}」のクリア`); }
+    else if (spareCount(o) < g.form4Need) lacks.push(`同じ仲間${g.form4Need}体`);
     if (!lacks.length) return { ok: true, next: 4 };
     return { ok: false, next: 4, reason: `足りないもの: ${lacks.join('・')}` };
   }

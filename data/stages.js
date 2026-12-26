@@ -78,7 +78,21 @@ for (const ch of CHAPTERS) {
     });
   });
 }
-export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
+// ---- 特別ステージ（章の外。第5章クリア後に侵攻の地図に出る高難度の1ステージずつ。何度でも挑めて、負けても何も失わない）----
+// クリアすると、決まったIDKが第4形態へ進化できる（data/idk.js の forms[3].evolveBy: { stage }）。ステージを足すときは、ここに1つ足す。
+// 落とした記録は state.invasion.special に入る（昼・深夜・丑三つの数には数えない）。
+const WILD_POWER = 0.74; // 敵の体力と攻撃の倍率（tools/wildtest.mjs で、第3形態までの編成で15〜25%、第4形態を含む編成で40〜55%になるよう合わせる）
+export const SPECIAL_STAGES = [
+  {
+    id: 'wild', special: true, chapter: 5, index: 0, name: '狂った荒野', level: 50, bg: CHAPTERS[4].bg,
+    fortName: '荒野の酒場（ボス）', fortHp: 1500, boss: 'boss_mad_happy',
+    spawn: { firstDelay: 3, interval: 4.6, minInterval: 2.8, accel: 0.97, table: [e('kage_dash', 3), e('kage_shot', 2), e('kage_mid', 3, 10), e('kage_big', 1, 40)] },
+    reward: { orbs: stageOrbs(50) * 2 }, evidenceChance: 0.3,
+    powerMul: WILD_POWER, repeatAdd: 0.5, sameMax: 1, // 深夜・丑三つと同じ決まり（同じ仲間は場に1体まで。続けて出すと再出撃が延びる）
+    intro: '色の反転したハッピーが、荒野の酒場に立てこもっている。こっちのハッピーは、あれを「おれじゃない」と言っている。',
+  },
+];
+export const STAGE_BY_ID = Object.fromEntries([...STAGES, ...SPECIAL_STAGES].map((s) => [s.id, s]));
 export const NIGHT_LEVEL_ADD = 22; // 深夜の侵攻は、この分だけレベルが高い
 const NIGHT_POWER = 1.5; // さらに敵の体力と攻撃にかかる倍率
 const NIGHT_EARLY = 3; // 前の章ほど上乗せするレベル（章が1つ手前になるごと）

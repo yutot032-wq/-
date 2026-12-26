@@ -55,7 +55,18 @@ export const FIT = {
     "yeti": 0.31,
     "tengu": 0.4,
     "mothman": 0.38,
-    "mega": 0.31
+    "mega": 0.31,
+    "ojisan": 0.59,
+    "amanojaku": 0.53,
+    "kinjiro": 0.71,
+    "suppai": 0.57,
+    "tsuchigumo": 0.62,
+    "kyubi": 0.47,
+    "gashadokuro": 0.46,
+    "kraken": 0.49,
+    "doppel": 0.48,
+    "happy": 0.5,
+    "kinjiro@night": 0.62
   },
   "idk": {
     "jinmenken": 0.99,
@@ -82,7 +93,17 @@ export const FIT = {
     "yeti": 1.22,
     "tengu": 1.3,
     "mothman": 1.26,
-    "mega": 1.48
+    "mega": 1.48,
+    "ojisan": 1,
+    "amanojaku": 1,
+    "kinjiro": 1,
+    "suppai": 1,
+    "tsuchigumo": 1,
+    "kyubi": 1,
+    "gashadokuro": 1,
+    "kraken": 1,
+    "doppel": 1,
+    "happy": 1
   },
   "boss": {
     "2-5": {

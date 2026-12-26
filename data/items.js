@@ -39,6 +39,16 @@ export const ITEMS = [
   { id: 'soba', name: 'そば', food: true, time: 720, color: '#b8a888', desc: '天狗の好物。' },
   { id: 'honey', name: 'はちみつ', food: true, time: 720, color: '#e8a830', desc: 'モスマンの好物。' },
   { id: 'oil_can', name: 'オイル缶', food: true, time: 840, color: '#6a7a8a', desc: 'メガの好物（食べるわけではない）。' },
+  // 追加仕様06の好物（9つ。ドッペルゲンガーは同居人と同じ好物なので、品物は無い）と、新しい道具「油あげ」
+  { id: 'mugicha', name: '麦茶', food: true, time: 600, color: '#b87a3a', desc: '小さいおじさんの好物。5人で順番に飲む。' },
+  { id: 'karasen', name: '激辛せんべい', food: true, time: 600, color: '#c8402f', desc: '天邪鬼の好物。「からくない」と言いながら食べる。' },
+  { id: 'new_book', name: '新しい本', food: true, time: 840, color: '#5a7ab8', desc: '二宮金次郎像の好物（食べるわけではない）。' },
+  { id: 'umeboshi', name: '梅干し', food: true, time: 600, color: '#c8483e', desc: 'すっぱいの好物。' },
+  { id: 'hoshiniku', name: '干し肉', food: true, time: 720, color: '#8a4a3a', desc: '土蜘蛛の好物。糸でつるして、ゆっくり食べる。' },
+  { id: 'aburaage', name: '油あげ', tool: true, invasion: { ids: ['ryoshi'], duration: 5, text: '猟師が油あげで狐をさがしている' }, food: true, time: 600, color: '#e0b050', desc: '九尾の狐が気を取られる。九尾の狐の好物でもある。' },
+  { id: 'bin_gyunyu', name: 'びんの牛乳', food: true, time: 600, color: '#f4f1ea', desc: 'がしゃどくろの好物。骨にいい。' },
+  { id: 'konbu', name: '昆布', food: true, time: 720, color: '#3f5a3a', desc: 'クラーケンの好物。' },
+  { id: 'bean_can', name: '豆の缶詰', food: true, time: 720, color: '#c86a3a', desc: 'ハッピーの好物。缶ごと温める。' },
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 

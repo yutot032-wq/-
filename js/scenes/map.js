@@ -1,9 +1,9 @@
 import { FULL, W } from '../screen.js';
 // 侵攻の地図: 章とステージの選択。
 import { CONFIG } from '../../data/config.js';
-import { CHAPTERS, STAGES, nightStage, ushiStage } from '../../data/stages.js';
+import { CHAPTERS, STAGES, SPECIAL_STAGES, nightStage, ushiStage } from '../../data/stages.js';
 import { ENEMY_BY_ID } from '../../data/enemies.js';
-import { IDK_BY_ID } from '../../data/idk.js';
+import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { allCleared, nightCleared, currentChapter, stageOpen } from '../progress.js';
 import { idkName } from '../state.js';
 import { drawHuman, drawIdk, drawOrb, drawRole, panel, text } from '../draw.js';
@@ -84,9 +84,16 @@ export class MapScene {
     });
     text(ctx, this.night
       ? `${this.ushi ? '丑三つ' : '深夜'}に落とした拠点 ${Object.keys(book).length} / ${STAGES.length}　決まり: 同じ仲間は場に1体まで。同じ仲間を続けて出すと、再出撃が延びる${this.ushi ? '' : nightCleared(st) ? '' : '　（深夜をすべて落とすと、丑三つの侵攻が開く）'}`
-      : `落とした拠点 ${Object.keys(st.invasion.cleared).length} / ${STAGES.length}　拠点を落とすと、土地を取り戻して隠れ里が広がる`, 30, 170, { size: 17, bold: false, color: '#d8d0e8', maxW: W - 60 });
+      : `落とした拠点 ${Object.keys(st.invasion.cleared).length} / ${STAGES.length}　拠点を落とすと、土地を取り戻して隠れ里が広がる`, 30, 170, { size: 17, bold: false, color: '#d8d0e8', maxW: W - 60 - (done && !this.night ? 300 : 0) });
+    // 特別ステージ（第5章クリア後。昼の地図に出る。何度でも挑めて、負けても何も失わない）
+    if (done && !this.night) {
+      SPECIAL_STAGES.forEach((s, i) => {
+        const cleared = !!(st.invasion.special || {})[s.id];
+        ui.button(ctx, { x: W - 300, y: 148 + i * 50, w: 280, h: 44 }, `${cleared ? '★' : '☆'} 特別: ${s.name}`, () => { this.selected = s.id; }, { size: 18, fill: this.selected === s.id ? '#b0503f' : '#6a3a78', id: `特別${s.id}` });
+      });
+    }
 
-    const sel = stages.find((s) => s.id === this.selected);
+    const sel = stages.find((s) => s.id === this.selected) || (done && !this.night ? SPECIAL_STAGES.find((s) => s.id === this.selected) : null);
     if (sel) this.drawDetail(ctx, sel);
     else text(ctx, 'ステージをえらんでください', W / 2, 560, { size: 22, align: 'center', color: '#c9c0da', bold: false });
   }
@@ -98,10 +105,15 @@ export class MapScene {
     panel(ctx, p, { fill: 'rgba(15,10,25,0.9)' });
     text(ctx, `${s.name}`, p.x + 24, p.y + 34, { size: 28, maxW: 420 });
     text(ctx, `目安 レベル${s.level}　${s.fortName}を落とせば勝ち`, p.x + 24, p.y + 72, { size: 17, bold: false, color: '#c9c0da', maxW: 440 });
+    if (s.special) {
+      // だれが進化できるステージか
+      const who = IDKS.filter((y) => y.forms[3] && y.forms[3].evolveBy && y.forms[3].evolveBy.stage === s.id).map((y) => y.name).join('・');
+      text(ctx, `高難度。何度でも挑める（負けても何も失わない）。落とすと、${who}がレベル${CONFIG.growth.form4Level}以上で第4形態に進化できる`, p.x + 520, p.y + 160, { size: 13, bold: false, color: '#ffd35c', maxW: 690 });
+    }
     drawOrb(ctx, p.x + 36, p.y + 108, 11);
     text(ctx, `報酬 霊玉 ${s.reward.orbs * (s.ushi ? CONFIG.rewards.ushiMul : s.night ? CONFIG.rewards.nightMul : 1)}（はじめて落とすと2倍）`, p.x + 54, p.y + 108, { size: 17, color: '#bfeaff', maxW: 400 });
     // 出てくる人間（会ったことのない相手は影）
-    text(ctx, '出てくる人間', p.x + 24, p.y + 150, { size: 17, color: '#ffd35c' });
+    text(ctx, s.special ? '出てくる相手' : '出てくる人間', p.x + 24, p.y + 150, { size: 17, color: '#ffd35c' });
     const ids = [...new Set([...s.spawn.table.map((e) => e.id), ...(s.boss ? [s.boss] : [])])];
     ids.forEach((id, i) => {
       const e = ENEMY_BY_ID[id];

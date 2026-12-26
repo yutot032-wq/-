@@ -5,6 +5,7 @@ import { TRIALS } from '../data/trials.js';
 import { buildUnit } from '../js/state.js';
 import { CONFIG } from '../data/config.js';
 
+globalThis.__hour ??= Number((typeof process !== "undefined" && process.env.HOUR) || 12); // 検証は、端末の時刻に左右されないよう昼（12時）で回す。夜の二宮金次郎像は、夜を指定した戦闘で確かめる
 export function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 export const formAt = (level) => (level >= CONFIG.growth.form3Level + 4 ? 3 : level >= CONFIG.growth.form2Level ? 2 : 1);
 export const carAt = (level) => CONFIG.car.levels[Math.min(CONFIG.car.levels.length - 1, Math.floor(level / 8))];
@@ -229,14 +230,102 @@ export const SCENARIOS = {
     brute(b);
     if (b.bossActive() && b.boss.stun <= 0 && (b.boss.x < 520 || b.boss.hp < b.boss.maxHp * 0.5)) b.useItem('sonic');
   } },
+  // ---- 追加仕様06 ----
+  // 大型なし。5人が出たらお菓子で止めて、90秒以内に全員倒す
+  ojisan: { ids: ['jinmenken', 'kappa', 'zashiki', 'ittan', 'akachibi'], items: ['candy'], play(b) {
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0) b.useItem('candy');
+  } },
+  // 火力役なし。河童（回復の力）を当てる。半分までは少ない数で削り、半分を切る手前で数をそろえて一気に倒す
+  amanojaku: { ids: ['kappa', 'jinmenken', 'hanako', 'zashiki', 'kuchisake'], items: [], play(b) {
+    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+    if (b.allyCount('kappa') < 2) b.deploy('kappa');
+    const boss = b.bossActive() ? b.boss : null;
+    if (boss && boss.hp > boss.maxHp * 0.62) { if (b.allyCount() < 5) pick(b, ['hanako', 'kappa']); }
+    else pick(b, ['kuchisake', 'hanako', 'jinmenken', 'kappa']);
+  } },
+  // 昼: 遠距離なし。90秒までは「待て」で手下だけ受け、90秒を過ぎてから進んで倒す
+  kinjiro: { ids: ['kappa', 'jinmenken', 'kuchisake', 'tsuchinoko', 'turbo_baba'], items: ['flashlight'], play(b) {
+    if (b.time < 84) { b.order = 'hold'; if (b.allyCount('kappa') < 2) b.deploy('kappa'); if (b.allyCount() < 4) pick(b, ['tsuchinoko', 'jinmenken']); }
+    else { b.order = 'advance'; brute(b); }
+  } },
+  // 夜: 遠距離なし。走り回る像を懐中電灯で止めて、出てから60秒以内に倒す
+  'kinjiro@night': { trial: 'kinjiro', night: true, ids: ['kappa', 'jinmenken', 'kuchisake', 'tsuchinoko', 'turbo_baba'], items: ['flashlight'], play(b) {
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0) b.useItem('flashlight');
+  } },
+  // ドールを入れない。壁を2枚保って倒される数をおさえ、近づいたらポマード
+  suppai: { ids: ['kappa', 'suit_gaikotsu', 'hanako', 'zashiki', 'chupacabra'], items: ['pomade'], play(b) {
+    b.order = 'hold';
+    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+    if (b.allyCount('kappa') < 2) b.deploy('kappa');
+    if (b.allyCount('suit_gaikotsu') < 2) b.deploy('suit_gaikotsu');
+    if (b.energy > 300 || b.bossActive()) pick(b, ['hanako', 'chupacabra']);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 620) b.useItem('pomade');
+  } },
+  // ねぐらに触れない＝ずっと「待て」。花子さんの射程は土蜘蛛より長い。火を持つ筋肉ネコは、近づいてきたときに1体だけ出す。立ち止まっていれば巣にかからない
+  tsuchigumo: { ids: ['kappa', 'zashiki', 'hanako', 'kinniku_neko', 'suit_gaikotsu'], require: ['kinniku_neko'], items: [], play(b) {
+    b.order = 'hold';
+    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+    if (b.allyCount('kappa') < 2) b.deploy('kappa');
+    if (b.allyCount('hanako') < 2) b.deploy('hanako');
+    if (b.bossActive() && b.boss.x < 760 && !b.allyCount('kinniku_neko')) b.deploy('kinniku_neko');
+    if (b.energy > 380) b.deploy('suit_gaikotsu');
+  } },
+  // 倒されるのは1体まで。壁を厚くして、油あげで止めている間に削る。尾が5本になる前（出てから約2分）に倒す
+  kyubi: { ids: ['bigfoot', 'kappa', 'hanako', 'zashiki', 'nekoinu'], items: ['aburaage'], play(b) {
+    b.order = 'hold';
+    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+    if (!b.allyCount('bigfoot')) b.deploy('bigfoot');
+    if (b.allyCount('kappa') < 2) b.deploy('kappa');
+    if (b.energy > 320 || b.bossActive()) pick(b, ['nekoinu', 'hanako', 'bigfoot']);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 700) b.useItem('aburaage');
+  } },
+  // だれも倒されない。ビッグフットを壁に、後ろから撃つ。近づいたら音波装置で止める。120秒以内
+  gashadokuro: { ids: ['bigfoot', 'yeti', 'hanako', 'zashiki', 'nekoinu'], items: ['sonic'], play(b) {
+    b.order = 'hold';
+    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+    if (b.allyCount('bigfoot') < 2) b.deploy('bigfoot');
+    if (b.allyCount('yeti') < 2) b.deploy('yeti');
+    if (b.energy > 330 || b.bossActive()) pick(b, ['nekoinu', 'hanako']);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 720) b.useItem('sonic');
+  } },
+  // ネッシーと同じ手順: 「待て」でためる → 音波装置 → すぐカメラ → 頭を出している間だけ「進め」
+  kraken: { ids: ['kappa', 'zashiki', 'hanako', 'chupacabra', 'tsuchinoko'], items: ['sonic', 'camera'], play(b, s) {
+    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+    if (b.allyCount('kappa') < 2) b.deploy('kappa');
+    if (b.energy > 300) pick(b, ['hanako', 'chupacabra', 'tsuchinoko']);
+    const boss = b.boss;
+    if (!b.bossActive()) { b.order = 'hold'; return; }
+    if (boss.state === 'submerged') {
+      b.order = 'hold';
+      if (b.allyCount('hanako') >= 2) b.useItem('sonic');
+    } else {
+      if (!s.cam && boss.stateAge < 3.5) s.cam = b.useItem('camera');
+      b.order = boss.stateTimer > 2.5 ? 'advance' : 'hold';
+    }
+  } },
+  // 場には2体まで。削っておいて、残り少なくなったらカメラで正体を写し、解けている間に倒す
+  doppel: { ids: ['bigfoot', 'nekoinu', 'chupacabra', 'hanako', 'kappa'], items: ['camera'], play(b) {
+    if (b.allyCount() < 2) { if (!b.allyCount('bigfoot')) b.deploy('bigfoot'); else pick(b, ['nekoinu', 'chupacabra', 'hanako', 'kappa']); }
+    const boss = b.bossActive() ? b.boss : null;
+    if (boss && boss.state !== 'unmasked' && boss.hp < boss.maxHp * 0.32) b.useItem('camera');
+  } },
+  // 早撃ちに勝つ。壁を前に出して朧車に近づけない。近づいたらおとり人形
+  happy: { ids: ['bigfoot', 'kappa', 'kuchisake', 'chupacabra', 'nekoinu'], items: ['decoy'], play(b) {
+    if (b.choice) b.answerChoice(0);
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 760) b.useItem('decoy');
+  } },
 };
 
 function run(id, { levelAdd = 2, seed = 1, ids } = {}) {
   const sc = SCENARIOS[id];
-  const level = TRIALS[id].level + levelAdd;
-  const party = (ids || sc.ids).slice(0, 5).map((y) => buildUnit(y, { count: 1, level, form: formAt(level) }));
+  const tid = sc.trial || id; // 昼と夜で相手が変わる腕試しは、夜のぶんを別の手順として持つ
+  const level = TRIALS[tid].level + levelAdd;
+  const party = (ids || sc.ids).slice(0, 5).map((y) => buildUnit(y, { count: 1, level, form: formAt(level) }, !!sc.night));
   const b = new Battle({
-    mode: 'trial', stage: TRIALS[id], bossId: id, party, car: carAt(level),
+    mode: 'trial', stage: TRIALS[tid], bossId: tid, party, car: carAt(level), night: !!sc.night,
     items: sc.items.map((i) => ({ id: i, count: CONFIG.rules.itemCarry })), rng: seeded(seed), headless: true,
   });
   const s = {};
@@ -258,6 +347,6 @@ if (typeof process !== 'undefined' && process.argv[1] && process.argv[1].endsWit
       if (b.befriend) friends++;
       if (seed <= 4) outp.push(`${b.result || '時間切れ'}(${b.rules.map((r) => (r.status === 'ok' ? 'o' : 'x')).join('')})@${Math.round(b.time)}秒`);
     }
-    console.log(id.padEnd(11), `Lv${TRIALS[id].level + levelAdd}`.padEnd(5), `仲間化 ${friends}/10 `, outp.join(' '));
+    console.log(id.padEnd(11), `Lv${TRIALS[SCENARIOS[id].trial || id].level + levelAdd}`.padEnd(5), `仲間化 ${friends}/10 `, outp.join(' '));
   }
 }

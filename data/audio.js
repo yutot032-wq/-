@@ -40,10 +40,10 @@ export const SE_RULES = {
 export const ATTACK_SE_DEFAULT = 'melee_hit';
 export const ATTACK_SE = {
   // 霊力弾
-  hanako: 'ranged_spirit', zashiki: 'ranged_spirit', kagakusha: 'ranged_spirit', nekoinu: 'ranged_spirit', yumeotoko: 'ranged_spirit', yukionna: 'ranged_spirit', mega: 'ranged_spirit',
+  hanako: 'ranged_spirit', zashiki: 'ranged_spirit', kagakusha: 'ranged_spirit', nekoinu: 'ranged_spirit', yumeotoko: 'ranged_spirit', yukionna: 'ranged_spirit', mega: 'ranged_spirit', doppel: 'ranged_spirit',
   // 弓矢
-  ryoshi: 'ranged_arrow', kisha: 'ranged_arrow', doll: 'ranged_arrow',
+  ryoshi: 'ranged_arrow', kisha: 'ranged_arrow', doll: 'ranged_arrow', happy: 'ranged_arrow', tsuchigumo: 'ranged_arrow',
   // スラッシュ
-  kuchisake: 'melee_slash', ittan: 'melee_slash', chupacabra: 'melee_slash', ryoken: 'melee_slash', heishi: 'melee_slash', tengu: 'melee_slash', sky_fish: 'melee_slash',
+  kuchisake: 'melee_slash', ittan: 'melee_slash', chupacabra: 'melee_slash', ryoken: 'melee_slash', heishi: 'melee_slash', tengu: 'melee_slash', sky_fish: 'melee_slash', suppai: 'melee_slash', kyubi: 'melee_slash',
 };
 export const attackSe = (id) => ATTACK_SE[id] || ATTACK_SE_DEFAULT;

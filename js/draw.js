@@ -110,7 +110,8 @@ export function shinyCanvas(img, id, form) {
   const data = g.getImageData(0, 0, c.width, c.height);
   const d = data.data;
   const rotate = form >= 3 || def.rotate12;
-  const tint = (def.tint || []).includes(form); // 差し色の無い絵: 灰色の所に、うすく色をのせる
+  const tint = (def.tint || []).includes(form);
+  const darkBody = (def.dark || []).includes(form); // 差し色の無い絵: 灰色の所に、うすく色をのせる
   const toRgb = (nh, s, l) => {
     const cc = (1 - Math.abs(2 * l - 1)) * s;
     const x = cc * (1 - Math.abs(((nh / 60) % 2) - 1));
@@ -128,6 +129,7 @@ export function shinyCanvas(img, id, form) {
     if (s < 0.2 || dlt < 0.06 || l < 0.13 || l > 0.93) {
       // 白・灰色・黒は変えない。ただし差し色の無い絵は、中くらいの灰色（模様や影）に色をのせる
       if (tint && l > 0.3 && l < 0.84 && s < 0.2) [d[i], d[i + 1], d[i + 2]] = toRgb(def.hue, 0.42, l);
+      else if (darkBody && l < 0.13) [d[i], d[i + 1], d[i + 2]] = toRgb(def.hue, 0.55, 0.19); // 体がまっ黒な絵（ドッペルゲンガー）は、黒い所を暗い色に
       continue;
     }
     let h = max === r ? ((gr - b) / dlt) % 6 : max === gr ? (b - r) / dlt + 2 : (r - gr) / dlt + 4;
@@ -345,8 +347,50 @@ export function drawStars(ctx, n, max, x, y, size = 18, color = '#ffd35c') {
 // IDKを1体描く。(x, y) は体の中心、r は半径、facing は 1=右向き / -1=左向き。
 // form は形態番号。silhouette=true で黒塗り（未発見）。
 // 仮の絵の色の決まり: 第1・第2形態は白黒＋差し色1色。第3形態は多色＋光の縁取り。
-export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false, flash = 0, shiny = false, air = false, wide = false }) {
-  if (air && IDK_BY_ID[id]?.float) y -= r * IDK_BY_ID[id].float; // 空を飛ぶIDK（data/idk.js の float）は、戦闘と街で地面から浮かせる
+// 絵の一部を作り変えたもの（作り置き）。dark=黒っぽく（ドッペルゲンガーが化けている間）/ inv=色を反転（狂ったハッピー）
+const variantCache = new Map();
+function variantCanvas(img, key, kind) {
+  const ck = `${key}:${kind}`;
+  let c = variantCache.get(ck);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  if (kind === 'dark') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,10,30,0.74)'; g.fillRect(0, 0, c.width, c.height); }
+  else { g.globalCompositeOperation = 'difference'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0); }
+  variantCache.set(ck, c);
+  return c;
+}
+// 絵の中で、実際に描かれている範囲（透明でない所）。何人も並んだ絵（小さいおじさん）を1人ずつに切り分けるのに使う
+const boxCache = new Map();
+function contentBox(img, key) {
+  let b = boxCache.get(key);
+  if (b) return b;
+  const N = 96;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, N, N);
+  const d = g.getImageData(0, 0, N, N).data;
+  let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) if (d[(yy * N + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  if (x1 < 0) { x0 = y0 = 0; x1 = y1 = N - 1; }
+  b = { x: (x0 / N) * img.width, y: (y0 / N) * img.height, w: ((x1 - x0 + 1) / N) * img.width, h: ((y1 - y0 + 1) / N) * img.height };
+  boxCache.set(key, b);
+  return b;
+}
+// 地面から浮かせる高さ（半径に対する割合）。形態ごとに決まっていれば、それを使う（ハッピーは第3・第4形態だけ浮く）
+export function floatOf(id, form = 1) {
+  const def = IDK_BY_ID[id];
+  if (!def) return 0;
+  return def.forms?.[Math.min(form, def.forms.length) - 1]?.float ?? def.float ?? 0;
+}
+// crowd: [何人目, 全員の数] … 何人も並んだ絵から、1人ぶんだけを切り出して描く（戦闘の小さいおじさん）
+// dark … 黒っぽく描く（ドッペルゲンガーが化けている間）/ invert … 色を反転 / night … 夜の姿（二宮金次郎像は台座を隠す。data/idk.js の base）
+export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false, flash = 0, shiny = false, air = false, wide = false, crowd = null, dark: dk = false, invert = false, night = false }) {
+  if (air && floatOf(id, form)) y -= r * floatOf(id, form); // 空を飛ぶIDK（data/idk.js の float）は、戦闘と街で地面から浮かせる
   const art = IDK_BY_ID[id]?.art || id; // 絵のファイル名（ほかのIDKの絵を借りるときは data/idk.js の art）
   let img = getImage(`assets/idk/${art}_${form}.png`);
   let key = `${art}_${form}`;
@@ -356,10 +400,50 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
   }
   // 色違い: 色を変えた絵を使う（黒い影のときは、ふつうと同じ）
   if (img && shiny && !sil) { img = shinyCanvas(img, id, form); key += '_s'; }
+  if (img && invert && !sil) { img = variantCanvas(img, key, 'inv'); key += '_inv'; }
+  if (img && dk && !sil) { img = variantCanvas(img, key, 'dark'); key += '_dk'; }
   if (img) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(facing, 1);
+    // まっ黒な体（ドッペルゲンガー）は、外側に明るい光をまとわせる
+    if ((dk || IDK_BY_ID[id]?.glow) && !sil) { ctx.shadowColor = dk ? '#b8a8ff' : '#dfe8ff'; ctx.shadowBlur = Math.max(4, r * 0.4); }
+    if (crowd) {
+      const o = outlined(img, key, sil, {});
+      const cb = contentBox(img, key);
+      const top = Math.max(cb.y, cb.y + cb.h - img.height * 0.54); // 後ろの飾り（第4形態の金の輪）は入れず、人のいる高さだけ
+      const bx = { x: cb.x, y: top, w: cb.w, h: cb.y + cb.h - top };
+      const inPic = IDK_BY_ID[id]?.crowd?.[Math.min(form, 4) - 1] || crowd[1]; // 絵に並んでいる人数
+      const sw = bx.w / inPic;
+      const k = (r * 2.6 * 0.95) / bx.h;
+      const m = sw * 0.1; // となりの人と少し重なっているので、少しだけ広く切る
+      const sx = Math.max(0, bx.x + sw * (crowd[0] % inPic) - m + o.pad);
+      const cw = sw + m * 2;
+      const args = [sx, bx.y, cw, bx.h + o.pad * 2, (-cw * k) / 2, (-bx.h * k) / 2 - o.pad * k, cw * k, (bx.h + o.pad * 2) * k];
+      ctx.drawImage(o.canvas, ...args);
+      if (flash > 0) { ctx.globalAlpha *= Math.min(1, flash); ctx.drawImage(outlined(img, key, false, { white: true }).canvas, ...args); }
+      ctx.restore();
+      return;
+    }
+    // 何人も並んだ絵（小さいおじさん）を大きく見せる所では、絵の余白を切りつめて、足元をそろえて描く
+    if (wide && IDK_BY_ID[id]?.crowd) {
+      const o = outlined(img, key, sil, {});
+      const bx = contentBox(img, key);
+      const k = (r * 2.6 * 0.78) / bx.h;
+      const args = [bx.x, bx.y, bx.w + o.pad * 2, bx.h + o.pad * 2, (-bx.w * k) / 2 - o.pad * k, r * 1.3 - bx.h * k - o.pad * k, (bx.w + o.pad * 2) * k, (bx.h + o.pad * 2) * k];
+      ctx.drawImage(o.canvas, ...args);
+      if (flash > 0) { ctx.globalAlpha *= Math.min(1, flash); ctx.drawImage(outlined(img, key, false, { white: true }).canvas, ...args); }
+      ctx.restore();
+      return;
+    }
+    const base = night ? IDK_BY_ID[id]?.base : null; // 夜の二宮金次郎像: 台座を隠して、そのぶん下げる
+    if (base) {
+      const hh = r * 2.6;
+      ctx.translate(0, hh * base.drop);
+      ctx.beginPath();
+      ctx.rect(-hh, -hh, hh * 2, hh + hh * (base.cut - 0.5));
+      ctx.clip();
+    }
     // 暗い色の部分（毛・黒髪など）が暗い背景に沈まないよう、外側に細い白い縁取りを付けて描く
     const o = outlined(img, key, sil, { ghost: !!IDK_BY_ID[id]?.ghost });
     // 正方形の絵は、今までどおり一辺 2.6r。横長の絵は、ふつうは 2.6r の枠に収める（一覧の小さいマス用）。

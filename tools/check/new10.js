@@ -19,7 +19,7 @@ export default async function({g,ui,frames,tap,at,q,log,stop}){
   const st=g.state; st.town.bought=6; st.orbs=99999; st.battleTip=true; st.settings.townView=q.get('view')||'2d'; st.requests={day:'',made:0,orbs:0,nextAt:Infinity,list:[]};
   const form=Number(q.get('form')||1);
   log('IDK '+IDKS.length+'体（壁'+IDKS.filter(y=>y.role==='wall').length+' 速攻'+IDKS.filter(y=>y.role==='fast').length+' 火力'+IDKS.filter(y=>y.role==='power').length+' 遠距離'+IDKS.filter(y=>y.role==='ranged').length+'）');
-  if(IDKS.length!==25) throw new Error('25体でない');
+  if(IDKS.length<25) throw new Error('25体より少ない');
   for(const id of NEW){
     const y=IDK_BY_ID[id];
     const miss=[...y.likes.filter(f=>!FURNITURE_BY_ID[f]), ...(ITEM_BY_ID[y.food]?[]:[y.food]), ...(BUILDINGS.some(b=>(b.products||[]).includes(y.food))?[]:['作る店']), ...(TRIALS[id]?[]:['trial']), ...(IDK_LINES[id]&&IDK_LINES[id].chat.length===2?[]:['lines']), ...(REQUEST_LINES[id]?[]:['request']), ...(LORE[id]?[]:['lore']), ...(SHINY.colors[id]?[]:['shiny']), ...(y.forms.length===4?[]:['forms']), ...(isFriend(id,y.friend)?[]:['friend'])];

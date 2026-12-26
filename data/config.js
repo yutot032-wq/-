@@ -51,6 +51,12 @@ export const CONFIG = {
     haste: { weak: 0.15, strong: 0.3, duration: 5, gap: 5 },
     // 超ダメージ: 確率で出る大きな一撃（確率は能力ごと）。ふつうの mul 倍、ボスには bossMul 倍まで
     crit: { mul: 3, bossMul: 2 },
+    // ---- 追加仕様06（戦い方そのものが違う10体）。効果は今までの7種類の範囲内 ----
+    statueOffset: 150, // 昼の二宮金次郎像が立つ場所（朧車の中心から）
+    contraryWeak: { seconds: 3, mul: 0.75, speedShare: 0.5 }, // 天邪鬼: 回復を受けたあと seconds 秒は mul 倍に弱る。攻撃の速さは、攻撃力の上がり幅の speedShare ぶんだけ上がる
+    pairs: [{ ids: ['suppai', 'doll'], rate: 1.1 }], // いっしょに場にいると、攻撃が少し速くなる組（加速とは別枠。重ならない）
+    mimicShape: ['projectile', 'remoteHand', 'splashRadius', 'multiTarget'], // ドッペルゲンガーがまねる「攻撃の形」
+    mimicNumeric: ['rampUp', 'echoHit', 'echoCount', 'splashEcho', 'bonusVsRole', 'fullHpHaste', 'pierce', 'pierceAll', 'takenMul', 'harden', 'everyN', 'dash'], // 第4形態がまねる、数値だけの固有能力（特殊効果を含まないもの）
     itemCooldown: 10, // 道具は種類ごとに、使ったあとこの秒数は使えない
     itemCarry: 3, // 1回の戦闘で使える、道具1種類あたりの個数
     enrageAfter: 300, // この秒数を過ぎると敵が大幅に強化される
@@ -193,3 +199,9 @@ export const BUDGET = {
     dive: 0.3, freeze: 0.3, freezeBonus: 0.15, knockRadius: 0.15, everyN: 0.2, takenMul: 0.2, intervalMul: 0.2, speedMul: 0.05,
   },
 };
+
+// 夜（18時〜6時）か。端末の時刻で決まる（二宮金次郎像）。検証や確認では globalThis.__hour で時刻を決められる
+export function isNight(date = new Date()) {
+  const h = globalThis.__hour ?? date.getHours();
+  return h >= 18 || h < 6;
+}

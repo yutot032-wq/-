@@ -9,7 +9,7 @@ import { BUILDING_BY_ID, shopOfItem } from '../data/buildings.js';
 import { FURNITURE, FURNITURE_BY_ID } from '../data/furniture.js';
 import { REQUEST, REQUEST_LINES, fill } from '../data/text.js';
 import { addEvidence, addItem, bump } from './state.js';
-import { friendsOf, furnitureOf, giftBlock, homeOf, jobOf, roomOf } from './townLogic.js';
+import { foodOf, friendsOf, furnitureOf, giftBlock, homeOf, jobOf, roomOf } from './townLogic.js';
 import { currentChapter, rollEvidence } from './progress.js';
 import { dayKey } from './daily.js';
 import { cityStage, giftCost } from './city.js';
@@ -37,7 +37,7 @@ function makeRequest(state, id, now, rng) {
   for (const kind of kinds) {
     if (kind === 'item') {
       const tools = ITEMS.filter((it) => it.tool && made.has(it.id)).map((it) => it.id);
-      const what = made.has(def.food) && (rng() < 0.65 || !tools.length) ? def.food : tools.length ? pickOne(tools, rng) : null;
+      const what = made.has(foodOf(state, id)) && (rng() < 0.65 || !tools.length) ? foodOf(state, id) : tools.length ? pickOne(tools, rng) : null;
       if (what) {
         // 街の段階ごとのおねがいの文（data/cityText.js）があれば、ときどきそれを使う
         const lv = cityStage(state);

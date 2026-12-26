@@ -6,6 +6,7 @@
 //   第3・第4形態 … 全体の色合いを変える（色相を shift 度まわす）
 //   変えないもの  … 白・灰色・黒（輪郭線）と、肌の色（noSkin: true のIDKは、肌の色の除外をしない。毛の色が肌色に近いため）
 //   tint: [形態] … その形態の絵には差し色が無い（白と灰色だけ）ので、灰色の模様や影に、うすく色をのせる
+//   dark: [形態] … その形態の絵は体がまっ黒（ドッペルゲンガー）。黒い所を、hue の暗い色に置きかえる
 // hue は色相（0=赤 / 30=橙 / 60=黄 / 120=緑 / 180=水色 / 210=青 / 270=青紫）。ピンクやマゼンタ（285〜345）に寄らない色をえらんである。
 // name は、その色違いの色の呼び名（図鑑に出す）。
 export const SHINY = {
@@ -37,6 +38,17 @@ export const SHINY = {
     tengu: { hue: 220, shift: 150, name: '青' },
     mothman: { hue: 120, shift: 140, name: '緑' },
     mega: { hue: 15, shift: 160, name: '朱' },
+    // 追加仕様06の10体
+    ojisan: { hue: 5, shift: 150, name: '赤' }, // ジャージの青 → 赤
+    amanojaku: { hue: 270, shift: 160, tint: [1, 2], name: '青紫' }, // 肌の緑（くすんでいて差し色に数えられないので、色をのせる）→ 青紫
+    kinjiro: { hue: 25, shift: 200, tint: [1, 2], name: '赤銅' }, // 石の灰色に、赤銅色をのせる
+    suppai: { hue: 5, shift: 150, noSkin: true, name: '朱' }, // 木の茶色（肌色に近いので、除外しない）→ 朱塗り
+    tsuchigumo: { hue: 200, shift: 150, name: '水色' }, // 足の縞の黄土色 → 水色
+    kyubi: { hue: 210, shift: 180, noSkin: true, name: '青' }, // 耳と尾の橙（肌色に近いので、除外しない）→ 青
+    gashadokuro: { hue: 270, shift: 150, tint: [1, 2], name: '紫' }, // 骨の影に、紫をのせる
+    kraken: { hue: 15, shift: 190, name: '赤茶' }, // 触手の青緑 → 赤茶
+    doppel: { hue: 270, shift: 150, tint: [1, 2, 4], dark: [1, 2, 4], name: '紫' }, // まっ黒な体 → 暗い紫
+    happy: { hue: 210, shift: 150, name: '青' }, // スカーフの赤 → 青
   },
 };
 

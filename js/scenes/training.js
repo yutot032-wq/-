@@ -2,6 +2,8 @@ import { FULL, W } from '../screen.js';
 // 育成: 霊玉でレベルを上げる、好物をあげる、形態の解放、朧車の強化。
 import { shopOfItem } from '../../data/buildings.js';
 import { CONFIG, levelCost } from '../../data/config.js';
+import { STAGE_BY_ID } from '../../data/stages.js';
+import { foodOf } from '../townLogic.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
@@ -41,7 +43,7 @@ export class TrainingScene {
   feed(id) {
     const st = this.game.state;
     const o = st.idk[id];
-    const food = IDK_BY_ID[id].food;
+    const food = foodOf(st, id);
     if (o.level >= G.maxLevel || (st.items[food] || 0) < G.foodPerLevel) return;
     addItem(st, food, -G.foodPerLevel);
     o.level++;
@@ -55,11 +57,12 @@ export class TrainingScene {
     if (!chk.ok) return;
     const def = IDK_BY_ID[id];
     const o = st.idk[id];
+    if (chk.next === 4 && def.forms[3].evolveBy) { this.doEvolve(id); return; } // 特別ステージで進化するIDKは、何も失わないので確認なし
     if (chk.next === 4) { this.evo = { id, step: 1 }; this.game.sfx('tap'); return; } // 存在進化は取り消せないので、確認を2回はさむ
     if (chk.next === 3) {
       const req = def.forms[2].require;
       for (const [ev, n] of Object.entries(req.evidence)) addEvidence(st, ev, -n);
-      addItem(st, def.food, -req.food);
+      addItem(st, foodOf(st, id), -req.food);
     }
     o.form = chk.next;
     this.flash = 1.6;
@@ -193,12 +196,17 @@ export class TrainingScene {
       // 形態に応じて、キャラクターの色で染める（えらんでいる仲間は黄色のふち。第4形態は金色のふちなので、外側に白いふちを足す）
       tintPanel(ctx, r, { id, form: o.form, shiny: !!o.shinyOn, fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)', t: this.t || 0 });
       if (o.form >= 4 && this.focus === id) panel(ctx, { x: r.x - 3, y: r.y - 3, w: r.w + 6, h: r.h + 6 }, { fill: 'rgba(0,0,0,0)', stroke: '#ffffff', radius: 14 });
-      const ir = Math.min(cols === 3 ? 22 : 30, r.h * 0.34);
+      const ir = Math.min(cols === 3 ? 22 : 30, r.h * (rowH < 52 ? 0.42 : 0.34));
       const tx = cols === 3 ? r.x + 54 : r.x + 88;
       drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: idkName(st, id), color: d.color, x: cols === 3 ? r.x + 28 : r.x + 46, y: r.y + r.h / 2, r: ir });
+      if (rowH < 52) { // 35体ぶんの細い行: 名前と Lv を、つめて2行に
+        text(ctx, d.name, tx - 8, r.y + r.h / 2 - 8, { size: 12, maxW: r.x + r.w - tx + 4, outline: o.form >= 3 });
+        text(ctx, `Lv${o.level}${o.count > 1 ? ` ×${o.count}` : ''}`, tx - 8, r.y + r.h / 2 + 8, { size: 12, color: o.form >= 3 ? '#d6f3ff' : '#9fe0ff', outline: o.form >= 3 });
+      } else {
       text(ctx, d.name, tx, r.y + (tight ? 22 : 28), { size: cols === 3 ? 13 : 16, maxW: r.x + r.w - tx - 4, outline: o.form >= 3 });
       text(ctx, `Lv${o.level}`, tx, r.y + (tight ? 48 : 56), { size: cols === 3 ? 16 : tight ? 18 : 20, color: o.form >= 3 ? '#d6f3ff' : '#9fe0ff', outline: o.form >= 3 });
       if (o.count > 1) text(ctx, `×${o.count}`, tight ? r.x + r.w - 40 : tx, r.y + (tight ? 48 : 80), { size: 14, color: '#c9c0da', bold: false });
+      }
       if (formCheck(st, id).ok) drawBadge(ctx, r.x + r.w - 8, r.y + 8);
       ui.hit(r, () => { this.focus = id; }, `育成:${id}`);
     });
@@ -240,15 +248,18 @@ export class TrainingScene {
     if (o.form < 4 && def.forms[3]) {
       const bx = p.x + 30;
       const need = Math.max(0, G.form4Need - spareCount(o));
+      const by = def.forms[3].evolveBy; // 特別ステージで進化するIDK
+      const byDone = by && !!(st.invasion.special || {})[by.stage];
       text(ctx, o.form < 3 ? '存在進化まで（まず真の姿に）' : '存在進化まで', bx, p.y + 240, { size: 13, color: '#ffd35c' });
       text(ctx, `レベル ${Math.min(o.level, G.form4Level)} / ${G.form4Level}`, bx, p.y + 259, { size: 13, bold: false, color: o.level >= G.form4Level ? '#6fd08c' : '#f4efe6' });
       drawBar(ctx, bx + 104, p.y + 254, 110, 8, o.level / G.form4Level, '#6fc3e8');
-      text(ctx, need ? `同じ仲間 あと${need}体` : '同じ仲間 そろった', bx, p.y + 277, { size: 13, bold: false, color: need ? '#f4efe6' : '#6fd08c' });
-      drawBar(ctx, bx + 104, p.y + 272, 110, 8, spareCount(o) / G.form4Need, '#ffd35c');
+      if (by) text(ctx, `「${STAGE_BY_ID[by.stage].name}」 ${byDone ? '落とした' : 'まだ'}`, bx, p.y + 277, { size: 13, bold: false, color: byDone ? '#6fd08c' : '#f4efe6', maxW: 216 });
+      else text(ctx, need ? `同じ仲間 あと${need}体` : '同じ仲間 そろった', bx, p.y + 277, { size: 13, bold: false, color: need ? '#f4efe6' : '#6fd08c' });
+      if (!by) drawBar(ctx, bx + 104, p.y + 272, 110, 8, spareCount(o) / G.form4Need, '#ffd35c');
     }
     text(ctx, u.name, p.x + 260, p.y + 44, { size: 30, maxW: 530 });
     drawRoleLabel(ctx, def.role, p.x + 260, p.y + 84, 18);
-    text(ctx, `第${o.form}形態${o.form >= 4 ? `（存在進化）　取り込んだ仲間のぶん 能力+${Math.round(G.dupBonus * G.dupMax * 100)}%` : o.count > 1 ? `　重なり ${o.count}体（能力+${Math.round(G.dupBonus * Math.min(G.dupMax, o.count - 1) * 100)}%）` : ''}`, p.x + 380, p.y + 84, { size: 16, bold: false, color: '#c9c0da' });
+    text(ctx, `第${o.form}形態${o.form >= 4 ? `（存在進化）${def.forms[3].evolveBy ? '' : `　取り込んだ仲間のぶん 能力+${Math.round(G.dupBonus * G.dupMax * 100)}%`}` : o.count > 1 ? `　重なり ${o.count}体（能力+${Math.round(G.dupBonus * Math.min(G.dupMax, o.count - 1) * 100)}%）` : ''}`, p.x + 380, p.y + 84, { size: 16, bold: false, color: '#c9c0da' });
     text(ctx, `レベル ${o.level} / ${G.maxLevel}`, p.x + 260, p.y + 126, { size: 26, color: '#9fe0ff' });
     text(ctx, `体力 ${u.hp}　攻撃 ${u.atk}`, p.x + 260, p.y + 166, { size: 22 });
     text(ctx, `霊力 ${u.cost}　再出撃 ${u.redeploy}秒　攻撃間隔 ${u.interval}秒`, p.x + 260, p.y + 198, { size: 17, bold: false, color: '#c9c0da' });
@@ -265,10 +276,11 @@ export class TrainingScene {
     const maxed = o.level >= G.maxLevel;
     ui.button(ctx, { x: p.x + 30, y: p.y + 290, w: 370, h: 72 }, maxed ? 'レベルは最大' : `レベルを上げる（霊玉${cost}）`, () => this.levelUp(id), { size: 22, fill: '#2b5b78', enabled: !maxed && st.orbs >= cost, id: 'レベルを上げる' });
     // 好物をあげる
-    const food = ITEM_BY_ID[def.food];
-    const have = st.items[def.food] || 0;
+    const foodId = foodOf(st, id); // ドッペルゲンガーは、同居人と同じ好物
+    const food = ITEM_BY_ID[foodId];
+    const have = st.items[foodId] || 0;
     ui.button(ctx, { x: p.x + 416, y: p.y + 290, w: 370, h: 72 }, `好物をあげる（${food.name}×${G.foodPerLevel}）`, () => this.feed(id), { size: 20, fill: '#5a6a3a', enabled: !maxed && have >= G.foodPerLevel, id: '好物をあげる' });
-    drawItem(ctx, def.food, p.x + 440, p.y + 392, 16);
+    drawItem(ctx, foodId, p.x + 440, p.y + 392, 16);
     text(ctx, `${food.name}: ${have}個　あげると霊玉なしでレベル+1（${shopOfItem(food.id) ? `街の${shopOfItem(food.id).name}で作れる` : '街の店で作れる'}）`, p.x + 464, p.y + 392, { size: 14, bold: false, color: '#c9c0da', maxW: 330 });
 
     // 形態の解放
@@ -288,14 +300,21 @@ export class TrainingScene {
       };
       Object.entries(f3.require.evidence).forEach(([ev, n], i) => need(EVIDENCE_BY_ID[ev].name, st.evidence[ev] || 0, n, ev, q.x + 20 + i * 180, q.y + 96));
       text(ctx, `Lv ${o.level}/${G.form3Level}`, q.x + 20, q.y + 128, { size: 15, color: o.level >= G.form3Level ? '#6fd08c' : '#ff9a8a' });
-      need(food.name, have, f3.require.food, def.food, q.x + 110, q.y + 128);
+      need(food.name, have, f3.require.food, foodId, q.x + 110, q.y + 128);
       text(ctx, '証拠は、調査・腕試し・侵攻（とくに研究所）で取り返せる', q.x + 20, q.y + 162, { size: 13, bold: false, color: '#c9c0da', maxW: q.w - 340 });
     } else if (o.form === 3 && def.forms[3]) {
       const f4 = def.forms[3];
       text(ctx, `存在進化「${f4.name}」: ${f4.abilityText}（体力・攻撃 ×${G.form4Mul}）`, q.x + 20, q.y + 60, { size: 16, bold: false, maxW: q.w - 40 });
       text(ctx, `Lv ${o.level}/${G.form4Level}`, q.x + 20, q.y + 96, { size: 16, color: o.level >= G.form4Level ? '#6fd08c' : '#ff9a8a' });
+      const by = f4.evolveBy;
+      const byDone = by && !!(st.invasion.special || {})[by.stage];
+      if (by) {
+        text(ctx, `特別ステージ「${STAGE_BY_ID[by.stage].name}」 ${byDone ? '落とした' : 'まだ落としていない'}（同じ仲間は要らない）`, q.x + 130, q.y + 96, { size: 16, color: byDone ? '#6fd08c' : '#ff9a8a', maxW: q.w - 160 });
+        text(ctx, '特別ステージは、第5章を落とすと「人間を攻める」の地図に出る。何度でも挑める', q.x + 20, q.y + 132, { size: 13, bold: false, color: '#c9c0da', maxW: q.w - 340 });
+      } else {
       text(ctx, `同じ仲間 ${spareCount(o)}/${G.form4Need}体（本人とは別に。進化で消える）`, q.x + 130, q.y + 96, { size: 16, color: spareCount(o) >= G.form4Need ? '#6fd08c' : '#ff9a8a', maxW: q.w - 160 });
       text(ctx, '同じ仲間は、腕試しでルール3つを守って勝つたびに1体増える', q.x + 20, q.y + 132, { size: 13, bold: false, color: '#c9c0da', maxW: q.w - 340 });
+      }
     } else {
       text(ctx, o.form >= 4 ? `うわさではなくなった姿。${formDef(def, 4).look}。` : `これが真の姿。${def.forms[2].look}。`, q.x + 20, q.y + 66, { size: 18, bold: false, maxW: q.w - 40 });
     }

@@ -40,7 +40,7 @@ export default async function({g,ui,frames,tap,at,log,q}){
       at('choice'); const n=Number(q.get('ans')||2); tap(OPENING_CHOICE.kuchisake.options[n]); frames(20);
       if(g.scene.speech?.text!==OPENING_CHOICE.kuchisake.replies[n]) throw new Error('問いかけへの返事が出ない');
       log('問いかけ「'+OPENING_CHOICE.kuchisake.options[n]+'」→ 作法 '+g.scene.battle.rules[2].status); at('reply'+n);
-    } else if(g.scene.battle.choice){ /* 雪女: 登場の台詞が、そのまま問いかけ */ const c=g.scene.battle.choice; if(c.question!==OPENING_CHOICE[y.id].question) throw new Error('問いかけがちがう: '+y.id); tap(c.options[0]); frames(20); if(g.scene.speech?.text!==c.replies[0]) throw new Error('問いかけへの返事が出ない: '+y.id); log(y.name+' 問いかけ「'+c.options[0]+'」→ 作法 '+g.scene.battle.rules[2].status);
+    } else if(g.scene.battle.choice&&g.scene.battle.choice.duel){ /* ハッピー: 問いかけのかわりに早撃ち勝負 */ g.scene.battle.answerChoice(0); g.scene.duel=null; frames(5); } else if(g.scene.battle.choice){ /* 雪女: 登場の台詞が、そのまま問いかけ */ const c=g.scene.battle.choice; if(c.question!==OPENING_CHOICE[y.id].question) throw new Error('問いかけがちがう: '+y.id); tap(c.options[0]); frames(20); if(g.scene.speech?.text!==c.replies[0]) throw new Error('問いかけへの返事が出ない: '+y.id); log(y.name+' 問いかけ「'+c.options[0]+'」→ 作法 '+g.scene.battle.rules[2].status);
     } else { if(g.scene.speech?.text!==IDK_LINES[y.id].enter) throw new Error('登場の台詞が出ない: '+y.id); at('enter-'+y.id); }
   }
   log('登場の台詞 OK');

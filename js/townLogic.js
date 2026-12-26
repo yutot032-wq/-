@@ -160,9 +160,21 @@ const inRange = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 // いまの街の段階（0=隠れ里 … 4=大都市）。townFacts が入れ直す。段階が上がるほど、勤務の終わりが延びる（data/city.js の life.extraHours）
 let cityLevel = 0;
 export const cityLevelNow = () => cityLevel;
+// 同じ家の住人1体と、同じ時間割・同じ好物になるIDK（ドッペルゲンガー。data/idk.js の copyLife）。ひとり暮らしのときは、自分の時間割（昼型）
+const COPY = {}; // id → まねている同居人の id（townFacts が入れ直す）
+export function copyMateOf(state, id) {
+  if (!IDK_BY_ID[id].copyLife) return null;
+  const home = state.town.cells.find((c) => c.residents && c.residents.some((r) => r.id === id));
+  const mate = home && home.residents.find((r) => r.id !== id && !IDK_BY_ID[r.id].copyLife);
+  return mate ? mate.id : null;
+}
+const srcOf = (id) => COPY[id] || id;
+export const lifeOf = (id) => IDK_BY_ID[srcOf(id)].life;
+export const foodOf = (state, id) => IDK_BY_ID[copyMateOf(state, id) || id].food;
 // 食事の時刻（いちばん長い勤務のまんなか）
 const mealCache = {};
-export function mealHour(id) {
+export function mealHour(who) {
+  const id = srcOf(who);
   if (mealCache[id] != null) return mealCache[id];
   const blocks = IDK_BY_ID[id].life.work;
   const len = ([a, b]) => (b - a + 24) % 24;
@@ -170,10 +182,10 @@ export function mealHour(id) {
   return (mealCache[id] = (a + Math.floor(len([a, b]) / 2)) % 24);
 }
 export function holidayText(id) {
-  return IDK_BY_ID[id].life.holidays.map((d) => WEEKDAYS[d]).join('・');
+  return lifeOf(id).holidays.map((d) => WEEKDAYS[d]).join('・');
 }
 export function lifeText(id) {
-  const l = IDK_BY_ID[id].life;
+  const l = lifeOf(id);
   const t = (h) => `${h}時`;
   return `起床${t(l.wake)}・勤務${l.work.map(([a, b]) => `${a}〜${b}時`).join('と')}・食事${t(mealHour(id))}・就寝${t(l.sleep)}${l.nap ? `・昼寝${l.nap.map(([a, b]) => `${a}〜${b}時`).join('')}` : ''}`;
 }
@@ -181,7 +193,7 @@ export function lifeText(id) {
 // hasJob が false なら、勤務の時間も自由時間（食事はする）。休日は働かない。
 // noOvertime が true なら、延びた営業時間（残業）を数えない（生産の計算用。残業しても、品物は増えない）
 export function activityAt(id, hasJob, date = new Date(), noOvertime = false) {
-  const l = IDK_BY_ID[id].life;
+  const l = lifeOf(id);
   const h = date.getHours() + date.getMinutes() / 60;
   if (!inRange(h, [l.wake, l.sleep])) return 'sleep';
   if (l.nap && l.nap.some((n) => inRange(h, n))) return 'sleep';
@@ -290,6 +302,7 @@ function nearest(cells, from) {
 }
 // 街のようすをまとめたもの（何度も数えないよう、1回作って使い回す）
 export function townFacts(state) {
+  for (const y of IDKS) if (y.copyLife) COPY[y.id] = copyMateOf(state, y.id);
   const cells = state.town.cells;
   const homeBy = {}; // IDKのid → 住んでいる家
   const jobBy = {}; // IDKのid → 働いている店

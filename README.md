@@ -254,3 +254,14 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - **腕試し**: `data/trials.js` の末尾の10件。新しい判定は `killAfterItem`（道具を使ってから時間内に倒す）。モスマンは「飛ぶ」（`submerge` に `air: true`）、雪女は答えごとにボスの様子が変わる（`openingChoice.effects`）。
 - **好物と家具**: 好物10個（`data/items.js`、絵は `tools/art/items2.mjs`）、家具49個（`data/furniture.js`、絵は `tools/art/furniture3.mjs`）。雪女の冷蔵庫は、前からあるもの。
 - **確認**: `tools/check.sh new10.js`（画面）、`node tools/new10test.mjs`（足止め＋鈍足のハメ、加速の編成、超ダメージとボス、1種類だけで勝てるか）。
+
+## 戦い方そのものが違う10体（追加仕様06）
+
+小さいおじさん・天邪鬼・二宮金次郎像・すっぱい・土蜘蛛・九尾の狐・がしゃどくろ・クラーケン・ドッペルゲンガー・ハッピー。あわせて35体。特殊効果は今までの7種類のままで、戦い方の形だけを足した。
+
+- データ: `data/idk.js` の末尾（能力は `ability`。組で出る `squad`／あべこべ `contrary`／像 `statue`・`statueStep`／パンチ `flurry`／巣 `web`／尾 `tails`／大きくなる `grow`／穴の中 `hidden`・`lift`／化ける `mimic`／倒れるときの一撃 `lastShot`）。仕組みは `js/battle.js` の「追加仕様06の仕組み」、強さの決まりは `data/config.js` の `rules`（`pairs`＝すっぱいとドール、`mimicShape`・`mimicNumeric`＝まねる範囲 など）。
+- 昼と夜: 二宮金次郎像は、端末の時刻（6〜18時が昼）で別のキャラになる（`data/idk.js` の `night`、`data/config.js` の `isNight`）。腕試しの相手とルールも変わる（`data/trials.js` の `night` と、ルールの `when`）。強さの補正は昼と夜で別（`data/fit.js` の `kinjiro` と `kinjiro@night`）。検証は昼（12時）に固定して回し、夜は夜を指定した戦闘で確かめる。
+- 特別ステージ: `data/stages.js` の `SPECIAL_STAGES`（いまは「狂った荒野」1つ。第5章を落とすと昼の地図に出る）。落とした記録は `state.invasion.special`。ステージで進化するIDKは `data/idk.js` の `forms[3].evolveBy: { stage }` と書くだけで、ほかのIDKにも付けられる（同じ仲間20体は要らず、レベル40とそのステージのクリアで進化）。ボスは `data/enemies.js` の `SPECIAL_ENEMIES`（`idkArt` でIDKの絵を借りる。`invert` で色を反転）。
+- 表示: 小さいおじさんは絵（5人）を1人ずつに切り分けて描く（`data/idk.js` の `crowd`）。クラーケンは穴を朧車の足もとに、触手を敵の足元にコードで描く。ドッペルゲンガーは化けている間、相手の絵を黒っぽくして光をまとわせる。二宮金次郎像は夜だけ台座を隠す（`base`）。天邪鬼の第3・第4形態は左右に揺れて歩く（`sway`）。ハッピーは第3・第4形態だけ浮く（形態ごとの `float`）。
+- 街: ドッペルゲンガーは同じ家の住人1体と同じ時間割・同じ好物になる（`copyLife`。`js/townLogic.js` の `lifeOf`・`foodOf`）。
+- 確認: `node tools/new06test.mjs`（10体の仕組み）、`node tools/new06test.mjs --special`（仕様書「特に確かめること」6つ）、`node tools/wildtest.mjs`（特別ステージの難しさ）、`tools/check.sh new06.js`（画面。`&h=22` で夜）。

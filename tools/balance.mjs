@@ -52,11 +52,16 @@ const TARGETS = [
     const chapter = Math.min(5, Math.max(1, IDK_BY_ID[id].rumorChapter || 2));
     return { kind: 'trial', id, name: `腕試し ${IDK_BY_ID[id].name}`, stage: t, level: t.level, chapter, goal: GOALS.trial, party: null };
   }),
+  // 昼と夜で相手が変わる腕試し（二宮金次郎像）は、夜のぶんも1件として合わせる（夜は味方の二宮金次郎像も夜の姿になる）
+  ...Object.entries(TRIALS).filter(([, t]) => t.night).map(([id, t]) => {
+    const chapter = Math.min(5, Math.max(1, IDK_BY_ID[id].rumorChapter || 2));
+    return { kind: 'trial', id, night: true, fitKey: t.night.nightKey, name: `腕試し ${IDK_BY_ID[id].name}（夜）`, stage: t, level: t.level, chapter, goal: GOALS.trial, party: null };
+  }),
 ];
 // その章までに仲間にできるIDK
 const poolAt = (chapter) => IDKS.filter((y) => Math.min(5, y.rumorChapter) <= chapter).map((y) => y.id); // 第5章のあとに出るIDK（6）は、検証では第5章の仲間として数える
-function unitsOf(ids, level) {
-  return ids.map((id) => buildUnit(id, { count: 1, level: Math.min(CONFIG.growth.maxLevel, level), form: formAt(level) }));
+function unitsOf(ids, level, night = false) {
+  return ids.map((id) => buildUnit(id, { count: 1, level: Math.min(CONFIG.growth.maxLevel, level), form: formAt(level) }, night));
 }
 function randomParty(rng, pool) {
   const max = Math.min(CONFIG.partyMax, pool.length);
@@ -71,7 +76,7 @@ function simulate(target, ids, seed, { power, idle = false, levelAdd = 0 } = {})
   const level = target.level + levelAdd;
   const b = new Battle({
     mode: target.kind, stage, bossId: target.kind === 'trial' ? target.id : null,
-    party: unitsOf(ids, level), items: [], car: carAt(level), rng, power, headless: true,
+    party: unitsOf(ids, level, !!target.night), items: [], car: carAt(level), rng, power, headless: true, night: !!target.night,
   });
   let n = 0;
   while (!b.result && b.time < 480 && n < 8000) {
@@ -107,7 +112,7 @@ function fitTarget(target, n) {
   return Math.round(Math.sqrt(lo * hi) * 100) / 100;
 }
 function setFit(target, v) {
-  (target.kind === 'trial' ? FIT.trial : FIT.stage)[target.id] = v;
+  (target.kind === 'trial' ? FIT.trial : FIT.stage)[target.fitKey || target.id] = v;
 }
 // IDKごとの採用時勝率。目標の勝率がステージごとに違うので、「目標との差」で比べる。
 function pickRates(n, extra = null) {

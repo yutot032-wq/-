@@ -62,4 +62,11 @@ export const HUMANS = [
     desc: '最初に裏切った者の末裔。体力が減ると、遠距離型 → 耐久型 → 近距離型 と戦い方を変える。' },
 ];
 export const HUMAN_BY_ID = Object.fromEntries(HUMANS.map((h) => [h.id, h]));
-export const ENEMY_BY_ID = { ...MINIONS, ...HUMAN_BY_ID };
+// 特別ステージのボス（人間ではない。図鑑の「人間」には載らない）。idkArt … IDKの絵を借りて描く（invert: true は色を反転）
+export const SPECIAL_ENEMIES = {
+  // 狂ったハッピー: 第3形態の姿（羽の生えた骨の馬）で、色が反転している。空から2発ずつ撃ち、影の手下を呼ぶ
+  boss_mad_happy: { id: 'boss_mad_happy', name: '狂ったハッピー', role: 'ranged', boss: true, type: '早撃ち型', hp: 2600, atk: 22, interval: 1.2, range: 'far', speed: 'verySlow', size: 'large', color: '#3a70c8',
+    idkArt: { id: 'happy', form: 3, invert: true }, ability: { projectile: true, echoHit: 1 }, summon: { every: 13, ids: ['kage_dash', 'kage_shot', 'kage_mid'] },
+    desc: '色の反転したハッピー。空から2発ずつ撃ち、影の手下を呼ぶ。' },
+};
+export const ENEMY_BY_ID = { ...MINIONS, ...HUMAN_BY_ID, ...SPECIAL_ENEMIES };

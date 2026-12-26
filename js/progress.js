@@ -202,7 +202,7 @@ export function applyTrialResult(state, battle, rumor) {
 // 侵攻（と待ち伏せ）の結果
 export function applyInvasionResult(state, battle, stage) {
   const win = battle.result === 'win';
-  const book = stage.ushi ? (state.invasion.ushi ||= {}) : stage.night ? state.invasion.night : state.invasion.cleared;
+  const book = stage.special ? (state.invasion.special ||= {}) : stage.ushi ? (state.invasion.ushi ||= {}) : stage.night ? state.invasion.night : state.invasion.cleared;
   const key = stage.baseId || stage.id;
   const first = win && !stage.ambush && !book[key];
   const wasAll = allCleared(state);

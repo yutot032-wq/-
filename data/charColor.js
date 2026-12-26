@@ -29,4 +29,14 @@ export const CHAR_COLOR = {
   tengu: '#e52c2a', // 顔の赤
   mothman: '#e21e1e', // 目の赤
   mega: '#44adf0', // 目と計器の青
+  ojisan: '#207bdf', // ジャージの青
+  amanojaku: '#6f9a5a', // 手: 拾った色は #d94c45（舌の赤。ごく小さい）。肌の緑にした
+  kinjiro: '#8f9aa8', // 手: 石の灰色だけ。少し青みのある石の色
+  suppai: '#ba8b59', // 木の茶色
+  tsuchigumo: '#d5bc5a', // 足の縞の黄土色
+  kyubi: '#fb8831', // 耳と尾の橙
+  gashadokuro: '#6ad0e0', // 手: ほぼ白。目の青い火（拾った色 #b7f2f6 を、濃くした）
+  kraken: '#4f9aa8', // 手: 触手の青緑（あざやかさが低く、拾えなかった）
+  doppel: '#6a5a9a', // 手: まっ黒。影の紫
+  happy: '#e6252a', // スカーフの赤
 };

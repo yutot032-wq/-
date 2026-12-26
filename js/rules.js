@@ -20,6 +20,7 @@ export const RULE_TYPES = {
       setOk(r);
       b.hitMul *= r.damageMul || 1;
       if (r.flinch) b.stunBoss('flinch', r.flinch); // 足止めの耐性（仕様書7-2）がかかる
+      if (r.weaken) b.boss.contraryWeak = r.weaken; // 天邪鬼: 回復の効果を当てると、しばらく弱る
     },
   },
   // 特定の属性・大きさ・役割の仲間の出撃禁止
@@ -170,6 +171,38 @@ export const RULE_TYPES = {
     },
     detail: (r) => `${r.count || 0}体`,
   },
+  // ---- 追加仕様06 ----
+  // 何もしなくても守れている（昼の二宮金次郎像の「弱点なし」）
+  none: { init: 'ok' },
+  // 昼に挑んだら day 秒以上経ってから、夜に挑んだら night 秒以内に倒す（二宮金次郎像）
+  dayNightTime: {
+    init: 'pending',
+    tick(r, b) { if (b.night && b.bossSpawned && b.time - b.bossSpawnTime > r.night) setBroken(r); },
+    onBossDefeated(r, b) { if (b.night || b.time >= r.day) setOk(r); else setBroken(r); },
+    detail: (r, b) => (b.night ? (b.bossSpawned ? `夜: あと${Math.max(0, Math.ceil(r.night - (b.time - b.bossSpawnTime)))}秒` : '夜') : b.time < r.day ? `昼: あと${Math.ceil(r.day - b.time)}秒待つ` : '昼: もう倒してよい'),
+  },
+  // 決まった仲間を編成に入れない（すっぱい: ドールを入れずに勝つ）
+  banParty: {
+    init: (r, ctx) => (ctx.party.includes(r.id) ? 'broken' : 'ok'),
+  },
+  // 仲間が巣にかかった回数（土蜘蛛）
+  maxWebbed: {
+    init: 'ok',
+    onAllyWebbed(r) { r.count = (r.count || 0) + 1; if (r.count >= r.max) setBroken(r); },
+    detail: (r) => `${r.count || 0}回`,
+  },
+  // 相手の尾が max 本になる前に倒す（九尾の狐）
+  maxTails: {
+    init: 'ok',
+    onBossTail(r, b, n) { if (n >= r.max) setBroken(r); },
+    detail: (r, b) => (b.boss ? `尾 ${b.boss.tails}本` : ''),
+  },
+  // 相手が state のあいだに倒す（ドッペルゲンガー: まねが解けている間）
+  killInState: {
+    init: 'pending',
+    onBossDefeated(r, b) { if (b.boss.state === r.state) setOk(r); else setBroken(r); },
+    detail: (r, b) => (b.boss && b.boss.state === r.state ? `あと${Math.max(0, Math.ceil(b.boss.stateTimer))}秒` : ''),
+  },
 };
 function hasPair(b, count = 2) {
   const n = {};
@@ -177,8 +210,13 @@ function hasPair(b, count = 2) {
   return false;
 }
 
-export function initRules(defs) {
-  return defs.map((d) => ({ ...d, status: RULE_TYPES[d.type].init }));
+// ctx: { night（夜か）, party（編成のIDKの id） }。when: 'night' / 'day' を持つルールは、その時間帯でなければ、はじめから守れている扱い（文は textOff）
+export function initRules(defs, ctx = { night: false, party: [] }) {
+  return defs.map((d) => {
+    if (d.when && d.when !== (ctx.night ? 'night' : 'day')) return { ...d, type: 'none', text: d.textOff || d.text, status: 'ok' };
+    const init = RULE_TYPES[d.type].init;
+    return { ...d, status: typeof init === 'function' ? init(d, ctx) : init };
+  });
 }
 export function ruleDetail(r, b) {
   const f = RULE_TYPES[r.type].detail;

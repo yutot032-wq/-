@@ -10,7 +10,7 @@ import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { bump, timeOfDay } from '../state.js';
 import { activityAt, canBuild, canPlace, cellAt, production, sizeOf, townSize, unlockText } from '../townLogic.js';
-import { drawIdk, drawItem, panel, shinyCanvas, text } from '../draw.js';
+import { drawIdk, drawItem, panel, shinyCanvas, text, floatOf } from '../draw.js';
 import { ui } from '../ui.js';
 import { nearLabel, nearOf, workersOf } from '../city.js';
 import { isRush } from '../transit.js';
@@ -281,7 +281,7 @@ export class Town3DScene extends TownScene {
         if (Math.abs(side) > 0.15) w.face3 = side > 0 ? 1 : -1;
       }
       const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 0.05 : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 0.1 : 0;
-      list.push({ id, path: `assets/idk/${y.art || id}_${form}.png`, x: w.x - n / 2, z: w.y - n / 2, face: w.face3 || 1, hop, ghost: !!y.ghost, wide: Number(y.wide) || 1, float: y.float || 0, recolor: st.idk[id].shinyOn ? (img) => shinyCanvas(img, id, form) : null,
+      list.push({ id, path: `assets/idk/${y.art || id}_${form}.png`, x: w.x - n / 2, z: w.y - n / 2, face: w.face3 || 1, hop, ghost: !!y.ghost, wide: Number(y.wide) || 1, float: floatOf(id, form), recolor: st.idk[id].shinyOn ? (img) => shinyCanvas(img, id, form) : null,
         // 絵がまだ無いIDKは、仮の絵（色付きの図形＋名前）を板に貼る
         fallback: () => { const c = document.createElement('canvas'); c.width = c.height = 256; drawIdk(c.getContext('2d'), { id, form, name: y.name, color: y.color, x: 128, y: 140, r: 84, shiny: !!st.idk[id].shinyOn }); return c; } });
     }
