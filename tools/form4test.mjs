@@ -14,6 +14,8 @@ import { autoPlay, seeded } from './sim.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 20);
+// --patch=ファイル … その場だけ数値を変えて試す（ファイルは export default ({ IDK_BY_ID, FIT, CONFIG, … }) => { … } の形。データは書きかえない）
+if (args.patch) (await import(new URL(args.patch, `file://${process.cwd()}/`).href)).default({ IDK_BY_ID, CONFIG });
 const LEVEL = Number(args.level || 45);
 const lines = [];
 const out = (s = '') => { lines.push(s); console.log(s); };
@@ -164,7 +166,7 @@ if (args.fit) {
       const rate = (id) => r.pick[id].w / Math.max(1, r.pick[id].n);
       const mean = band.ids.reduce((s, id) => s + rate(id), 0) / band.ids.length;
       for (const id of band.ids) {
-        mul[id] = Math.max(1.0, Math.min(3.0, mul[id] * (1 - 0.9 * (rate(id) - mean))));
+        mul[id] = Math.max(0.6, Math.min(3.0, mul[id] * (1 - 0.9 * (rate(id) - mean))));
         IDK_BY_ID[id].forms[3].statMul = mul[id];
       }
     }
@@ -174,6 +176,8 @@ if (args.fit) {
 }
 const night = STAGES.map(nightStage);
 const ushi = STAGES.map(ushiStage);
+// --only=cc [--stages=N1-1,N4-1] … 足止めを重ねた編成の、深夜の侵攻だけを回して終わる（ハメの調べ直し用）
+if (args.only === 'cc') { sweep('足止めを重ねた編成・深夜', night.filter((x) => !args.stages || String(args.stages).split(',').includes(x.id)), { must: ['kuchisake', 'yumeotoko', 'ittan'] }); process.exit(0); }
 out('');
 out('## 2. 第4形態の編成（5体を無作為）');
 const base3 = sweep('深夜の侵攻・第3形態だけ（比べる用）', night, { form: 3 });

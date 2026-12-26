@@ -81,7 +81,7 @@ export const SCENARIOS = {
   } },
   tsuchinoko: { ids: ['kappa', 'zashiki', 'hanako', 'chupacabra', 'bigfoot'], items: ['sake'], play(b) {
     brute(b);
-    if (b.bossActive() && b.boss.stun <= 0 && b.boss.hp < b.boss.maxHp * 0.17) b.useItem('sake');
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.hp < b.boss.maxHp * 0.3) b.useItem('sake'); // 足止めの耐性が切れているときに使う
   } },
   // 壁を保ち、体力が半分を切ったらおとり人形で止めて一気に倒す
   chupacabra: { ids: ['kappa', 'zashiki', 'hanako', 'tsuchinoko', 'kuchisake'], items: ['decoy'], play(b) {
@@ -167,11 +167,18 @@ export const SCENARIOS = {
   // 問いかけには「言わない」。同時に4体まで。火を持つ仲間（筋肉ネコ）の攻撃を当てる
   yukionna: { ids: ['kappa', 'kinniku_neko', 'kuchisake', 'hanako'], require: ['kinniku_neko'], items: [], play(b) {
     if (b.choice) b.answerChoice(0);
-    // あらわれるまでは3体まで（筋肉ネコのぶんを1つ、あけておく）。あらわれたら、まず筋肉ネコ
-    if (b.bossActive() && !b.allyCount('kinniku_neko')) { b.deploy('kinniku_neko'); return; }
-    if (b.allyCount() < (b.bossActive() ? 4 : 3)) {
+    const weak = b.rules.find((r) => r.kind === 'weak');
+    // 筋肉ネコの攻撃が当たる（怯む）までは、河童と筋肉ネコだけで進む（火が当たる前に倒してしまわない）
+    if (weak.status !== 'ok') {
       if (!b.allyCount('kappa')) b.deploy('kappa');
-      else if (b.energy > 250 || b.bossActive()) pick(b, b.bossActive() ? ['kinniku_neko', 'kuchisake', 'hanako', 'kappa'] : ['kuchisake', 'hanako', 'kappa']);
+      else if (!b.allyCount('kinniku_neko')) b.deploy('kinniku_neko');
+      else if (b.allyCount('kappa') < 2 && b.energy > 300) b.deploy('kappa');
+      return;
+    }
+    // 同時に4体まで。筋肉ネコは先に出しておく
+    if (b.allyCount() < 4) {
+      if (!b.allyCount('kappa')) b.deploy('kappa');
+      else if (b.energy > 250 || b.bossActive()) pick(b, ['kinniku_neko', 'kuchisake', 'hanako', 'kappa']);
     }
   } },
   // 遠距離なし。あらわれたらポマードで止めて、90秒以内に倒す
@@ -201,9 +208,9 @@ export const SCENARIOS = {
   tengu: { ids: ['kappa', 'zashiki', 'hanako', 'tsuchinoko', 'bigfoot'], items: ['sake'], play(b) {
     if (b.time < 91) {
       b.order = 'hold';
-      brute(b, { max: b.bossActive() && b.boss.hp < b.boss.maxHp * 0.5 ? 2 : 4 });
-      if (b.bossActive() && b.boss.stun <= 0 && b.boss.x < 620) b.useItem('sake');
-    } else { b.order = 'advance'; brute(b); if (b.bossActive() && b.boss.stun <= 0) b.useItem('sake'); }
+      // 早く倒しすぎないよう、あらわれたら壁を中心に2体まで（弱ってきたら1体だけ）で受けて待つ。地酒は90秒を過ぎてから
+      brute(b, { max: !b.bossActive() ? 4 : b.boss.hp < b.boss.maxHp * 0.6 ? 1 : 2, avoid: b.bossActive() ? ['tsuchinoko', 'hanako'] : [] });
+    } else { b.order = 'advance'; brute(b); if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0) b.useItem('sake'); }
   } },
   // 飛んでいる間は「待て」で手を出さない。降りてきたら懐中電灯で引き寄せて、「進め」で倒す
   mothman: { ids: ['kappa', 'zashiki', 'hanako', 'chupacabra', 'tsuchinoko'], items: ['flashlight'], play(b) {

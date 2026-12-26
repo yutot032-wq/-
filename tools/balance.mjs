@@ -25,6 +25,8 @@ import { autoPlay, carAt, formAt, seeded } from './sim.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 200);
+// --patch=ファイル … その場だけ数値を変えて試す（ファイルは export default ({ IDK_BY_ID, FIT, CONFIG, … }) => { … } の形。データは書きかえない）
+if (args.patch) (await import(new URL(args.patch, `file://${process.cwd()}/`).href)).default({ IDK_BY_ID, FIT, CONFIG, TRIALS });
 const lines = [];
 const out = (s = '') => { lines.push(s); console.log(s); };
 const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
@@ -306,6 +308,8 @@ out('## 6. 1体だけで勝てる編成（そのステージの目標以上に�
 const solo = soloList();
 out(solo.map((s) => `- ${s}`).join('\n'));
 out();
+
+if (args.quick) process.exit(0); // --quick … 採用時勝率と1体勝ちまでで終える（合わせ込みの実験用）
 
 out('## 7. ハメの検出（敵が一度も攻撃できずに終わった勝ち戦の割合。ほぼ0が目安）');
 out(`- ${hame} / ${total} 戦（${(hame / total * 100).toFixed(2)}%）`);

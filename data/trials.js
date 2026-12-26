@@ -424,7 +424,7 @@ export const TRIALS = {
     ],
   },
   yukionna: {
-    level: 15, danger: 3, reward: { orbs: 600 },
+    level: 18, danger: 3, reward: { orbs: 600 },
     rumor: '吹雪の晩、峠の小屋の戸を、白い着物の女がたたくらしい。',
     site: { name: '峠の小屋', spots: ['戸口', '凍った水おけ', 'いろり', '窓の霜', '雪に埋もれたわらじ'] },
     nestName: '雪の小屋', nestHp: 850,

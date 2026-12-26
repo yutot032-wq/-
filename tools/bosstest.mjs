@@ -16,6 +16,8 @@ import { FIT } from '../data/fit.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 2000);
+// --patch=ファイル … その場だけ数値を変えて試す（ファイルは export default ({ IDK_BY_ID, FIT, CONFIG, … }) => { … } の形。データは書きかえない）
+if (args.patch) (await import(new URL(args.patch, `file://${process.cwd()}/`).href)).default({ IDK_BY_ID, FIT, CONFIG });
 const ids = (args.stages || STAGES.filter((s) => s.boss).map((s) => s.id).join(',')).split(',');
 const powers = Object.fromEntries(String(args.power || '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, Number(v)]));
 const GOAL = { 1: [0.7, 0.8], 2: [0.6, 0.7], 3: [0.6, 0.7], 4: [0.5, 0.65], 5: [0.5, 0.65] };

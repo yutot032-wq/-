@@ -86,9 +86,16 @@ const NIGHT_REPEAT = 0.5; // 深夜・丑三つでは、同じIDKを続けて出
 
 const NIGHT_SAME = 1; // 深夜・丑三つでは、同じIDKを場に出せる数
 
+// 深夜・丑三つでは、遠距離の敵がいないステージ（1-1・1-2・2-1・4-1）にも、猟師が見回りに出る。
+// 足止めを重ねた強い編成でも、敵が一度も攻撃できないまま終わらないようにするため（ハメの防止。仕様書7-2）。昼の侵攻は変えない。
+const NIGHT_RANGED = ['ryoshi', 'kisha', 'kagakusha'];
+function nightSpawn(stage) {
+  if (stage.spawn.table.some((x) => NIGHT_RANGED.includes(x.id))) return stage.spawn;
+  return { ...stage.spawn, table: [...stage.spawn.table, e('ryoshi', 2)] };
+}
 // 深夜の侵攻（クリア後の高難度版）
 export function nightStage(stage) {
-  return { ...stage, id: `N${stage.id}`, baseId: stage.id, night: true, level: stage.level + NIGHT_LEVEL_ADD + (5 - stage.chapter) * NIGHT_EARLY, powerMul: NIGHT_POWER, repeatAdd: NIGHT_REPEAT, sameMax: NIGHT_SAME, name: `深夜の${stage.name}` };
+  return { ...stage, spawn: nightSpawn(stage), id: `N${stage.id}`, baseId: stage.id, night: true, level: stage.level + NIGHT_LEVEL_ADD + (5 - stage.chapter) * NIGHT_EARLY, powerMul: NIGHT_POWER, repeatAdd: NIGHT_REPEAT, sameMax: NIGHT_SAME, name: `深夜の${stage.name}` };
 }
 // 丑三つの侵攻（第4形態＝存在進化向けの最高難度。深夜の侵攻をすべて落とすと開く）
 const USHI_LEVEL = 48; // どの章も、このレベルから（章の中で1つ進むごとに+1、章ごとに USHI_CHAPTER）
@@ -96,7 +103,7 @@ const USHI_CHAPTER = 2;
 const USHI_POWER = 2.5; // 敵の体力と攻撃の倍率（tools/form4test.mjs で、第4形態の編成の勝率が6割前後になるよう合わせた）
 export function ushiStage(stage) {
   const i = Number(stage.id.split('-')[1]) - 1;
-  return { ...stage, id: `U${stage.id}`, baseId: stage.id, night: true, ushi: true, level: USHI_LEVEL + (stage.chapter - 1) * USHI_CHAPTER + i, powerMul: USHI_POWER, repeatAdd: NIGHT_REPEAT, sameMax: NIGHT_SAME, name: `丑三つの${stage.name}` };
+  return { ...stage, spawn: nightSpawn(stage), id: `U${stage.id}`, baseId: stage.id, night: true, ushi: true, level: USHI_LEVEL + (stage.chapter - 1) * USHI_CHAPTER + i, powerMul: USHI_POWER, repeatAdd: NIGHT_REPEAT, sameMax: NIGHT_SAME, name: `丑三つの${stage.name}` };
 }
 // 噂がガセで「人間の待ち伏せ」だったときのステージ（その章の2つ目を短くしたもの）
 function ambushStage(chapter) {
