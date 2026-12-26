@@ -648,7 +648,7 @@ export const IDKS = [
     id: 'kinjiro', name: '二宮金次郎像', lineage: '都市伝説', role: 'wall', base: { cut: 0.845, drop: 0.07 }, // base … 絵の下の台座（cut より下）。夜の姿では隠して、drop ぶん下げて描く
     cost: 200, hp: 900, atk: 6, interval: 1.4, range: 'near', speed: 'none', redeploy: 20,
     size: 'normal', color: '#9a9a9a', tags: [],
-    abilityText: '昼（6時〜18時）は動かない石像。出した場所に立ち、とても硬い',
+    abilityText: '昼（6時〜18時）は動かない石像。出した場所に立ち、とても硬い。立っている間は、朧車が受けるダメージが半分になる',
     ability: { statue: true, maxSame: 1, takenMul: 0.4 }, // maxSame … 場に出せる同じ仲間の数（像は1体だけ）。石なので、受けるダメージは4割
     // 夜（18時〜6時）は別のキャラになる（端末の時刻で決まる。data/config.js の isNight）。体力は昼の半分、速さと攻撃が大きく上がる
     night: { role: 'fast', hpMul: 0.5, atkMul: 2, interval: 0.8, speed: 'fast', ability: { maxSame: 1 }, abilityText: '夜（18時〜6時）は台座から降りて走り回る。体力は昼の半分、速さと攻撃が大きく上がる' },

@@ -1108,6 +1108,7 @@ export class Battle {
       amount *= this.hitMul;
     }
     if (t === this.nest) this.emit('onNestHit', attacker);
+    if (t === this.car && this.units.some((u) => u.alive && u.side === 'ally' && u.stationary && u.ab.statue)) amount *= R.statueGuard; // 昼の二宮金次郎像が立っている間は、朧車が受けるダメージが減る（像が見張っている）
     if (t === this.car) this.emit('onCarHit', attacker);
     const dealt = Math.min(t.hp, amount);
     t.hp -= amount;
