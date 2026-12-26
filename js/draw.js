@@ -275,7 +275,8 @@ export function drawStars(ctx, n, max, x, y, size = 18, color = '#ffd35c') {
 // IDKを1体描く。(x, y) は体の中心、r は半径、facing は 1=右向き / -1=左向き。
 // form は形態番号。silhouette=true で黒塗り（未発見）。
 // 仮の絵の色の決まり: 第1・第2形態は白黒＋差し色1色。第3形態は多色＋光の縁取り。
-export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false, flash = 0, shiny = false }) {
+export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, silhouette: sil = false, flash = 0, shiny = false, air = false, wide = false }) {
+  if (air && IDK_BY_ID[id]?.float) y -= r * IDK_BY_ID[id].float; // 空を飛ぶIDK（data/idk.js の float）は、戦闘と街で地面から浮かせる
   const art = IDK_BY_ID[id]?.art || id; // 絵のファイル名（ほかのIDKの絵を借りるときは data/idk.js の art）
   let img = getImage(`assets/idk/${art}_${form}.png`);
   let key = `${art}_${form}`;
@@ -291,13 +292,19 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     ctx.scale(facing, 1);
     // 暗い色の部分（毛・黒髪など）が暗い背景に沈まないよう、外側に細い白い縁取りを付けて描く
     const o = outlined(img, key, sil, { ghost: !!IDK_BY_ID[id]?.ghost });
-    const k = (r * 2.6) / img.width;
+    // 正方形の絵は、今までどおり一辺 2.6r。横長の絵は、ふつうは 2.6r の枠に収める（一覧の小さいマス用）。
+    // wide=true（戦闘・街・家・大きく見せる所）のときは、高さをそろえたまま横へ広げる（幅は 2.6r × data/idk.js の wide まで）。足元は同じ高さにそろえる
+    const asp = img.width / img.height;
+    const dw = r * 2.6 * (asp > 1 ? Math.min(asp, (wide && Number(IDK_BY_ID[id]?.wide)) || 1) : asp);
+    const k = dw / img.width;
     const w = o.canvas.width * k;
-    ctx.drawImage(shrunk(o, w * scaleOf(ctx)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
+    const left = -dw / 2 - o.pad * k;
+    const top = (wide ? r * 1.3 - img.height * k : -img.height * k / 2) - o.pad * k;
+    ctx.drawImage(shrunk(o, w * scaleOf(ctx)), left, top, w, o.canvas.height * k);
     if (flash > 0) { // 命中の一瞬、白く光る
       const wo = outlined(img, key, false, { white: true });
       ctx.globalAlpha *= Math.min(1, flash);
-      ctx.drawImage(shrunk(wo, w * scaleOf(ctx)), -r * 1.3 - o.pad * k, -r * 1.3 - o.pad * k, w, o.canvas.height * k);
+      ctx.drawImage(shrunk(wo, w * scaleOf(ctx)), left, top, w, o.canvas.height * k);
     }
     ctx.restore();
     return;

@@ -503,6 +503,7 @@ export class BattleScene {
       const big = u.isBoss ? 1.25 : 1;
       let y = L.groundY + u.yOff - u.radius;
       if (u.flying) y -= CONFIG.flyHeight + Math.sin(this.t * 3 + u.uid) * 6;
+      else if (!u.human && IDK_BY_ID[u.defId]?.float && !(u.down > 0)) y -= Math.sin(this.t * 3 + u.uid) * 4; // 浮いているIDKは、ふわふわ上下する
       else if (u.moving) y -= Math.abs(Math.sin(u.age * 9)) * 4; // 歩行時の上下の揺れ
       // 第4形態（存在進化）: 足元に金色の輪を1つ
       if (u.form >= 4 && u.side === 'ally') {
@@ -565,7 +566,7 @@ export class BattleScene {
         ctx.globalAlpha = 0.55;
         ctx.translate(u.x, L.groundY + u.yOff - u.radius * 0.45);
         ctx.rotate(-facing * Math.PI / 2);
-        drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing });
+        drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, wide: true });
         ctx.restore();
         text(ctx, `あと${Math.max(1, Math.ceil(u.down))}秒で立ち上がる`, u.x, L.groundY + u.yOff - u.radius * 1.5, { size: 15, align: 'center', color: '#b8f0c8', outline: true });
         return;
@@ -614,7 +615,7 @@ export class BattleScene {
         drawShadow(ctx, 0, 0, u.radius, this.t + u.uid);
         if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.8})`; ctx.beginPath(); ctx.arc(0, 0, u.radius, 0, Math.PI * 2); ctx.fill(); }
       } else if (u.human) drawHuman(ctx, { id: u.defId, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash });
-      else drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
+      else drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash, air: true, wide: true }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
       if (u.stun > 0) {
         // 足止め中のしるし
         ctx.strokeStyle = '#f4efe6';
@@ -920,7 +921,7 @@ export class BattleScene {
     if (b.choice) {
       ui.block(ctx, 0.6);
       const boss = IDK_BY_ID[this.bossId];
-      drawIdk(ctx, { id: boss.id, shiny: !!(this.rumor && this.rumor.shiny), name: boss.name, color: boss.color, x: W / 2, y: 190, r: 70, facing: -1 });
+      drawIdk(ctx, { id: boss.id, shiny: !!(this.rumor && this.rumor.shiny), name: boss.name, color: boss.color, x: W / 2, y: 190, r: 70, facing: -1, wide: true });
       text(ctx, quote(b.choice.question), W / 2, 310, { size: 40, align: 'center', outline: true });
       b.choice.options.forEach((opt, i) => {
         ui.button(ctx, { x: W / 2 - 480 + i * 330, y: 380, w: 300, h: 80 }, opt, () => {

@@ -66,7 +66,7 @@ export class ResultScene {
     } else {
       const y = IDK_BY_ID[s.bossId];
       text(ctx, `${s.daily ? '今日のうわさ' : '腕試し'}: ${s.win ? '勝利！' : '敗北…'}`, W / 2, 70, { size: 46, align: 'center', color: s.win ? '#ffd35c' : '#9fb0d8' });
-      drawIdk(ctx, { id: y.id, shiny: !!s.shiny, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1 });
+      drawIdk(ctx, { id: y.id, shiny: !!s.shiny, name: y.name, color: y.color, x: 250, y: 280 + Math.sin(this.t * 2) * 5, r: 90, facing: 1, wide: true });
       text(ctx, y.name, 250, 400, { size: 26, align: 'center' });
       // 相手のひとこと: ルール3つを守って勝てば「仲間」、ルールを破って勝てば「不合格」の台詞（data/text.js）
       const say = !s.win ? '' : s.joined ? IDK_LINES[y.id].join : IDK_LINES[y.id].fail;

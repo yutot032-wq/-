@@ -420,7 +420,7 @@ export class TownView {
     let m = this.spriteMats.get(key);
     if (m) return m;
     // 絵の中でキャラが描かれている範囲（足元を地面に付けるため）。読み込めたら調べる
-    m = { mat: null, box: { top: 1, bottom: 0 } };
+    m = { mat: null, box: { top: 1, bottom: 0 }, aspect: 1 };
     const tex = new THREE.Texture();
     const img = new Image();
     const raw = new Image();
@@ -435,6 +435,7 @@ export class TownView {
       let y0 = 64, y1 = 0;
       for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (d[(y * 64 + x) * 4 + 3] > 40) { y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
       if (y1 > y0) m.box = { top: 1 - y0 / 64, bottom: 1 - y1 / 64 };
+      m.aspect = img.width / img.height || 1;
       if (ghost) {
         // 足元へ向かって、だんだん透ける絵に作り変える
         const big = document.createElement('canvas');
@@ -477,9 +478,11 @@ export class TownView {
       }
       s.material = m.mat;
       // 絵の中のキャラの高さを IDK_H にそろえ、足元（キャラの下端）を地面に置く
-      const k = (IDK_H * (w.scale || 1)) / Math.max(0.2, m.box.top - m.box.bottom);
-      s.scale.set(k * w.face, k, 1);
-      s.position.set(w.x, -k * m.box.bottom + (w.hop || 0), w.z);
+      // 横長の絵は、板を絵の幅に合わせる（幅はふつうの w.wide 倍まで）。空を飛ぶIDKは浮かせる
+      const fit = m.aspect > 1 ? Math.min(1, (w.wide || 1) / m.aspect) : 1;
+      const k = (IDK_H * (w.scale || 1) * fit) / Math.max(0.2, m.box.top - m.box.bottom);
+      s.scale.set(k * w.face * m.aspect, k, 1);
+      s.position.set(w.x, -k * m.box.bottom + (w.hop || 0) + (w.float || 0) * IDK_H * 0.5, w.z);
       s.rotation.y = this.cam.yaw;
       s.rotation.x = tilt;
       if (i < 128) {

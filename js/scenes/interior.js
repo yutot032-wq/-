@@ -92,7 +92,7 @@ export class InteriorScene {
   person(ctx, id, x, feet, r, facing = 1, working = false) {
     const st = this.game.state;
     const d = IDK_BY_ID[id];
-    drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x, y: feet - r * 1.3, r, facing });
+    drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x, y: feet - r * 1.3, r, facing, wide: true });
     if (!this.gifting && !this.detail) ui.hit({ x: x - r, y: feet - r * 2.6, w: r * 2, h: r * 2.6 }, () => {
       const l = IDK_LINES[id];
       this.line = working ? l.work : l.chat[Math.floor(Math.random() * l.chat.length)];
@@ -353,7 +353,7 @@ export class InteriorScene {
       ctx.translate(bedX + 10 * k, feet - 62 * k - r * 0.55);
       ctx.rotate(-Math.PI / 2);
       ctx.scale(b, 1);
-      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x: 0, y: 0, r, facing: 1 });
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x: 0, y: 0, r, facing: 1, wide: true });
       ctx.restore();
       drawThing(ctx, 'blanket', { name: '', w: 170, h: 50, color: '#7a8ac0' }, bedX + 40 * k, feet - 30 * k, k);
       text(ctx, 'Z z z', bedX + 60 * k, feet - 62 * k - r * 1.5 + Math.sin(this.t * 2 + i) * 6, { size: Math.round(34 * Math.max(k, 0.6)), color: '#cfd8f0', outline: true });

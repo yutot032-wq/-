@@ -289,7 +289,7 @@ export class InvestigateScene {
           ctx.fillStyle = g;
           ctx.fillRect(W / 2 - 270, 90, 540, 540);
         }
-        drawIdk(ctx, { id: y.id, shiny: !!this.rumor.shiny, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1 });
+        drawIdk(ctx, { id: y.id, shiny: !!this.rumor.shiny, name: y.name, color: y.color, x: W / 2, y: 360 - Math.sin(this.t * 2) * 6, r: 60 + 60 * s, facing: -1, wide: true });
       }
     }
     ctx.restore();

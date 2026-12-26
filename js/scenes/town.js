@@ -767,7 +767,7 @@ export class TownScene {
         depth: w.y,
         draw: () => {
           const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 0.06 * ts : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 0.12 * ts : 0;
-          drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: y - r * 1.3 - hop, r, facing: w.face });
+          drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: y - r * 1.3 - hop, r, facing: w.face, air: true, wide: true });
           if (w.act === 'sleep' && !w.moving) text(ctx, 'Zzz', x + r, y - r * 2.8, { size: Math.max(9, Math.round(0.3 * ts)), color: '#cfe0ff', outline: true });
         },
       });

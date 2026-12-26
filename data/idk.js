@@ -53,7 +53,8 @@
 // life   … 1日の生活。時刻は端末の時刻（0〜23時）。wake=起床 / work=勤務（[開始, 終了] の並び）/ nap=昼寝 / sleep=就寝 / holidays=休日の曜日（0=日…6=土）
 //          勤務時間の途中に食事を1回とる（いちばん長い勤務のまんなかの1時間）。
 // rumorChapter … 侵攻のこの章に入ると噂が出る（0 = 最初からの仲間。1章を越えると腕試しの噂に出る。6 = 第5章をすべて落としたあと）
-// wide   … 絵の横幅が広い（2匹組）。立体の街の板を絵の幅に合わせる
+// wide   … 絵の横幅が広い。数字のときは、横長の絵をふつうの何倍の幅まで広げて出すか（妖怪っず 1.7、スカイフィッシュ 1.5）
+// float  … 空を飛ぶ。戦闘と街で、地面から浮かせて出す（半径の何倍ぶん浮かせるか。見た目だけ）
 // forms  … [第1, 第2, 第3, 第4] 形態。第4形態（存在進化）は ability（上書き）と abilityText を持つ。数値は第3形態×growth.form4Mul（statMul があればそれ）。条件は data/config.js の growth.form4Level / form4Need。
 //          look は見た目の説明（画像を作るときの手がかり）。第2形態も ability / abilityText を持てる（無ければ第1形態と同じ）。
 //          第3形態は ability（上書き）、abilityText、statMul（数値の伸び。能力が強いほど小さく）、require を持つ。
@@ -411,7 +412,7 @@ export const IDKS = [
     ],
   },
   {
-    id: 'sky_fish', name: 'スカイフィッシュ', lineage: '未確認生物', role: 'fast',
+    id: 'sky_fish', name: 'スカイフィッシュ', lineage: '未確認生物', role: 'fast', wide: 1.5, float: 0.7,
     cost: 120, hp: 70, atk: 20, interval: 0.8, range: 'near', speed: 'veryFast', redeploy: 6,
     size: 'small', color: '#7fd0e8', tags: [],
     abilityText: 'いちばん前の敵をすり抜けて、その後ろの敵を攻撃する',
@@ -434,7 +435,7 @@ export const IDKS = [
   {
     id: 'yokaiz', name: '妖怪っず', lineage: 'オリジナル', role: 'power',
     cost: 320, hp: 300, atk: 42, interval: 1.0, range: 'near', speed: 'normal', redeploy: 12,
-    size: 'normal', color: '#e8943a', tags: [], wide: true,
+    size: 'normal', color: '#e8943a', tags: [], wide: 1.7,
     abilityText: '4人で順に攻撃する。2発目は25%で足止め、3発目は50%で鈍足、4発目は強い攻撃',
     ability: { combo: { stunChance: 0.25, stun: 1.2, slowChance: 0.5, slow: 'weak', slowT: 4, finalMul: 2 } },
     description: '一つ目・二つ目・三つ目・四つ目の4人組。4人で1体ぶん。怒りっぽいのと、きっちりしたのと、せっかちなのと、やさしいの。',
