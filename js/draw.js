@@ -1,6 +1,7 @@
 // 描画の共通部品。画像が無いときは仮の絵（色付きの図形＋名前の文字）を出す。
 import { IDK_BY_ID, ROLES } from '../data/idk.js';
 import { SHINY } from '../data/shiny.js';
+import { CHAR_COLOR } from '../data/charColor.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../data/items.js';
 
 const cache = new Map();
@@ -227,6 +228,75 @@ export function panel(ctx, r, { fill = '#2a2438', stroke = 'rgba(255,255,255,0.2
     ctx.stroke();
   }
   ctx.restore();
+}
+
+// ---- キャラクターの色で枠を染める（戦闘の出撃ボタン・編成・育成） ----
+const hexRgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mixRgb = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+function rgbHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  const s = d < 0.001 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  const h = d < 0.001 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslRgb(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [r, g, b].map((v) => Math.round((v + m) * 255));
+}
+// そのIDKのキャラクターの色（[r,g,b]）。色違いは、色違いの色合い（data/shiny.js の hue）に置きかえる
+export function charRgb(id, shiny = false) {
+  const base = hexRgb(CHAR_COLOR[id] || IDK_BY_ID[id]?.color || '#8a80a8');
+  const sh = shiny && SHINY.colors[id];
+  if (!sh) return base;
+  const [, s, l] = rgbHsl(base);
+  return hslRgb(sh.hue % 360, Math.max(0.55, s), Math.min(0.62, Math.max(0.45, l)));
+}
+export const charColor = (id, shiny = false) => `rgb(${charRgb(id, shiny).join(',')})`;
+// 形態に応じて染めた枠を描く。第1形態はそのまま / 第2形態はうっすら / 第3形態ははっきり / 第4形態は第3＋金色のふちが、ゆっくり光る。
+// fill … 染める前の地の色（#rrggbb）。dim … 暗くしている状態（霊力が足りない・再出撃待ち）。それでも何形態かがわかる程度に色を残す。
+// 返す値: 上に書く文字に、ふちを付けたほうがよいか
+export function tintPanel(ctx, r, { id, form = 1, shiny = false, fill = '#2a2438', stroke = 'rgba(255,255,255,0.25)', radius = 12, dim = false, t = 0 } = {}) {
+  const k = form >= 3 ? (dim ? 0.3 : 0.6) : form === 2 ? (dim ? 0.12 : 0.22) : 0;
+  let rgb = hexRgb(fill);
+  if (k) {
+    rgb = mixRgb(rgb, charRgb(id, shiny), k);
+    // 明るい色のキャラでも白い字が沈まないよう、明るすぎる地は少し落とす
+    const lum = (rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114) / 255;
+    if (lum > 0.5) rgb = rgb.map((v) => Math.round(v * (0.5 / lum)));
+  }
+  const gold = form >= 4;
+  if (gold) {
+    // 金色のふちが、ゆっくり光る（暗くしているときは、光らせずに、うすい金色のふちだけ残す）
+    const pulse = 0.5 + 0.5 * Math.sin(t * 1.7);
+    ctx.save();
+    if (!dim) { ctx.shadowColor = '#ffd35c'; ctx.shadowBlur = 6 + pulse * 12; }
+    rr(ctx, r.x, r.y, r.w, r.h, radius);
+    ctx.fillStyle = `rgb(${rgb.join(',')})`;
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    rr(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, Math.max(2, radius - 1));
+    ctx.strokeStyle = dim ? 'rgba(255,211,92,0.45)' : `rgb(255,${Math.round(205 + pulse * 30)},${Math.round(80 + pulse * 70)})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  } else panel(ctx, r, { fill: `rgb(${rgb.join(',')})`, stroke, radius });
+  return form >= 3 && !dim;
+}
+// 役割のしるし（枠の隅に置く小さな丸。背景の色とぶつからないよう、暗い丸の上に役割の絵をのせる）
+export function drawRoleBadge(ctx, role, x, y, r = 11) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,14,34,0.88)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  drawRole(ctx, role, x, y, r * 0.62);
 }
 
 export function inRect(r, x, y) {

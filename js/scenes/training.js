@@ -6,7 +6,7 @@ import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
 import { shinyShort, spareKinds, toggleShiny, mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
-import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
+import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -190,12 +190,14 @@ export class TrainingScene {
       const d = IDK_BY_ID[id];
       const o = st.idk[id];
       const r = { x: 24 + (i % cols) * colW, y: 72 + Math.floor(i / cols) * rowH, w: colW - 10, h: rowH - 6 };
-      panel(ctx, r, { fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
+      // 形態に応じて、キャラクターの色で染める（えらんでいる仲間は黄色のふち。第4形態は金色のふちなので、外側に白いふちを足す）
+      tintPanel(ctx, r, { id, form: o.form, shiny: !!o.shinyOn, fill: this.focus === id ? '#463c60' : '#2a2438', stroke: this.focus === id ? '#ffd35c' : 'rgba(255,255,255,0.25)', t: this.t || 0 });
+      if (o.form >= 4 && this.focus === id) panel(ctx, { x: r.x - 3, y: r.y - 3, w: r.w + 6, h: r.h + 6 }, { fill: 'rgba(0,0,0,0)', stroke: '#ffffff', radius: 14 });
       const ir = Math.min(cols === 3 ? 22 : 30, r.h * 0.34);
       const tx = cols === 3 ? r.x + 54 : r.x + 88;
       drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: idkName(st, id), color: d.color, x: cols === 3 ? r.x + 28 : r.x + 46, y: r.y + r.h / 2, r: ir });
-      text(ctx, d.name, tx, r.y + (tight ? 22 : 28), { size: cols === 3 ? 13 : 16, maxW: r.x + r.w - tx - 4 });
-      text(ctx, `Lv${o.level}`, tx, r.y + (tight ? 48 : 56), { size: cols === 3 ? 16 : tight ? 18 : 20, color: '#9fe0ff' });
+      text(ctx, d.name, tx, r.y + (tight ? 22 : 28), { size: cols === 3 ? 13 : 16, maxW: r.x + r.w - tx - 4, outline: o.form >= 3 });
+      text(ctx, `Lv${o.level}`, tx, r.y + (tight ? 48 : 56), { size: cols === 3 ? 16 : tight ? 18 : 20, color: o.form >= 3 ? '#d6f3ff' : '#9fe0ff', outline: o.form >= 3 });
       if (o.count > 1) text(ctx, `×${o.count}`, tight ? r.x + r.w - 40 : tx, r.y + (tight ? 48 : 80), { size: 14, color: '#c9c0da', bold: false });
       if (formCheck(st, id).ok) drawBadge(ctx, r.x + r.w - 8, r.y + 8);
       ui.hit(r, () => { this.focus = id; }, `育成:${id}`);

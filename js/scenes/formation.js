@@ -1,10 +1,10 @@
 import { FULL, W } from '../screen.js';
 // 編成: 出撃するIDK（最大5体）と、朧車に積む道具（最大3種）。
 import { CONFIG } from '../../data/config.js';
-import { IDKS, IDK_BY_ID } from '../../data/idk.js';
+import { IDKS, IDK_BY_ID, ROLES } from '../../data/idk.js';
 import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
 import { unitDef, idkName } from '../state.js';
-import { drawItem, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
+import { drawItem, drawRoleLabel, drawIdk, panel, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -50,11 +50,12 @@ export class FormationScene {
     for (let i = 0; i < CONFIG.partyMax; i++) {
       const r = { x: 30 + i * 150, y: 112, w: 140, h: 120 };
       const id = st.party[i];
-      panel(ctx, r, { fill: id ? '#463c60' : '#2a2438' });
+      if (id) tintPanel(ctx, r, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, fill: '#463c60', t: performance.now() / 1000 }); else panel(ctx, r, { fill: '#2a2438' });
       if (id) {
         const d = IDK_BY_ID[id];
         drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x: r.x + r.w / 2, y: r.y + 48, r: 34 });
-        text(ctx, d.name, r.x + r.w / 2, r.y + 100, { size: 16, align: 'center', maxW: r.w - 8 });
+        text(ctx, d.name, r.x + r.w / 2, r.y + 100, { size: 16, align: 'center', maxW: r.w - 8, outline: st.idk[id].form >= 3 });
+        drawRoleBadge(ctx, d.role, r.x + r.w - 15, r.y + 15, 11);
         ui.hit(r, () => this.toggleYokai(id), `外す:${id}`);
       } else text(ctx, '空き', r.x + r.w / 2, r.y + r.h / 2, { size: 18, align: 'center', color: '#6a6480', bold: false });
     }
@@ -66,12 +67,18 @@ export class FormationScene {
       const r = many ? { x: 30 + (i % 9) * 84, y: 278 + Math.floor(i / 9) * 90, w: 80, h: 86 } : { x: 30 + (i % 8) * 95, y: 282 + Math.floor(i / 8) * 130, w: 89, h: 120 };
       const owned = st.idk[d.id];
       const inParty = st.party.includes(d.id);
-      panel(ctx, r, { fill: inParty ? '#3d5048' : '#2a2438', stroke: this.focus === d.id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
+      // 仲間の枠は、形態に応じてキャラクターの色で染める。出撃に入っている仲間は、ふちを緑にする（えらんでいる仲間は黄色、第4形態は白）
+      const f4 = owned && owned.form >= 4;
+      if (owned) tintPanel(ctx, r, { id: d.id, form: owned.form, shiny: !!owned.shinyOn, fill: inParty ? '#3d5048' : '#2a2438', stroke: this.focus === d.id ? '#ffd35c' : inParty ? '#6fd08c' : 'rgba(255,255,255,0.25)', t: performance.now() / 1000 });
+      else panel(ctx, r, { fill: '#2a2438', stroke: this.focus === d.id ? '#ffd35c' : 'rgba(255,255,255,0.25)' });
+      if (f4 && this.focus === d.id) panel(ctx, { x: r.x - 3, y: r.y - 3, w: r.w + 6, h: r.h + 6 }, { fill: 'rgba(0,0,0,0)', stroke: '#ffffff', radius: 14 });
       drawIdk(ctx, { id: d.id, form: owned ? owned.form : 1, shiny: !!(owned && owned.shinyOn), name: owned ? idkName(st, d.id) : d.name, color: d.color, x: r.x + r.w / 2, y: r.y + (many ? 42 : 52), r: many ? 21 : 27, silhouette: !owned });
       if (owned) {
-        text(ctx, `Lv${owned.level}`, r.x + 7, r.y + 14, { size: 13, color: '#c9c0da' });
-        drawRoleLabel(ctx, d.role, r.x + 20, r.y + (many ? 74 : 104), many ? 12 : 13);
-        if (inParty) text(ctx, '出撃', r.x + r.w - 6, r.y + 14, { size: 13, align: 'right', color: '#6fd08c' });
+        const ol = owned.form >= 3;
+        text(ctx, `Lv${owned.level}`, r.x + 7, r.y + 14, { size: 13, color: ol ? '#f4efe6' : '#c9c0da', outline: ol });
+        drawRoleBadge(ctx, d.role, r.x + 14, r.y + r.h - 13, 9);
+        text(ctx, ROLES[d.role].name, r.x + 27, r.y + r.h - 12, { size: many ? 12 : 13, color: '#e4dcf2', outline: ol });
+        if (inParty) text(ctx, '出撃', r.x + r.w - 6, r.y + 14, { size: 13, align: 'right', color: '#8ff0a8', outline: true });
         ui.hit(r, () => this.toggleYokai(d.id), `仲間:${d.id}`);
       } else text(ctx, '？？？', r.x + r.w / 2, r.y + (many ? 74 : 104), { size: many ? 13 : 15, align: 'center', color: '#6a6480' });
     });

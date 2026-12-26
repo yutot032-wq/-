@@ -11,7 +11,7 @@ import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
 import { carInfo, unitDef, zukanEntry } from '../state.js';
-import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText } from '../draw.js';
+import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawRoleLabel, drawShadow, getImage, panel, rr, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -826,15 +826,18 @@ export class BattleScene {
       const pop = popT > 0 ? Math.sin(popT * Math.PI) : 0;
       const press = Math.max(0, this.slotPress[def.id] || 0) / 0.14;
       const r = { x: r0.x - pop * 4 + press * 2, y: r0.y - pop * 7 + press * 5, w: r0.w + pop * 8 - press * 4, h: r0.h + pop * 6 - press * 4 };
-      panel(ctx, r, { fill: press > 0 ? '#322a48' : block ? '#2a2438' : '#463c60', stroke: block ? 'rgba(255,255,255,0.12)' : ROLES[def.role].color, radius: 10 });
+      // 形態に応じて、キャラクターの色で染める（第1形態は今までの色。役割は、隅の小さなしるしで示す）
+      const edge = tintPanel(ctx, r, { id: def.id, form: def.form, shiny: def.shiny, fill: press > 0 ? '#322a48' : block ? '#2a2438' : '#463c60', stroke: block ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.5)', radius: 10, dim: !!block, t: this.t });
       if (pop > 0) { ctx.save(); ctx.globalAlpha = pop * 0.5; panel(ctx, r, { fill: '#fff6d8', stroke: '#ffe9a0', radius: 10 }); ctx.restore(); }
       ctx.save();
       if (block) ctx.globalAlpha = 0.5;
       drawIdk(ctx, { id: def.id, form: def.form, shiny: def.shiny, name: def.name, color: def.color, x: r.x + 42, y: r.y + r.h / 2, r: 30, facing: 1 });
-      text(ctx, def.name, r.x + 80, r.y + 22, { size: 19, maxW: r.w - 86 });
-      drawRoleLabel(ctx, def.role, r.x + 80, r.y + 46, 14);
-      text(ctx, `霊力 ${def.cost}`, r.x + 80, r.y + 68, { size: 18, color: b.energy >= def.cost ? '#9fe0ff' : '#e08a8a' });
+      const ol = edge || def.form >= 3; // はっきり染めた枠の上では、文字にふちを付ける
+      text(ctx, def.name, r.x + 80, r.y + 22, { size: 19, maxW: r.w - 116, outline: ol });
+      text(ctx, ROLES[def.role].name, r.x + 80, r.y + 45, { size: 14, color: '#e4dcf2', outline: ol });
+      text(ctx, `霊力 ${def.cost}`, r.x + 80, r.y + 68, { size: 18, color: b.energy >= def.cost ? (def.form >= 3 ? '#d6f3ff' : '#9fe0ff') : '#ffb0a8', outline: ol });
       ctx.restore();
+      drawRoleBadge(ctx, def.role, r.x + r.w - 15, r.y + 15, 11);
       const cd = b.cooldowns[def.id] || 0;
       if (cd > 0) {
         ctx.save();
