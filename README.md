@@ -43,6 +43,7 @@ cd ~/kaii-game && python3 -m http.server 8000
 | 道具・好物・証拠（名前、説明、作る時間、侵攻での効果） | `data/items.js` |
 | 建物（値段、作るもの）、最初の街 | `data/buildings.js` |
 | 家具（名前、値段） | `data/furniture.js` |
+| 腕試しの星3つの目安の時間（早わざ） | `data/trialPar.js`（星の決め方は `js/state.js` の `trialStars`、結果画面の「もうすこし」は `js/progress.js` の `nearGoal`） |
 | 検証機能が合わせ込んだ強さの補正（ステージ・腕試し・IDK・ボスとの相性） | `data/fit.js`（自動で書き出される。手で直してもよい） |
 | ホームのヒントの文 | `js/progress.js` の `nextHint` |
 
@@ -101,6 +102,7 @@ tools/check.sh full.js        # 新規開始から侵攻までの通し確認（
 tools/shots.sh                # 主な画面を、PC（1280×720）とスマホ横持ち（844×390）の大きさで screenshots/ に保存する
 tools/shot.sh 出力先 trial.js home   # 途中の画面を画像にする
 tools/perf.sh                 # 各画面の1フレームあたりの描画時間を測る（IDK100体・建物200個の街、戦闘など）
+tools/perf.sh lagperf.js      # 携帯で重くなる原因の計測（第4形態だらけの戦闘、はじめて出るキャラの1コマ目、保存の時間）
 ```
 
 ## フォルダ
@@ -265,3 +267,10 @@ tools/perf.sh                 # 各画面の1フレームあたりの描画時�
 - 表示: 小さいおじさんは絵（5人）を1人ずつに切り分けて描く（`data/idk.js` の `crowd`）。クラーケンは穴を朧車の足もとに、触手を敵の足元にコードで描く。ドッペルゲンガーは化けている間、相手の絵を黒っぽくして光をまとわせる。二宮金次郎像は夜だけ台座を隠す（`base`）。天邪鬼の第3・第4形態は左右に揺れて歩く（`sway`）。ハッピーは第3・第4形態だけ浮く（形態ごとの `float`）。
 - 街: ドッペルゲンガーは同じ家の住人1体と同じ時間割・同じ好物になる（`copyLife`。`js/townLogic.js` の `lifeOf`・`foodOf`）。
 - 確認: `node tools/new06test.mjs`（10体の仕組み）、`node tools/new06test.mjs --special`（仕様書「特に確かめること」6つ）、`node tools/wildtest.mjs`（特別ステージの難しさ）、`tools/check.sh new06.js`（画面。`&h=22` で夜）。
+
+## 携帯での軽さ（重くなるのを防ぐ決まり）
+
+- 毎コマの `shadowBlur`（ぼかし）は使わない。携帯ではとても重い。光は、作り置きの絵に焼きこむ（`js/draw.js` の `outlined` の `glow`）か、うすい線を重ねて出す。
+- 絵の作り置き（縁取り・命中の白い光）は、戦いの最初の数コマで1体ずつ済ませる（`js/scenes/battleScene.js` の `warm`）。はじめて出た瞬間に作ると、そのたびに一瞬止まる。
+- 画像は、読みこんだときに先に広げておく（`js/draw.js` の `getImage` の `decode`）。
+- コマ落ちが続いたら、描く細かさを自動で1段下げる（`js/main.js` の `watchFrame`。40ミリ秒より長いコマが4分の1を超えたとき。端末なり → 0.75倍 → …、下限は等倍）。

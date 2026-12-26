@@ -1,3 +1,5 @@
+import { TRIAL_PAR } from '../../data/trialPar.js';
+import { clock, trialStars } from '../state.js';
 import { FULL, W } from '../screen.js';
 // 図鑑: IDKと人間の記録。未発見は黒いシルエット。
 import { CONFIG } from '../../data/config.js';
@@ -56,8 +58,14 @@ export class ZukanScene {
       const pct = zukanPercent(st, y.id);
       drawBar(ctx, r.x + 30 * k, r.y + (many ? 126 : 164), r.w - 60 * k, many ? 7 : 10, pct / 100, '#6fc3e8');
       text(ctx, `解明度 ${pct}%`, r.x + r.w / 2, r.y + (many ? 144 : 188), { size: many ? 13 : 16, align: 'center', color: '#bfeaff' });
-      if (o) text(ctx, '仲間', r.x + r.w - 10, r.y + (many ? 15 : 18), { size: many ? 13 : 15, align: 'right', color: '#6fd08c' });
-      if (z.shiny) text(ctx, '★色違い', r.x + 8, r.y + (many ? 15 : 18), { size: many ? 12 : 14, color: '#ffd35c' });
+      { // 右上: 仲間のしるしと、腕試しの星
+        const n = trialStars(st, y.id);
+        const stars = n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '';
+        const sz = many ? 12 : 15;
+        if (stars) text(ctx, stars, r.x + r.w - 8, r.y + (many ? 15 : 18), { size: sz, align: 'right', color: n === 3 ? '#ffd35c' : '#c9b87a' });
+        if (o) text(ctx, '仲間', r.x + r.w - 8 - (stars ? sz * 3 + 6 : 0), r.y + (many ? 15 : 18), { size: sz, align: 'right', color: '#6fd08c' });
+      }
+      if (z.shiny) text(ctx, lots ? '色違' : '★色違い', r.x + 6, r.y + (many ? 15 : 18), { size: many ? 12 : 14, color: '#ffd35c' });
       if (z.seen) ui.hit(r, () => { this.open = y.id; this.lore = false; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);
@@ -196,7 +204,8 @@ export class ZukanScene {
       text(ctx, RULE_KIND_NAMES[r.kind], p.x + 40, yy, { size: 18, color: '#9fe0ff' });
       text(ctx, z.rules[i] ? r.text : '？？？（現場を調べるとわかる）', p.x + 120, yy, { size: 18, bold: false, color: z.rules[i] ? '#f4efe6' : '#8fa0b0', maxW: 560 });
     });
-    text(ctx, `勝った回数 ${z.wins}　仲間にした回数 ${z.befriended}　現場: ${TRIALS[id].site.name}`, p.x + 40, p.y + 400, { size: 16, bold: false, color: '#c9c0da' });
+    { const n = trialStars(st, id);
+      text(ctx, `腕試しの星 ${'★'.repeat(n)}${'☆'.repeat(3 - n)}　${z.best != null ? `いちばん速い記録 ${clock(z.best)}　` : ''}★3は ${clock(TRIAL_PAR[id])} まで　勝ち ${z.wins}回　仲間 ${z.befriended}回　現場: ${TRIALS[id].site.name}`, p.x + 40, p.y + 400, { size: 16, bold: false, color: n === 3 ? '#ffe9a0' : '#c9c0da', maxW: 680 }); }
 
     // 住民として
     text(ctx, '住民として', p.x + 40, p.y + 446, { size: 20, color: '#ffd35c' });

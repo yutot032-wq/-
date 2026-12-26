@@ -16,10 +16,10 @@ const G = CONFIG.growth;
 const EVO_TIME = 3; // 存在進化の演出の長さ（秒）
 
 export class TrainingScene {
-  constructor(game) {
+  constructor(game, { focus = null } = {}) {
     this.game = game;
     this.t = 0;
-    this.focus = game.state.party[0];
+    this.focus = focus && game.state.idk[focus] ? focus : game.state.party[0];
     this.flash = 0; // 形態変化の演出
     this.evo = null; // 存在進化の確認 { id, step }（2回押して決める）
     this.anim = null; // 存在進化の演出 { id, t }

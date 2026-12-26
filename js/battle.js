@@ -175,8 +175,13 @@ export class Battle {
   // 霊力増加は、同時に1体分だけ有効（いちばん大きいものを使う）
   get regenMul() {
     let mul = 1;
-    for (const u of this.units) if (u.alive && u.side === 'ally' && u.ab.energyRegenMul) mul = Math.max(mul, u.ab.energyRegenMul);
-    return mul * (this.mods.regenMul ?? 1);
+    let statue = 1; // 昼の二宮金次郎像が立っている間は、霊力の回復が上がる（読書で知恵がつく。霊力増加とは別に掛かる）
+    for (const u of this.units) {
+      if (!u.alive || u.side !== 'ally') continue;
+      if (u.ab.energyRegenMul) mul = Math.max(mul, u.ab.energyRegenMul);
+      if (u.stationary && u.ab.statue) statue = R.statueRegen;
+    }
+    return mul * statue * (this.mods.regenMul ?? 1);
   }
   get energyCap() {
     let add = 0;

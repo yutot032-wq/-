@@ -13,7 +13,8 @@ export function getImage(path) {
     e = { img: null, ok: false };
     if (typeof Image !== 'undefined') {
       e.img = new Image();
-      e.img.onload = () => { e.ok = true; };
+      // 読みこんだら、先に絵を広げておく（はじめて描く瞬間に広げると、携帯では一瞬止まる）
+      e.img.onload = () => { const done = () => { e.ok = true; }; if (e.img.decode) e.img.decode().then(done, done); else done(); };
       e.img.src = path;
     }
     cache.set(path, e);
@@ -26,12 +27,14 @@ export function getImage(path) {
 const OUTLINE_RATIO = 0.022; // 縁取りの太さ（画像の幅に対する割合）
 const outlineCache = new Map();
 // edge=縁取りの色 / ghost=true で足元を半透明にする（幽霊らしく）
-function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost = false, ratio = OUTLINE_RATIO, white = false } = {}) {
-  const ck = `${key}:${white ? 'w' : dark ? 'd' : 'n'}`; // white … 形ぜんたいを白く塗ったもの（命中の一瞬の光）
+// glow=色 で、外側にぼんやりした光を付ける（作り置きの絵に焼きこむ。毎コマぼかすと携帯で重い）
+function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost = false, ratio = OUTLINE_RATIO, white = false, glow = null } = {}) {
+  const ck = `${key}:${white ? 'w' : dark ? 'd' : 'n'}${glow || ''}`; // white … 形ぜんたいを白く塗ったもの（命中の一瞬の光）
   let o = outlineCache.get(ck);
   if (!o) {
     const t = Math.max(1, Math.round(img.width * ratio));
-    const pad = t + 2;
+    const blur = glow ? Math.round(img.width * 0.07) : 0;
+    const pad = t + 2 + blur * 2;
     // 画像の形を1色で塗ったもの
     const tint = (color) => {
       const m = document.createElement('canvas');
@@ -49,11 +52,16 @@ function outlined(img, key, dark = false, { edge: edgeColor = '#ffffff', ghost =
     c.width = img.width + pad * 2;
     c.height = img.height + pad * 2;
     const g = c.getContext('2d');
+    if (blur && !white) { g.save(); g.shadowColor = glow; g.shadowBlur = blur; g.drawImage(edge, pad, pad); g.drawImage(edge, pad, pad); g.restore(); }
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       g.drawImage(edge, pad + Math.cos(a) * t, pad + Math.sin(a) * t);
     }
-    g.drawImage(white ? tint('#ffffff') : dark ? tint('#0c0912') : img, pad, pad);
+    const body = white ? tint('#ffffff') : dark ? tint('#0c0912') : img;
+    g.drawImage(body, pad, pad);
+    // 途中で使った絵は、すぐにメモリを返す（携帯は、絵のメモリが少ない）
+    edge.width = edge.height = 0;
+    if (body !== img) body.width = body.height = 0;
     if (ghost && !dark) {
       // 下から3割を、下へ行くほど透けさせる
       const fade = g.createLinearGradient(0, c.height * 0.68, 0, c.height);
@@ -273,7 +281,8 @@ export function tintPanel(ctx, r, { id, form = 1, shiny = false, fill = '#2a2438
     // 金色のふちが、ゆっくり光る（暗くしているときは、光らせずに、うすい金色のふちだけ残す）
     const pulse = 0.5 + 0.5 * Math.sin(t * 1.7);
     ctx.save();
-    if (!dim) { ctx.shadowColor = '#ffd35c'; ctx.shadowBlur = 6 + pulse * 12; }
+    // 外側の光は、うすい線を重ねて出す（ぼかしは携帯で重いので使わない）
+    if (!dim) for (let i = 3; i >= 1; i--) { rr(ctx, r.x - i * 2, r.y - i * 2, r.w + i * 4, r.h + i * 4, radius + i * 2); ctx.strokeStyle = `rgba(255,211,92,${(0.1 + pulse * 0.14) * (4 - i) / 3})`; ctx.lineWidth = 4; ctx.stroke(); }
     rr(ctx, r.x, r.y, r.w, r.h, radius);
     ctx.fillStyle = `rgb(${rgb.join(',')})`;
     ctx.fill();
@@ -407,9 +416,9 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     ctx.translate(x, y);
     ctx.scale(facing, 1);
     // まっ黒な体（ドッペルゲンガー）は、外側に明るい光をまとわせる
-    if ((dk || IDK_BY_ID[id]?.glow) && !sil) { ctx.shadowColor = dk ? '#b8a8ff' : '#dfe8ff'; ctx.shadowBlur = Math.max(4, r * 0.4); }
+    const glow = (dk || IDK_BY_ID[id]?.glow) && !sil ? (dk ? '#b8a8ff' : '#dfe8ff') : null;
     if (crowd) {
-      const o = outlined(img, key, sil, {});
+      const o = outlined(img, key, sil, { glow });
       const cb = contentBox(img, key);
       const top = Math.max(cb.y, cb.y + cb.h - img.height * 0.54); // 後ろの飾り（第4形態の金の輪）は入れず、人のいる高さだけ
       const bx = { x: cb.x, y: top, w: cb.w, h: cb.y + cb.h - top };
@@ -421,18 +430,18 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
       const cw = sw + m * 2;
       const args = [sx, bx.y, cw, bx.h + o.pad * 2, (-cw * k) / 2, (-bx.h * k) / 2 - o.pad * k, cw * k, (bx.h + o.pad * 2) * k];
       ctx.drawImage(o.canvas, ...args);
-      if (flash > 0) { ctx.globalAlpha *= Math.min(1, flash); ctx.drawImage(outlined(img, key, false, { white: true }).canvas, ...args); }
+      if (flash > 0) { ctx.globalAlpha *= Math.min(1, flash); ctx.drawImage(outlined(img, key, false, { white: true, glow }).canvas, ...args); }
       ctx.restore();
       return;
     }
     // 何人も並んだ絵（小さいおじさん）を大きく見せる所では、絵の余白を切りつめて、足元をそろえて描く
     if (wide && IDK_BY_ID[id]?.crowd) {
-      const o = outlined(img, key, sil, {});
+      const o = outlined(img, key, sil, { glow });
       const bx = contentBox(img, key);
       const k = (r * 2.6 * 0.78) / bx.h;
       const args = [bx.x, bx.y, bx.w + o.pad * 2, bx.h + o.pad * 2, (-bx.w * k) / 2 - o.pad * k, r * 1.3 - bx.h * k - o.pad * k, (bx.w + o.pad * 2) * k, (bx.h + o.pad * 2) * k];
       ctx.drawImage(o.canvas, ...args);
-      if (flash > 0) { ctx.globalAlpha *= Math.min(1, flash); ctx.drawImage(outlined(img, key, false, { white: true }).canvas, ...args); }
+      if (flash > 0) { ctx.globalAlpha *= Math.min(1, flash); ctx.drawImage(outlined(img, key, false, { white: true, glow }).canvas, ...args); }
       ctx.restore();
       return;
     }
@@ -445,7 +454,7 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
       ctx.clip();
     }
     // 暗い色の部分（毛・黒髪など）が暗い背景に沈まないよう、外側に細い白い縁取りを付けて描く
-    const o = outlined(img, key, sil, { ghost: !!IDK_BY_ID[id]?.ghost });
+    const o = outlined(img, key, sil, { ghost: !!IDK_BY_ID[id]?.ghost, glow });
     // 正方形の絵は、今までどおり一辺 2.6r。横長の絵は、ふつうは 2.6r の枠に収める（一覧の小さいマス用）。
     // wide=true（戦闘・街・家・大きく見せる所）のときは、高さをそろえたまま横へ広げる（幅は 2.6r × data/idk.js の wide まで）。足元は同じ高さにそろえる
     const asp = img.width / img.height;
@@ -456,7 +465,7 @@ export function drawIdk(ctx, { id, form = 1, name, color, x, y, r, facing = 1, s
     const top = (wide ? r * 1.3 - img.height * k : -img.height * k / 2) - o.pad * k;
     ctx.drawImage(shrunk(o, w * scaleOf(ctx)), left, top, w, o.canvas.height * k);
     if (flash > 0) { // 命中の一瞬、白く光る
-      const wo = outlined(img, key, false, { white: true });
+      const wo = outlined(img, key, false, { white: true, glow });
       ctx.globalAlpha *= Math.min(1, flash);
       ctx.drawImage(shrunk(wo, w * scaleOf(ctx)), left, top, w, o.canvas.height * k);
     }

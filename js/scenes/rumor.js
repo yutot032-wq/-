@@ -1,3 +1,4 @@
+import { trialStars } from '../state.js';
 import { FULL, W } from '../screen.js';
 // 仲間のうわさの掲示板。
 import { CONFIG } from '../../data/config.js';
@@ -91,6 +92,7 @@ export class RumorScene {
       ctx.fill();
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: card.x + card.w / 2, y: card.y + 82, r: 42, facing: -1, silhouette: !seen });
       text(ctx, seen ? `${y.name} のうわさ` : '正体不明のうわさ', card.x + card.w / 2, card.y + 156, { size: 22, align: 'center', color: '#3a2a20' });
+      { const n = trialStars(st, r.idkId); if (n) text(ctx, '★'.repeat(n) + '☆'.repeat(3 - n), card.x + card.w - 16, card.y + 26, { size: 18, align: 'right', color: n === 3 ? '#c08a1a' : '#8a7a58' }); } // 腕試しの星の記録
       wrapText(ctx, r.text, card.x + 22, card.y + 188, card.w - 44, 26, { size: 17, color: '#3a2a20' });
       const ly = card.y + 284;
       text(ctx, '信憑度', card.x + 22, ly, { size: 18, color: '#5a4a38' });

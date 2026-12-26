@@ -1,4 +1,5 @@
 // セーブデータと、そこから読み取る値（レベル込みの能力、時間帯など）。
+import { TRIAL_PAR } from '../data/trialPar.js';
 import { CONFIG, levelMul, isNight } from '../data/config.js';
 import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
 import { INITIAL_TOWN, BUILDING_BY_ID } from '../data/buildings.js';
@@ -91,6 +92,16 @@ export function zukanEntry(state, id) {
   if (!state.zukan[id]) state.zukan[id] = { seen: false, rules: [false, false, false], wins: 0, befriended: 0 };
   return state.zukan[id];
 }
+
+// 腕試しの星（0〜3）: ★1=勝った / ★2=ルールを3つとも守って勝った（仲間にした）/ ★3=3つとも守って、目安の時間（data/trialPar.js）のうちに勝った。
+// いちばん速かった時間は図鑑の z.best（秒）に残す。古いセーブには無いので、無ければ★2まで
+export function trialStars(state, id) {
+  const z = state.zukan[id];
+  if (!z) return 0;
+  if (z.best != null && z.best <= TRIAL_PAR[id]) return 3;
+  return z.befriended > 0 ? 2 : z.wins > 0 ? 1 : 0;
+}
+export const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 // 数えているものを増やす（state.stats）
 export function bump(state, key, n = 1) {

@@ -5,7 +5,7 @@ import { TITLES } from '../data/titles.js';
 import { IDKS } from '../data/idk.js';
 import { BUILDINGS } from '../data/buildings.js';
 import { STAGES } from '../data/stages.js';
-import { zukanPercent } from './state.js';
+import { trialStars, zukanPercent } from './state.js';
 import { isFriend, townSize } from './townLogic.js';
 import { humanity } from './city.js';
 
@@ -39,6 +39,7 @@ export function titleFacts(state) {
     night: Object.keys(state.invasion.night || {}).length,
     ushi: Object.keys(state.invasion.ushi || {}).length,
     humans: Object.values(state.humans || {}).reduce((n, v) => n + v, 0),
+    stars3: IDKS.filter((y) => trialStars(state, y.id) === 3).length, // 腕試しで★3を取った種類
     zukan: Math.round(IDKS.reduce((s, y) => s + zukanPercent(state, y.id), 0) / IDKS.length),
   };
 }

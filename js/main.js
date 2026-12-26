@@ -15,6 +15,8 @@ const ctx = canvas.getContext('2d');
 const rotateNotice = document.getElementById('rotate');
 
 let blocked = false; // 縦持ちの間は止める
+// 描く細かさ（1=端末なり）。コマ落ちが続いたら自動で下げて、描く点の数を減らす（携帯で重くなったときの逃げ道。js/main.js の frame）
+let fine = 1;
 
 // 端末の安全な範囲（カメラの切り欠きや角の丸みを避けた内側）までの余白。CSS の env() を、見えない箱の余白から読む。
 // 確認用: 住所に ?safe=44 を付けると、左右に44ピクセルの切り欠きがあるものとして動く。
@@ -38,7 +40,7 @@ function resize() {
   const ah = Math.max(1, vh - s.t - s.b); // 上下の安全な範囲の内側の高さ
   const w = Math.max(BASE_W, Math.min(MAX_W, Math.round((H * vw) / ah)));
   const scale = Math.min(vw / w, ah / H);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2) * fine);
   canvas.style.width = `${Math.floor(w * scale)}px`;
   canvas.style.height = `${Math.floor(H * scale)}px`;
   canvas.width = Math.floor(w * scale * dpr);
@@ -230,7 +232,20 @@ window.addEventListener('pagehide', () => game.save());
 // ---- 毎フレーム ----
 let last = performance.now();
 let guideT = 0;
+// コマ落ちの見張り: 直近120コマのうち、40ミリ秒より長くかかったコマ（毎秒25コマ未満）が4分の1を超えたら、描く細かさを1段下げる。
+// 省電力で毎秒30コマに抑えられている端末（1コマ33ミリ秒）は数えない。裏に回っていた間の長い空きも数えない。
+const watch = { n: 0, slow: 0 };
+function watchFrame(ms) {
+  if (ms > 400 || document.hidden) { watch.n = watch.slow = 0; return; }
+  watch.n++;
+  if (ms > 40) watch.slow++;
+  if (watch.n < 120) return;
+  const bad = watch.slow / watch.n > 0.25;
+  watch.n = watch.slow = 0;
+  if (bad && Math.min(window.devicePixelRatio || 1, 2) * fine > 1) { fine *= 0.75; resize(); }
+}
 function frame(now) {
+  watchFrame(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   step(dt);

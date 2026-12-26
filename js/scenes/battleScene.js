@@ -103,6 +103,34 @@ export class BattleScene {
     this.bossGone = false;
     if (mode === 'trial' && !this.battle.choice) this.speak(IDK_BY_ID[bossId], IDK_LINES[bossId]?.enter);
     this.stars = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: 60 + Math.random() * 220, s: Math.random() * 1.6 + 0.4 }));
+    // 絵の作り置き（縁取り・命中の白い光）を、戦いの最初の数コマで1体ずつ済ませておく。
+    // 敵や仲間がはじめて出た瞬間に作ると、携帯ではそのたびに一瞬止まる
+    this.warm = [];
+    for (const d of this.battle.party) if (d) this.warm.push({ path: `assets/idk/${IDK_BY_ID[d.id]?.art || d.id}_${d.form}.png`, draw: (c) => drawIdk(c, { id: d.id, form: d.form, shiny: d.shiny, x: 0, y: 0, r: CONFIG.size[d.size] || 40, flash: 1, wide: true, crowd: d.ability?.squad ? [0, d.ability.spawnCount || 5] : null }) });
+    const seen = new Set();
+    for (const m of JSON.stringify(this.stage).match(/"[a-z0-9_]+"/g) || []) {
+      const id = m.slice(1, -1);
+      if (seen.has(id) || !ENEMY_BY_ID[id]) continue;
+      seen.add(id);
+      const e = ENEMY_BY_ID[id];
+      if (e.idkArt) this.warm.push({ path: `assets/idk/${e.idkArt.id}_${e.idkArt.form}.png`, draw: (c) => drawIdk(c, { id: e.idkArt.id, form: e.idkArt.form, invert: e.idkArt.invert, x: 0, y: 0, r: 60, flash: 1, wide: true }) });
+      else this.warm.push({ path: `assets/human/${id}.png`, draw: (c) => drawHuman(c, { id, x: 0, y: 0, r: CONFIG.size[e.size] || 40, flash: 1 }) });
+    }
+    if (mode === 'trial') this.warm.push({ path: `assets/idk/${IDK_BY_ID[bossId]?.art || bossId}_1.png`, draw: (c) => drawIdk(c, { id: bossId, shiny: !!(rumor && rumor.shiny), x: 0, y: 0, r: CONFIG.size[IDK_BY_ID[bossId].size] || 60, flash: 1, wide: true }) });
+    for (const w of this.warm) { getImage(w.path); w.tries = 0; }
+  }
+  // 作り置きを1コマに1体ぶんだけ進める（絵がまだ読めていないものは、あとに回す）
+  warmOne(ctx) {
+    for (let i = 0; i < this.warm.length; i++) {
+      const w = this.warm[i];
+      if (!getImage(w.path)) { if (++w.tries > 600) this.warm.splice(i--, 1); continue; }
+      this.warm.splice(i, 1);
+      ctx.save();
+      ctx.globalAlpha = 0; // 画面には出さない
+      try { w.draw(ctx); } catch { /* 作り置きに失敗しても、戦いは続ける */ }
+      ctx.restore();
+      return;
+    }
   }
 
   update(dt) {
@@ -269,6 +297,7 @@ export class BattleScene {
   // ---------------- 描画 ----------------
   draw(ctx) {
     const b = this.battle;
+    if (this.warm.length) this.warmOne(ctx);
     // 画面の揺れ（戦場だけ。ボタンや文字は揺らさない）
     const sh = this.shakeOn && this.shake > 0.4 ? this.shake : 0;
     ctx.save();
@@ -547,12 +576,14 @@ export class BattleScene {
         const rw = u.radius * 1.25;
         ctx.save();
         ctx.globalAlpha = (u.down > 0 ? 0.35 : 0.75) + Math.sin(this.t * 4 + u.uid) * 0.15;
-        ctx.strokeStyle = '#ffd35c';
-        ctx.lineWidth = 3;
-        ctx.shadowColor = '#ffe9a0';
-        ctx.shadowBlur = 8;
+        // 光は、太くてうすい線を下に重ねて出す（ぼかしは携帯で重い）
         ctx.beginPath();
         ctx.ellipse(u.x, gy, rw, rw * 0.28, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,233,160,0.3)';
+        ctx.lineWidth = 9;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffd35c';
+        ctx.lineWidth = 3;
         ctx.stroke();
         ctx.restore();
       }
@@ -746,8 +777,9 @@ export class BattleScene {
         // 小人の光線銃
         ctx.save();
         ctx.globalAlpha = 1 - p;
-        ctx.strokeStyle = '#9dffb0'; ctx.lineWidth = 10 * (1 - p) + 2; ctx.shadowColor = '#d8ffe0'; ctx.shadowBlur = 16;
-        ctx.beginPath(); ctx.moveTo(e.x, L.groundY - 120); ctx.lineTo(e.x2, L.groundY - 40); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(e.x, L.groundY - 120); ctx.lineTo(e.x2, L.groundY - 40);
+        ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(216,255,224,0.3)'; ctx.lineWidth = 10 * (1 - p) + 18; ctx.stroke();
+        ctx.strokeStyle = '#9dffb0'; ctx.lineWidth = 10 * (1 - p) + 2; ctx.stroke();
         ctx.restore();
       } else if (e.type === 'shock') {
         ctx.strokeStyle = `rgba(255,220,140,${1 - p})`;

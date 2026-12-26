@@ -53,6 +53,7 @@ export const CONFIG = {
     crit: { mul: 3, bossMul: 2 },
     // ---- 追加仕様06（戦い方そのものが違う10体）。効果は今までの7種類の範囲内 ----
     squadGrowGap: 28, // 組（小さいおじさん）が倒れても、がしゃどくろが大きくなるのは、この秒数に1回まで
+    statueRegen: Number(globalThis.process?.env?.SREGEN || 1.15), // 昼の二宮金次郎像が立っている間、霊力の回復にかかる倍率
     statueGuard: 0.5, // 昼の二宮金次郎像が立っている間、朧車が受けるダメージにかかる倍率
     statueOffset: 220, // 昼の二宮金次郎像が立つ場所（朧車の中心から）
     contraryWeak: { seconds: 3, mul: 0.75, speedShare: 0.5 }, // 天邪鬼: 回復を受けたあと seconds 秒は mul 倍に弱る。攻撃の速さは、攻撃力の上がり幅の speedShare ぶんだけ上がる

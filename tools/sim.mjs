@@ -337,7 +337,7 @@ export const SCENARIOS = {
   } },
 };
 
-function run(id, { levelAdd = 2, seed = 1, ids } = {}) {
+export function run(id, { levelAdd = 2, seed = 1, ids } = {}) {
   const sc = SCENARIOS[id];
   const tid = sc.trial || id; // 昼と夜で相手が変わる腕試しは、夜のぶんを別の手順として持つ
   const level = TRIALS[tid].level + levelAdd;

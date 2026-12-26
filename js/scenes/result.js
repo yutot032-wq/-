@@ -6,7 +6,9 @@ import { EVIDENCE_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
 import { IDK_LINES, SHORT, fill } from '../../data/text.js';
 import { townSize } from '../townLogic.js';
-import { drawItem, drawOrb, drawIdk, panel, text, wrapText } from '../draw.js';
+import { drawItem, drawOrb, drawIdk, drawStars, panel, text, wrapText } from '../draw.js';
+import { nearGoal } from '../progress.js';
+import { clock } from '../state.js';
 import { ui } from '../ui.js';
 
 const H = CONFIG.screen.h;
@@ -26,6 +28,9 @@ export class ResultScene {
     for (const c of this.cards) { if (c.rare) at += 0.55; c.at = at; at += 0.45; }
     this.doneAt = at + 0.2;
     this.revealAll = false;
+    // 「もうすこし」: いちばん近い目標を1つだけ見せる（章の終わりの紙芝居の前には出さない）
+    this.near = summary.chapterDone ? null : nearGoal(game.state, summary);
+    if (summary.kind === 'trial' && summary.stars > summary.starsBefore && summary.stars === 3) game.sfx('get');
     if (summary.joined) game.sfx('recruit');
     else if (summary.kind === 'invasion' && summary.first) game.sfx('get');
   }
@@ -80,6 +85,13 @@ export class ResultScene {
       const p = { x: 470, y: 130, w: 760, h: 190 };
       panel(ctx, p, { fill: 'rgba(15,10,25,0.6)' });
       text(ctx, 'ルール', p.x + 24, p.y + 30, { size: 20, color: '#ffd35c' });
+      // 星の記録（今日のうわさは数えない）: ★1=勝った / ★2=3つ守って勝った / ★3=3つ守って、目安の時間のうちに勝った
+      if (!s.daily) {
+        drawStars(ctx, s.stars, 3, p.x + p.w - 96, p.y + 30, 22);
+        const up = s.stars > s.starsBefore;
+        const note = s.win && s.joined ? `${clock(s.time)}${s.newBest ? '（新記録）' : ''}　★3は ${clock(s.par)} まで` : s.best != null ? `いちばん速い記録 ${clock(s.best)}` : '';
+        if (note) text(ctx, note, p.x + p.w - 110, p.y + 30, { size: 16, align: 'right', bold: false, color: up || s.newBest ? '#ffe9a0' : '#c9c0da', maxW: 420 });
+      }
       s.rules.forEach((r, i) => {
         const yy = p.y + 74 + i * 40;
         const ok = r.status === 'ok';
@@ -105,6 +117,14 @@ export class ResultScene {
     // 「もう一度」: 同じ戦いを、すぐやり直す（章の終わりの紙芝居があるときは出さない）
     if (!this.allDone()) { text(ctx, 'タップで、まとめて見る', W / 2, 652, { size: 16, align: 'center', color: '#8f88a8', bold: false }); return; }
     const again = s.again && !s.chapterDone ? s.again : null;
+    if (this.near) {
+      const n = this.near;
+      const q = { x: W / 2 - 440, y: 562, w: 880, h: 40 };
+      panel(ctx, q, { fill: 'rgba(255,211,92,0.14)', stroke: 'rgba(255,211,92,0.6)', radius: 20 });
+      text(ctx, 'もうすこし', q.x + 20, q.y + 21, { size: 15, color: '#ffd35c' });
+      text(ctx, n.text, q.x + 112, q.y + 21, { size: 18, maxW: q.w - 130 - (n.button ? 150 : 0) });
+      if (n.button) ui.button(ctx, { x: q.x + q.w - 150, y: q.y + 3, w: 144, h: 34 }, n.button, () => this.game.go(n.scene, n.args), { size: 16, fill: '#2b5b78', id: 'もうすこし' });
+    }
     if (again) ui.button(ctx, { x: W / 2 - 350, y: 610, w: 340, h: 76 }, 'もう一度', () => this.game.go('battle', again), { size: 28, fill: '#b0503f' });
     ui.button(ctx, { x: again ? W / 2 + 10 : W / 2 - 170, y: 610, w: 340, h: 76 }, 'ホームへ', () => this.next(), { size: 28, fill: '#5a4a80' });
   }

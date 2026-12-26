@@ -11,7 +11,10 @@ import { SHINY } from '../data/shiny.js';
 import { worksAt } from './city.js';
 import { dailyOpen } from './daily.js';
 import { requestList, requestState } from './requests.js';
-import { addEvidence, addItem, bump, formCheck, mark, rumorTimeOk, timeOfDay, zukanEntry } from './state.js';
+import { addEvidence, addItem, bump, clock, formCheck, mark, rumorTimeOk, timeOfDay, trialStars, zukanEntry } from './state.js';
+import { TRIAL_PAR } from '../data/trialPar.js';
+import { levelCost } from '../data/config.js';
+import { nearestTitle } from './titles.js';
 
 function weightedPick(entries, rng) {
   let r = rng() * entries.reduce((s, e) => s + e.weight, 0);
@@ -153,10 +156,13 @@ export function applyTrialResult(state, battle, rumor) {
   let gotShiny = false;
   let duplicate = false;
   let evidence = null;
+  const starsBefore = trialStars(state, id);
+  const bestBefore = z.best ?? null;
   if (win) {
     z.wins++;
     if (battle.befriend) {
       joined = true;
+      if (!daily) z.best = Math.min(z.best ?? Infinity, Math.round(battle.time * 10) / 10); // いちばん速かった時間（星3つの記録。今日のうわさは相手の強さがちがうので数えない）
       z.befriended++;
       if (state.idk[id]) {
         state.idk[id].count++;
@@ -194,6 +200,7 @@ export function applyTrialResult(state, battle, rumor) {
   return {
     kind: 'trial', daily, win, bossId: id, orbs, joined, duplicate, evidence, shiny: !!rumor.shiny, gotShiny,
     photo: battle.photoTaken,
+    stars: trialStars(state, id), starsBefore, par: TRIAL_PAR[id], best: z.best ?? null, newBest: !daily && joined && (bestBefore == null || z.best < bestBefore),
     rules: battle.rules.map((r, i) => ({ kind: r.kind, text: r.text, status: r.status, known: z.rules[i] })),
     time: battle.time,
   };
@@ -277,4 +284,37 @@ export function nextStep(state) {
   if (!STAGES.every((s) => state.invasion.night[s.id])) return go(NEXT.night, 'map', { night: true });
   if (!STAGES.every((s) => (state.invasion.ushi || {})[s.id])) return go(NEXT.ushi, 'map', { ushi: true });
   return go(NEXT.rest, 'town');
+}
+
+// 結果画面の「もうすこし」: いちばん近い目標を1つだけ返す { text, button, scene, args } / 無ければ null。
+// すぐできること（進化・レベル上げ）を先に、次に「あと少しで届くもの」を近い順に出す。罰や取り逃しは入れない
+export function nearGoal(state, s = {}) {
+  const name = (id) => IDK_BY_ID[id].name;
+  const list = []; // { near: 0〜1（1がいちばん近い）, text, button, scene, args }
+  const g = CONFIG.growth;
+  const ids = [...new Set([...state.party, ...Object.keys(state.idk)])].filter((id) => state.idk[id]);
+  // 腕試しの直後: その相手の星
+  if (s.kind === 'trial' && !s.daily && s.win && s.stars < 3) {
+    if (!s.joined) {
+      const left = s.rules.filter((r) => r.status !== 'ok').length;
+      list.push({ near: 0.99, text: `${name(s.bossId)}: あとルール${left}つ守れば、仲間になる（★2）` });
+    } else if (s.par) list.push({ near: s.time <= s.par * 1.5 ? 0.93 : 0.6, text: `${name(s.bossId)}の★3まで あと${Math.ceil(s.time - s.par)}秒（${clock(s.par)} のうちに勝つ）` });
+  }
+  for (const id of ids) {
+    const o = state.idk[id];
+    const inParty = state.party.includes(id);
+    const fc = formCheck(state, id);
+    if (fc.ok) { list.push({ near: inParty ? 1 : 0.98, text: `${name(id)}が、${fc.next === 4 ? '存在進化' : fc.next === 3 ? '真の姿' : '第2形態'}になれる！`, button: '育成へ', scene: 'training', args: { focus: id } }); continue; }
+    if (!inParty || o.level >= g.maxLevel) continue;
+    const cost = levelCost(o.level);
+    const formLv = o.form === 1 ? g.form2Level : o.form === 2 ? g.form3Level : o.form === 3 && IDK_BY_ID[id].forms[3] ? g.form4Level : 0;
+    const toForm = formLv > o.level ? formLv - o.level : 0;
+    const tail = toForm ? `（${formLv === g.form2Level ? '第2形態' : formLv === g.form3Level ? '真の姿' : '存在進化'}のレベルまで あと${toForm}）` : '';
+    if (state.orbs >= cost) list.push({ near: 0.9 + (toForm ? 0.05 / toForm : 0), text: `${name(id)}を Lv${o.level + 1} に上げられる${tail}`, button: '育成へ', scene: 'training', args: { focus: id } });
+    else list.push({ near: 0.85 * (state.orbs / cost), text: `${name(id)}の Lv${o.level + 1} まで あと霊玉${cost - state.orbs}${tail}` });
+  }
+  const t = nearestTitle(state);
+  if (t && t.goal > 0 && t.cur < t.goal) list.push({ near: 0.8 * (t.cur / t.goal), text: `称号まで あと${t.goal - t.cur}: ${t.cond}（${t.cur} / ${t.goal}）`, button: '称号を見る', scene: 'zukan', args: { tab: 'title' } });
+  if (!list.length) return null;
+  return list.reduce((a, b) => (b.near > a.near ? b : a));
 }
