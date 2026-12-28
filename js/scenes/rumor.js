@@ -6,7 +6,8 @@ import { TRIALS } from '../../data/trials.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
-import { allCleared, applyNothingResult, ensureRumors, refreshRumors } from '../progress.js';
+import { allCleared, applyNothingResult, ensureRumors, evolveLeft, recommendRumor, refreshRumors } from '../progress.js';
+import { ROLES } from '../../data/idk.js';
 import { TIME_NAMES, timeOfDay, idkName, zukanEntry } from '../state.js';
 import { drawHuman, drawItem, drawOrb, drawStars, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
@@ -72,7 +73,9 @@ export class RumorScene {
     }
 
     const rumors = st.rumors;
+    const rec0 = recommendRumor(st);
     rumors.forEach((r, i) => {
+      const rec = rec0;
       const cw = rumors.length > 3 ? 284 : 376; // 郵便局があると4件になる
       const card = { x: 60 + i * (cw + 16), y: 160, w: cw, h: 440 };
       ctx.save();
@@ -92,8 +95,19 @@ export class RumorScene {
       ctx.fill();
       drawIdk(ctx, { id: y.id, name: y.name, color: y.color, x: card.x + card.w / 2, y: card.y + 82, r: 42, facing: -1, silhouette: !seen });
       text(ctx, seen ? `${y.name} のうわさ` : '正体不明のうわさ', card.x + card.w / 2, card.y + 156, { size: 22, align: 'center', color: '#3a2a20' });
+      // 役割の色・系統と、「まだ仲間にしていない」「あと何体で存在進化」（会ったことのある相手だけ）
+      if (seen) {
+        const own = st.idk[r.idkId];
+        const left = evolveLeft(st, r.idkId);
+        ctx.fillStyle = ROLES[y.role].color; ctx.fillRect(card.x + 4, card.y + 4, card.w - 8, 7);
+        text(ctx, `${ROLES[y.role].name}・${y.lineage}　${own ? (left > 0 ? `あと${left}体で存在進化` : '仲間') : 'まだ仲間にしていない'}`, card.x + card.w / 2, card.y + 178, { size: 14, align: 'center', color: own ? '#5a4a38' : '#a0401f', maxW: card.w - 24 });
+      }
+      if (i === 0 && rec && rec.id === r.idkId) { // おすすめの札
+        ctx.fillStyle = '#c0443a'; ctx.fillRect(card.x + 8, card.y + 26, 86, 26);
+        text(ctx, 'おすすめ', card.x + 51, card.y + 40, { size: 16, align: 'center', color: '#fff6d8' });
+      }
       { const n = trialStars(st, r.idkId); if (n) text(ctx, '★'.repeat(n) + '☆'.repeat(3 - n), card.x + card.w - 16, card.y + 26, { size: 18, align: 'right', color: n === 3 ? '#c08a1a' : '#8a7a58' }); } // 腕試しの星の記録
-      wrapText(ctx, r.text, card.x + 22, card.y + 188, card.w - 44, 26, { size: 17, color: '#3a2a20' });
+      wrapText(ctx, r.text, card.x + 22, card.y + 204, card.w - 44, 25, { size: 17, color: '#3a2a20' });
       const ly = card.y + 284;
       text(ctx, '信憑度', card.x + 22, ly, { size: 18, color: '#5a4a38' });
       drawStars(ctx, r.cred, 3, card.x + 110, ly, 20, '#c08a1a');
@@ -109,7 +123,19 @@ export class RumorScene {
       text(ctx, '調査が進むと、うわさが増えていきます', 60 + rumors.length * 392 + 188, 380, { size: 18, align: 'center', color: '#d8c8a8', bold: false, maxW: 360 });
     }
 
-    text(ctx, '信憑度が低いうわさは、ガセ（何も出ない・人間の待ち伏せ）のことがある。そのかわり報酬は多め', 60, 650, { size: 17, color: '#d8c8a8', bold: false });
+    // おすすめ（1件）と、その理由。いちばん左の札が、おすすめのうわさ
+    const rec = rec0;
+    if (rec) text(ctx, `おすすめ: ${rec.reason}`, 60, 634, { size: 19, color: '#ffd35c', maxW: 800 });
+    else text(ctx, '信憑度が低いうわさは、ガセのことがある。そのかわり報酬は多め', 60, 634, { size: 16, color: '#d8c8a8', bold: false, maxW: 800 });
+    // 絞り込み: 合ううわさが出やすくなる（次に集めなおしたときから）
+    const chips = [[null, 'ぜんぶ'], ['wall', '壁'], ['fast', '速攻'], ['power', '火力'], ['ranged', '遠距離'], ['new', 'まだ仲間でない'], ['evolve', '存在進化に必要']];
+    let cx = 60;
+    for (const [f, label] of chips) {
+      const w = 26 + label.length * 17;
+      const on = (st.rumorFilter || null) === f;
+      ui.button(ctx, { x: cx, y: 656, w, h: 38 }, label, () => { st.rumorFilter = f; game.save(); }, { size: 15, fill: on ? '#b0503f' : '#4a3f38', id: `絞り込み:${f || 'all'}` });
+      cx += w + 8;
+    }
     const cost = Math.round(CONFIG.rumor.refreshCost * refreshMul(st)); // 郵便局を増築していると半分
     ui.button(ctx, { x: 880, y: 630, w: 360, h: 60 }, `噂を集めなおす（霊玉${cost}）`, () => {
       st.orbs -= cost;

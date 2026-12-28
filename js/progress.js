@@ -7,6 +7,7 @@ import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { NEXT, fill } from '../data/text.js';
+import { IDK_HINTS, RECOMMEND } from '../data/hints.js';
 import { SHINY } from '../data/shiny.js';
 import { worksAt } from './city.js';
 import { dailyOpen } from './daily.js';
@@ -57,13 +58,68 @@ function nextStage(state) {
 // 噂の出る時期。全部落としたあとは「6」（第5章クリア後に出る噂）
 const rumorChapterNow = (state) => (allCleared(state) ? CHAPTERS.length + 1 : currentChapter(state));
 // 噂に出てくるIDK（いまの章までに解放されたもの。最初の2体は1章を越えると出る）
-export function rumorPool(state) {
+// 追加仕様08（P3-1）: 40体が一度に出てこないよう、少しずつ解放する。
+//   ・噂に出るのは「もう仲間にしたIDK」と「解放ずみのIDK」だけ（state.revealed）。
+//   ・まだ仲間にしていない解放ずみのIDKは、同時に RUMOR_OPEN 体まで。1体仲間にすると、次の1体が解放される。
+//   ・1つの章のあいだに新しく解放されるのは、多くて RUMOR_PER_CHAPTER 体まで（第5章をすべて落としたあとは、残りが順に出る）。
+//   ・解放の順番は、噂の出る章（rumorChapter）→ data/idk.js の並び。
+export const RUMOR_OPEN = 3;
+export const RUMOR_PER_CHAPTER = 6;
+function chapterPool(state) {
   const ch = rumorChapterNow(state);
-  return IDKS.filter((y) => (y.rumorChapter >= 1 && y.rumorChapter <= ch) || (y.rumorChapter === 0 && ch >= 2)).map((y) => y.id);
+  return IDKS.filter((y) => (y.rumorChapter >= 1 && y.rumorChapter <= ch) || (y.rumorChapter === 0 && ch >= 2));
+}
+// 解放の順番（報告・手帳用）
+export const RUMOR_ORDER = [...IDKS].filter((y) => y.rumorChapter >= 1).sort((a, b) => a.rumorChapter - b.rumorChapter).map((y) => y.id);
+export function revealRumors(state) {
+  // 以前のセーブ: 会ったことのあるIDKは、解放ずみ
+  if (!state.revealed) state.revealed = IDKS.filter((y) => state.idk[y.id] || state.zukan[y.id]?.seen).map((y) => y.id);
+  state.revealedIn ||= {};
+  const ch = rumorChapterNow(state);
+  const cap = ch > CHAPTERS.length ? 99 : RUMOR_PER_CHAPTER;
+  const rest = chapterPool(state).filter((y) => y.rumorChapter >= 1 && !state.idk[y.id] && !state.revealed.includes(y.id)).sort((a, b) => a.rumorChapter - b.rumorChapter);
+  const open = () => state.revealed.filter((id) => !state.idk[id]).length;
+  while (rest.length && open() < RUMOR_OPEN && (state.revealedIn[ch] || 0) < cap) {
+    state.revealed.push(rest.shift().id);
+    state.revealedIn[ch] = (state.revealedIn[ch] || 0) + 1;
+  }
+}
+export function rumorPool(state) {
+  revealRumors(state);
+  return chapterPool(state).filter((y) => state.idk[y.id] || state.revealed.includes(y.id)).map((y) => y.id);
+}
+// おすすめ（P3-1）: いまの編成に足りない役割、進んでいる章、まだ仲間にしていないIDKから1体えらび、理由を1行で返す { id, reason }。無ければ null
+export function recommendRumor(state) {
+  const pool = rumorPool(state).filter((id) => !state.idk[id]);
+  if (!pool.length) return null;
+  const roles = { wall: 0, fast: 0, power: 0, ranged: 0 };
+  for (const id of state.party) roles[IDK_BY_ID[id].role]++;
+  const lack = ['wall', 'ranged', 'power', 'fast'].find((r) => !roles[r] && pool.some((id) => IDK_BY_ID[id].role === r));
+  const pick = lack ? pool.find((id) => IDK_BY_ID[id].role === lack) : pool[0];
+  const y = IDK_BY_ID[pick];
+  return { id: pick, reason: lack ? fill(RECOMMEND.lack[lack], { name: y.name }) : fill(RECOMMEND.next, { name: y.name, hint: IDK_HINTS[pick] || '' }) };
 }
 // まだ仲間になっていない、いちばん早く出会えるIDK（この噂は必ず信憑度最高で1件出る）
 function rumorTarget(state) {
+  const rec = recommendRumor(state); // おすすめ（足りない役割を先に）。無ければ、いちばん早く出会えるIDK
+  if (rec && IDK_BY_ID[rec.id].rumorChapter >= 1) return rec.id;
   return [...rumorPool(state)].sort((a, b) => IDK_BY_ID[a].rumorChapter - IDK_BY_ID[b].rumorChapter).find((id) => !state.idk[id] && IDK_BY_ID[id].rumorChapter >= 1) || null;
+}
+// 絞り込み（うわさの掲示板）: その条件に合うIDKのうわさが出やすくなる。null=なし / 役割の名前 / 'new'=まだ仲間にしていない / 'evolve'=存在進化に必要
+export function rumorFilterOk(state, id, f) {
+  if (!f) return true;
+  const y = IDK_BY_ID[id];
+  const o = state.idk[id];
+  if (f === 'new') return !o;
+  if (f === 'evolve') return evolveLeft(state, id) > 0;
+  return y.role === f;
+}
+// 存在進化まで、あと何体か（進化ずみ・特別ステージで進化するIDK・まだ仲間でないときは 0）
+export function evolveLeft(state, id) {
+  const y = IDK_BY_ID[id];
+  const o = state.idk[id];
+  if (!o || o.form >= 4 || !y.forms[3] || y.forms[3].evolveBy) return 0;
+  return Math.max(0, CONFIG.growth.form4Need - ((o.count || 1) - 1));
 }
 
 function makeRumor(state, idkId, cred, rng, timed = null) {
@@ -98,7 +154,8 @@ export function refreshRumors(state, rng = Math.random) {
   }
   const pool = rumorPool(state);
   const cands = [];
-  for (const id of pool) cands.push({ idkId: id, timed: null, weight: 2 + (boost[id] || 0) + (state.idk[id] ? 0 : 2) });
+  const fmul = (id) => (state.rumorFilter && rumorFilterOk(state, id, state.rumorFilter) ? 8 : 1); // 絞り込みに合ううわさは、出やすい
+  for (const id of pool) cands.push({ idkId: id, timed: null, weight: (2 + (boost[id] || 0) + (state.idk[id] ? 0 : 2)) * fmul(id) });
   for (const t of TIMED_RUMORS) {
     if (pool.includes(t.idkId) && rumorTimeOk(t.time, tod)) cands.push({ idkId: t.idkId, timed: t, weight: 3 + (boost[t.idkId] || 0) });
   }
