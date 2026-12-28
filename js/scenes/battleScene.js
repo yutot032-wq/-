@@ -14,6 +14,10 @@ import { carInfo, carTotal, unitDef, zukanEntry } from '../state.js';
 import { ENEMY_BY_ID } from '../../data/enemies.js';
 import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawShadow, getImage, panel, rr, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui } from '../ui.js';
+// 攻撃の動きと演出（追加仕様08 P5）: 攻撃の絵・見せ場は js/battleFx.js、姿勢は js/battleMotion.js。どちらも見た目だけ
+import { Show, beginEffects, drawCritNum, drawEffect, drawTelegraphs } from '../battleFx.js';
+import { pose } from '../battleMotion.js';
+import { SHOW } from '../../data/battleFx.js';
 
 const H = CONFIG.screen.h;
 const L = CONFIG.lane;
@@ -85,6 +89,8 @@ export class BattleScene {
     // 手触りの演出の持ちもの
     this.light = st.settings.quality3d === 'light';
     this.shakeOn = st.settings.shake !== false; // 設定の「画面の揺れ」
+    this.show = new Show({ mode: st.settings.fx, light: this.light }); // 見せ場（P5）: 白い光・顔の帯・ボスの登場・まとめて倒した。設定の「演出」で強さが変わる
+    this.poseOpt = { sway: false, cheer: -1, air: false, light: this.light }; // 姿勢を決めるときの指定（使い回す）
     this.parts = []; // 粒（霊玉・かけら）
     this.nums = []; // 飛ぶ数字
     this.freeze = 0; // 動きを止めている残り秒数
@@ -155,6 +161,7 @@ export class BattleScene {
   followCam(dt) {
     const c = this.cam;
     const b = this.battle;
+    if (this.show.intro && b.boss) { c.zoom += (1 - c.zoom) * Math.min(1, dt * 6); c.cx += (b.boss.x - 160 - c.cx) * Math.min(1, dt * 6); this.clampCam(); return; } // ボスの登場（P5）: そのあいだは、ボスを映す
     if (c.mode === 'free' && (c.idle += dt) > 6) c.mode = 'front';
     if (c.mode === 'all') { c.zoom += (this.minZoom() - c.zoom) * Math.min(1, dt * 6); this.clampCam(); return; }
     if (c.mode !== 'front') return;
@@ -172,6 +179,9 @@ export class BattleScene {
     this.followCam(dt);
     if (this.paused || this.tip != null) return;
     const b = this.battle;
+    // 見せ場（P5）の時計を進める。ボスの登場のあいだは、戦闘を止める（時間で必ず終わる。倍速なら短い。タップで飛ばせる）
+    this.show.update(dt, this.speed);
+    if (this.show.blocking()) return;
     // 強い一撃・撃破の直後は、ごく短く全体の動きを止める
     if (this.freeze > 0) { this.freeze -= dt; return; }
     if (this.freezeGap > 0) this.freezeGap -= dt;
@@ -189,6 +199,7 @@ export class BattleScene {
     if (!this.bossSeen && b.bossSpawned) {
       this.bossSeen = true;
       if (b.time > 0.5) this.shake = Math.max(this.shake, 7); // ボスの登場で、小さく揺れる
+      if (b.time > 0.5 && !b.trial && b.boss && !b.result) this.show.startIntro(b.bossDef, true); // ボスの登場（P5）: 暗くなり、名前の帯が出て、歩いて入ってくる
       if (!b.trial) this.speak(b.bossDef, BOSS_LINES[b.bossDef.id]?.enter, true);
     }
     if (this.bossSeen && !this.bossGone && b.boss && !b.boss.alive) {
@@ -209,14 +220,17 @@ export class BattleScene {
     const maxParts = this.light ? FEEL.partsLight : FEEL.parts;
     const maxNums = this.light ? FEEL.numsLight : FEEL.nums;
     let stop = false;
+    let multiN = 0, multiX = 0, multiY = 0; // まとめて倒した数（P5）
+    const part0 = this.parts.length;
     for (const e0 of b.fx.splice(0)) {
+      if (e0.k === 'cut') { this.show.cut(e0); continue; } // 顔の帯（P5）
       const e = { ...e0, x: this.sx(e0.x) }; // 粒と数字は、画面の位置で動かす（カメラの外で描く）
       const er = e.r * (e.base ? BS : VS) * this.cam.zoom; // 見た目の大きさ
       const top = L.groundY - er * 2 - 10;
       if (e.k === 'dmg') {
         if (this.nums.length >= maxNums) this.nums.shift();
         this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: e.crit ? 1.0 : 0.6, big: e.strong || e.heavy, crit: e.crit, ally: e.side === 'ally', poison: e.poison });
-        if (e.crit) { stop = true; this.shake = Math.max(this.shake, 4); } // 超ダメージ: 大きな数字と、小さな揺れ
+        if (e.crit) { stop = true; this.shake = Math.max(this.shake, 4); if (this.show.crit()) this.game.sfx(SHOW.critSe); } // 超ダメージ: 大きな数字と、小さな揺れ。画面が一瞬白くなり、音も変わる（P5）
         if (e.strong) stop = true;
         if (e.heavy) this.shake = Math.max(this.shake, e.base ? 4 : 5); // 大型の攻撃で、小さく揺れる
       } else if (e.k === 'soul') {
@@ -231,6 +245,7 @@ export class BattleScene {
         }
       } else if (e.k === 'kill') {
         if (!e.base) stop = true;
+        if (e.side === 'enemy' && !e.base) { multiN++; multiX += e.x; multiY = Math.min(multiY || top, top); }
         // はじけるかけら
         const bits = this.light ? 4 : 8;
         for (let i = 0; i < bits && this.parts.length < maxParts; i++) {
@@ -248,6 +263,12 @@ export class BattleScene {
           }
         }
       }
+    }
+    // まとめて倒した（P5）: 小さく「3体まとめて！」と出し、もらえる霊力の粒を、ひとかたまりにして飛ばす
+    if (multiN >= SHOW.multi) {
+      const mx = multiX / multiN;
+      this.show.multiKill(multiN, Math.max(FULL.x + 120, Math.min(FULL.x + FULL.w - 120, mx)), Math.max(150, multiY - 34));
+      for (let i = part0; i < this.parts.length; i++) { const p = this.parts[i]; if (p.soul) { p.hold = 0.34; p.vx = (mx - p.x) * 3; p.vy = -150; p.r += 1; } }
     }
     if (stop && this.freezeGap <= 0) {
       this.freeze = FEEL.hitStop / this.speed;
@@ -294,11 +315,11 @@ export class BattleScene {
     const x = this.sx(win ? b.nest.x : b.car.x);
     if (b.retreated) return;
     this.shake = Math.max(this.shake, 11);
-    const n = this.light ? 10 : 22;
+    const n = this.light ? 12 : this.show.mode === 'rich' ? 44 : 34; // 破片が飛ぶ（P5 で増やした）
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
       const v = 160 + Math.random() * 260;
-      this.parts.push({ kind: 'bit', x: x + (Math.random() - 0.5) * 80, y: L.groundY - 40 - Math.random() * 90, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.9, max: 0.9, r: 4 + Math.random() * 6, color: win ? '#8a8494' : '#7a5a48' });
+      this.parts.push({ kind: 'bit', x: x + (Math.random() - 0.5) * 80, y: L.groundY - 40 - Math.random() * 90, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.9, max: 0.9, r: 4 + Math.random() * (i % 3 ? 6 : 14), color: win ? (i % 4 ? '#8a8494' : '#5a5560') : (i % 4 ? '#7a5a48' : '#e8c23a') });
     }
   }
 
@@ -346,15 +367,19 @@ export class BattleScene {
     this.drawBackground(ctx);
     this.drawBases(ctx);
     if (b.order === 'hold') this.drawHoldLine(ctx);
+    drawTelegraphs(ctx, b, this.t); // 範囲攻撃の前ぶれ（P5）: 当たる直前に、地面に範囲を薄く示す
     this.drawUnits(ctx);
     this.drawEffects(ctx);
     ctx.restore();
+    this.show.drawFlash(ctx, PANEL_Y); // 超ダメージの白い光（P5）
     this.drawTopBar(ctx);
     this.drawFeel(ctx);
     if (b.trial) this.drawRules(ctx);
     this.drawPanel(ctx);
     if (this.speech && !b.choice && this.tip == null) this.drawSpeech(ctx);
     this.drawOverlay(ctx);
+    // 見せ場（P5）: 「3体まとめて！」・顔の帯・ボスの登場。説明や一時停止が出ているあいだは出さない
+    if (this.tip == null && !this.paused && !b.choice) this.show.drawHud(ctx, { bossX: b.boss ? this.sx(b.boss.x) : null, bossY: L.groundY - 70 * this.cam.zoom, ui, h: PANEL_Y });
   }
 
   // 粒と、飛ぶ数字（戦場とボタンの上に重ねる。霊玉の粒は、上の帯の所持数まで飛ぶ）
@@ -375,7 +400,7 @@ export class BattleScene {
     for (const n of this.nums) {
       if (n.soul) { text(ctx, `＋${n.n}`, n.x, n.y, { size: 13, align: 'center', color: '#b9a8ff', outline: true, alpha: Math.min(1, n.t / 0.3) }); continue; } // 倒してもらった霊力（小さく）
       const a = Math.min(1, n.t / 0.25);
-      if (n.crit) { const cp = n.t > 0.8 ? 1 + (n.t - 0.8) * 3 : 1; text(ctx, `${n.n}!`, n.x, n.y - 8, { size: Math.round(34 * cp), align: 'center', color: '#ff7a3a', outline: true, alpha: a }); continue; } // 超ダメージは、大きな数字
+      if (n.crit) { drawCritNum(ctx, n); continue; } // 超ダメージは、大きな数字と「！」（P5: js/battleFx.js）
       const pop = n.t > 0.5 ? 1 + (n.t - 0.5) * 4 : 1; // 出た瞬間だけ少し大きい
       text(ctx, `${n.n}`, n.x, n.y, { size: Math.round((n.big ? 20 : 14) * pop), align: 'center', color: n.poison ? '#c08af0' : n.ally ? '#ff9a8a' : n.big ? '#ffd35c' : '#fff6d8', outline: true, alpha: a }); // 毒のダメージは紫
     }
@@ -654,8 +679,12 @@ export class BattleScene {
       const sway = !!(fdef && fdef.sway); // 逆立ちで歩く天邪鬼（第3・第4形態）は、歩くときの揺れが左右
       let y = L.groundY + u.yOff - u.radius;
       if (u.flying) y -= CONFIG.flyHeight + Math.sin(this.t * 3 + u.uid) * 6;
-      else if (!u.human && IDK_BY_ID[u.defId]?.float && !(u.down > 0)) y -= Math.sin(this.t * 3 + u.uid) * 4; // 浮いているIDKは、ふわふわ上下する
-      else if (u.moving && !sway) y -= Math.abs(Math.sin(u.age * 9)) * 4; // 歩行時の上下の揺れ
+      // 歩くときの揺れ・攻撃の動き・のけぞり・喜ぶ動きは、姿勢としてまとめて決める（P5: js/battleMotion.js。歩き方は種類ごと）
+      const po = this.poseOpt;
+      po.sway = sway; po.air = !!u.flying; po.cheer = b.result === 'win' && u.side === 'ally' && this.endT > FEEL.endSlow ? this.endT - FEEL.endSlow : -1;
+      const ps = pose(u, this.t, facing, po);
+      const psRot = ps.rot, psSpin = ps.spin, psDx = ps.dx + (u.isBoss && u === b.boss ? this.show.introShift() : 0); // ボスの登場のあいだは、歩いて入ってくる
+      y += ps.dy;
       // 第4形態（存在進化）: 足元に金色の輪を1つ
       if (u.form >= 4 && u.side === 'ally') {
         const gy = L.groundY + u.yOff;
@@ -676,8 +705,8 @@ export class BattleScene {
       const atkP = Math.max(0, u.atkAnim) / 0.28;
       if (u.ab.hop && atkP > 0) y -= Math.sin(atkP * Math.PI) * 46;
       // 手触り: つぶれ・伸び（足もとを軸に）と、位置のずれ。どれも見た目だけ
-      let sx = 1;
-      let sy = 1;
+      let sx = ps.sx;
+      let sy = ps.sy;
       let ox = sway && u.moving ? Math.sin(u.age * 9) * 5 : 0;
       if (u.crowd) ox -= (u.crowd[0] - (u.crowd[1] - 1) / 2) * 9 * facing; // 小さいおじさんは、同じ所に重ならないよう少しずつずらして描く
       const hit = Math.max(0, u.hitFlash) / 0.2; // 命中: 少しつぶれて戻る
@@ -694,8 +723,7 @@ export class BattleScene {
         if (p > 0.3) { sx *= 1.22; sy *= 0.82; y -= Math.sin(((1 - p) / 0.7) * Math.PI) * 18; }
         else { sy *= 1 - 0.24 * (p / 0.3); sx *= 1 + 0.18 * (p / 0.3); }
       }
-      // 勝利: 仲間が全員、小さく跳ねる
-      if (b.result === 'win' && u.side === 'ally' && this.endT > FEEL.endSlow) y -= Math.abs(Math.sin((this.endT - FEEL.endSlow) * 7 + u.uid)) * 14;
+      // 勝利: 仲間が全員、跳ねて喜ぶ（姿勢の中で決めている）
 
       if (u.state === 'submerged') {
         ctx.strokeStyle = 'rgba(160,220,255,0.8)';
@@ -784,9 +812,10 @@ export class BattleScene {
       }
 
       ctx.save();
-      ctx.translate(u.x + ox + facing * atkP * 8, y);
-      ctx.rotate(facing * atkP * 0.28); // 攻撃時の前傾
-      if (sx !== 1 || sy !== 1) { ctx.translate(0, u.radius); ctx.scale(sx, sy); ctx.translate(0, -u.radius); }
+      ctx.translate(u.x + ox + psDx, y);
+      // 姿勢（P5）: 足もとを軸に、傾いて伸び縮みする（ため → 一気に出る → 当たる → もどる）。転がる歩き方は、体のまんなかを軸に回る
+      if (psRot || sx !== 1 || sy !== 1) { ctx.translate(0, u.radius); if (psRot) ctx.rotate(psRot); ctx.scale(sx, sy); ctx.translate(0, -u.radius); }
+      if (psSpin) ctx.rotate(psSpin);
       const flash = hit * 0.85; // 命中の一瞬、白く光る
       if (u.stunKind === 'sleep' || u.stunKind === 'dream') ctx.scale(1 + Math.sin(this.t * 2) * 0.04, 1 - Math.sin(this.t * 2) * 0.04); // 睡眠時の伸縮
       if (u.dashing && u.moving) {
@@ -853,7 +882,9 @@ export class BattleScene {
 
   drawEffects(ctx) {
     const b = this.battle;
+    beginEffects(b.effects, this.show.env); // 攻撃の絵が多すぎるときは、古いものから省く（P5）
     for (const e of b.effects) {
+      if (drawEffect(ctx, e, this.show.env)) continue; // 攻撃の絵（P5）: キャラごとの絵・範囲攻撃の大きな絵は js/battleFx.js が描く
       const p = 1 - e.t / e.max; // 0→1
       const grow = e.type === 'hit' || e.type === 'fall' || e.type === 'poof'; // キャラに付く演出は、キャラと同じ倍率で描く
       if (grow) { ctx.save(); ctx.translate(e.x, L.groundY); ctx.scale(VS, VS); ctx.translate(-e.x, -L.groundY); }

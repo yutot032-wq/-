@@ -126,6 +126,15 @@ export class Battle {
     return u;
   }
 
+  // ---- 見せ場の合図（追加仕様08 P5）。見た目だけで、画面なし（検証）では何もしない。乱数も、戦闘の数値も使わない ----
+  // 顔の帯: 第3・第4形態の固有能力が出たとき（出すかどうかは、画面の側で決める）
+  cutIn(u, what) { if (!this.headless) this.fx.push({ k: 'cut', what, id: u.defId, form: u.form, side: u.side, shiny: !!u.shiny, x: u.x, r: u.radius }); }
+  // 攻撃の絵: だれが、どこから、どこへ攻撃したか（絵は data/battleFx.js の表で、キャラごとに決まる）
+  atkFx(u, target, more) {
+    if (this.headless) return;
+    this.effects.push({ type: 'atk', by: u.defId, form: u.form, side: u.side, role: u.role, boss: u.isBoss, x: u.hidden ? target.x : u.x, x2: target.x, yo: u.yOff, yo2: target.yOff || 0, r: u.radius, r2: target.radius, fly: u.flying, fly2: !!target.flying, still: !!u.stationary, tails: u.tails, n: (u.fxN = (u.fxN || 0) + 1), step: -1, ...more, t: 0.45, max: 0.45 });
+  }
+
   say(text, x = 640, y = L.groundY - 200, big = false) {
     this.texts.push({ x, y, text, t: big ? 2.2 : 1.5, max: big ? 2.2 : 1.5, big });
   }
@@ -230,6 +239,7 @@ export class Battle {
       if (t.side === 'ally' && u.isBoss && this.trial) this.emit('onAllyAbducted', t);
     }
     if (n) this.say('ふわっ…', u.x, L.groundY - 170);
+    if (n) this.cutIn(u, 'abduct'); // 見た目だけ（P5）
     return n;
   }
   // 溜め技（漆黒ライオンの第4形態）: 前の地面にたたきつける。前方の広い範囲に大きなダメージ
@@ -241,6 +251,7 @@ export class Battle {
     u.ccChain = 0;
     this.effects.push({ type: 'shock', x: u.x + dir * c.radius * 0.5, r: c.radius * 0.55, t: 0.45, max: 0.45 });
     this.say('どごぉん！', u.x + dir * 60, L.groundY - 150);
+    this.cutIn(u, 'slam'); this.atkFx(u, { x: u.x + dir * c.radius * 0.5, radius: u.radius, yOff: u.yOff }, { slam: true, rad: c.radius * 0.55 }); // 見た目だけ（P5）
     for (const t of this.opponents(u)) {
       const gap = (t.x - u.x) * dir - (t.kind === 'base' ? t.radius : 0);
       if (gap < -40 || gap > c.radius) continue;
@@ -743,6 +754,7 @@ export class Battle {
         u.hp = u.maxHp; // 回復の上限（毎秒3%）の例外。そのぶん素の体力を低くしてある
         u.cd = 0.5;
         this.say('立ち上がった！', u.x, L.groundY - 110);
+        this.cutIn(u, 'revive'); // 見た目だけ（P5）
         this.sounds.push('ok');
       }
       return;
@@ -1033,7 +1045,7 @@ export class Battle {
     }
     if (u.hidden) this.effects.push({ type: 'tentacle', x: target.x, t: 0.7, max: 0.7 }); // クラーケンの触手は、敵の足元から出る
     if (u.ab.remoteHand) this.effects.push({ type: 'hand', x: target.x, t: 0.45, max: 0.45 });
-    if (u.ab.projectile) this.effects.push({ type: 'ball', x: u.x, x2: target.x, t: 0.3, max: 0.3 });
+    if (u.ab.projectile) this.effects.push({ type: 'ball', by: u.defId, x: u.x, x2: target.x, t: 0.3, max: 0.3 });
     // 連続攻撃（妖怪っず）: 4発でひとまわり。1発目=ふつう / 2発目=確率で足止め / 3発目=確率で鈍足 / 4発目=強い攻撃
     const combo = u.ab.combo;
     const step = combo ? u.combo++ % 4 : -1;
@@ -1044,6 +1056,7 @@ export class Battle {
       if (!hits.includes(target)) hits.push(target);
       this.effects.push({ type: 'shock', x: target.x, r: big.radius, t: 0.35, max: 0.35 });
       this.say('ぽいっ', u.x, L.groundY - 110);
+      this.cutIn(u, 'bomb'); // 見た目だけ（P5）
     }
     // 超ダメージ: 確率で出る大きな一撃（first: true なら、連続攻撃の1発目だけ）
     const critOn = u.ab.crit && (!u.ab.crit.first || step === 0) && this.rng() < u.ab.crit.chance;
@@ -1079,7 +1092,7 @@ export class Battle {
       if (u.ab.poison) this.applyPoison(t, u, u.ab.poison);
       if (u.ab.knockback) this.knock(t, u.ab.knockback, dir);
       if (u.ab.stunOnHit) this.stun(t, u.ab.stunOnHit.duration, 'flinch');
-      if (u.ab.lift && u.liftsLeft > 0 && this.stun(t, u.ab.lift, 'lift')) u.liftsLeft--; // 触手が持ち上げる（1回の出撃で各触手1度だけ）
+      if (u.ab.lift && u.liftsLeft > 0 && this.stun(t, u.ab.lift, 'lift')) { u.liftsLeft--; this.cutIn(u, 'lift'); } // 触手が持ち上げる（1回の出撃で各触手1度だけ）
       if (freeze) this.stun(t, freeze.duration, 'freeze');
       if (step === 1 && this.rng() < combo.stunChance) this.stun(t, combo.stun, 'flinch');
       if (step === 2 && this.rng() < combo.slowChance) this.applySlow(t, combo.slow, combo.slowT);
@@ -1091,6 +1104,7 @@ export class Battle {
     if (critOn && u.ab.crit.heal) {
       for (const a of this.units) if (a.alive && a.side === u.side) this.heal(a, a.maxHp * u.ab.crit.heal);
       this.say('ツイてる！', u.x, L.groundY - 130);
+      this.cutIn(u, 'critheal'); // 見た目だけ（P5）
       this.stats.critHeals++;
     }
     // すっぱいの第4形態: ナイフで n 回攻撃するたびに、高速のパンチを hits 回たたき込む
@@ -1098,11 +1112,13 @@ export class Battle {
     if (fl && ++u.atkCount % fl.n === 0) {
       for (let k = 0; k < fl.hits && target.alive; k++) dealt += this.damage(target, u.atk * fl.mul, u);
       this.say('だだだだだっ！', u.x, L.groundY - 110);
+      this.cutIn(u, 'flurry'); // 見た目だけ（P5）
     }
     // まとめて吹き飛ばす（天狗）: 当たった相手のまわりの敵も、吹き飛ばす（ダメージは無い）
     if (u.ab.knockRadius && target.kind === 'unit') for (const t of this.opponents(u)) if (t.kind === 'unit' && t.alive && !hits.includes(t) && Math.abs(t.x - target.x) <= u.ab.knockRadius) this.knock(t, u.ab.knockback, dir);
     if (u.ab.rampUp) u.ramp = Math.min(u.ab.rampUp.max, u.ramp + u.ab.rampUp.per);
     if (u.ab.lifesteal && dealt > 0) this.heal(u, dealt * u.ab.lifesteal);
+    this.atkFx(u, target, { step, alt: alt ? !!spark : null, big: !!big, crit: !!critOn, behind, flurry: !!(fl && u.atkCount % fl.n === 0), full: !!(u.ab.tails && u.ab.tails.fullSplash && u.tails >= u.ab.tails.max), rad: u.ab.splashRadius || (big && big.radius) || u.ab.selfSplash || 0 }); // 見た目だけ（P5）
     this.sounds.push(`attack:${u.defId}:${u.form}`); // 攻撃音はキャラごと（data/audio.js の ATTACK_SE）
   }
 
@@ -1120,6 +1136,7 @@ export class Battle {
     u.atkAnim = 0.28;
     this.effects.push({ type: 'shock', x: near.x, r: d.radius || 50, t: 0.35, max: 0.35 });
     this.say('どーん！', near.x, L.groundY - 130);
+    this.cutIn(u, 'dive'); this.atkFx(u, near, { dive: true, rad: d.radius || 50 }); // 見た目だけ（P5）
     for (const t of hits) {
       if (d.stun && t.kind === 'unit') this.stun(t, d.stun, 'flinch');
       this.damage(t, u.atk * d.mul, u);
@@ -1136,6 +1153,7 @@ export class Battle {
     if (!near) return;
     const ls = u.ab.lastStrike;
     this.effects.push({ type: 'ball', x: u.x, x2: near.x, t: 0.3, max: 0.3 });
+    this.cutIn(u, 'last'); // 見た目だけ（P5）
     if (ls.both) {
       // 両方が出る: いちばん近い敵を足止め、その次に近い敵を吹き飛ばす（別々の敵に1体ずつ。敵が1体だけなら足止めだけ）
       let second = null;
@@ -1281,6 +1299,7 @@ export class Battle {
     if (!near) return;
     this.effects.push({ type: 'beam', x: u.x, x2: near.x, t: 0.4, max: 0.4 });
     this.say('びーっ！', u.x, L.groundY - 150);
+    this.cutIn(u, 'last'); // 見た目だけ（P5）
     this.critNow = true;
     this.damage(near, u.atk * (near.isBoss ? R.crit.bossMul : R.crit.mul), u);
     this.critNow = false;
@@ -1323,12 +1342,14 @@ export class Battle {
         t.x = t.side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset;
         t.stun = 0; t.stunKind = null; t.poisonT = 0; t.poisonDps = 0; t.leapCd = 2;
         this.say('トンネルへ…', t.x, L.groundY - 110);
+        this.cutIn(t, 'tunnel'); // 見た目だけ（P5）
         return dealt;
       }
       if (t.ab.secondWind && !t.windUsed) {
         t.windUsed = true;
         t.hp = Math.max(1, Math.round(t.maxHp * t.ab.secondWind));
         this.say('まだまだ！', t.x, L.groundY - 110);
+        this.cutIn(t, 'wind'); // 見た目だけ（P5）
         if (t.isBoss && this.trial) this.emit('onBossRevive');
         return dealt;
       }
@@ -1386,6 +1407,7 @@ export class Battle {
           for (const o of this.units) if (o.alive && o.side !== t.side && o.down <= 0 && Math.abs(o.x - t.x) <= t.ab.deathKnock.radius) this.knock(o, t.ab.deathKnock.knockback, t.side === 'ally' ? 1 : -1);
           this.effects.push({ type: 'shock', x: t.x, r: t.ab.deathKnock.radius, t: 0.35, max: 0.35 });
           this.say('ごごご…', t.x, L.groundY - 130);
+          this.cutIn(t, 'avalanche'); // 見た目だけ（P5）
         }
       }
     }
