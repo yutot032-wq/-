@@ -4,6 +4,7 @@ import { BASE_MODELS, DOOR } from './models3d/base.js';
 import { MODELS_A } from './models3d/a.js';
 import { MODELS_B } from './models3d/b.js';
 import { MODELS_C } from './models3d/c.js';
+import { MODELS_D } from './models3d/d.js'; // 追加仕様08: 新しい店14軒
 
 // 人間資料館（3×3）: 石づくり、正面に柱が4本、三角の破風
 const MUSEUM = [
@@ -19,7 +20,7 @@ const MUSEUM = [
   { s: 'win', p: [-1.2, 0.5, -0.1], d: [0.5, 0.44], face: 'l' },
   { s: 'win', p: [1.2, 0.5, -0.1], d: [0.5, 0.44], face: 'r' },
 ];
-export const MODELS = { ...BASE_MODELS, ...MODELS_A, ...MODELS_B, ...MODELS_C, museum: MUSEUM };
+export const MODELS = { ...BASE_MODELS, ...MODELS_A, ...MODELS_B, ...MODELS_C, ...MODELS_D, museum: MUSEUM };
 
 // 地面に敷くもの（1マス）。色は平面の街と同じ系統のくすんだ色。
 export const GROUND = {
