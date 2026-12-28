@@ -9,7 +9,7 @@ export default async function({g,ui,frames,tap,at,log}){
   tap('街'); frames(20);
   const sc=()=>g.scene; const tapCell=(x,y)=>{ const p=sc().toScreen(x+0.5,y+0.5); frames(1); if(!ui.tap(p.x,p.y)) sc().onTap(p.x,p.y); frames(1); };
   // 1. 置く前に向きを決める
-  tap('建てる'); tap('▶'); tap('▶'); tap('建物:old_house'); frames(1);
+  tap('建てる'); tap('建てる:家'); tap('建物:old_house'); frames(1);
   tap('向き'); tap('向き'); frames(2); at('build');
   tapCell(1,14); const h=cellAt(st,1,14); log('奥向きで置けた '+(h&&h.rot===2));
   tap('向き'); tapCell(5,14); log('左向きで置けた '+(cellAt(st,5,14)?.rot===3));

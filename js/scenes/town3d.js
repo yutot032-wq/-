@@ -9,8 +9,8 @@ import { CITY } from '../../data/city.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { bump, idkName, timeOfDay } from '../state.js';
-import { activityAt, canBuild, canPlace, cellAt, production, sizeOf, townSize, unlockText } from '../townLogic.js';
-import { drawIdk, drawItem, panel, shinyCanvas, text, floatOf, tentacleCanvas } from '../draw.js';
+import { activityAt, canBuild, canPlace, cellAt, sizeOf, townSize, unlockText } from '../townLogic.js';
+import { drawIdk, panel, shinyCanvas, text, floatOf, tentacleCanvas } from '../draw.js';
 import { ui } from '../ui.js';
 import { nearLabel, nearOf, workersOf } from '../city.js';
 import { isRush } from '../transit.js';
@@ -48,8 +48,8 @@ function frontMark(x, y, s, rot = 0) {
 }
 
 export class Town3DScene extends TownScene {
-  constructor(game) {
-    super(game);
+  constructor(game, args = {}) {
+    super(game, args); // 生産の一覧などから開くときの指定（focus / assign / build）は、平面の街と同じ
     this.view = null;
     this.help = matchMedia('(pointer: coarse)').matches ? '1本指で移動・2本指で回転と傾きと拡大縮小' : '左ドラッグで移動・右ドラッグで回転・ホイールで拡大縮小';
     this.built = '';
@@ -69,6 +69,8 @@ export class Town3DScene extends TownScene {
       this.rebuild();
       this.resetView(true);
       this.startView();
+      const c = this.argCell; // 生産の一覧からえらんだ店: 立体の表示が始まってから、視点をそこへ置く
+      if (c && game.state.town.cells.includes(c)) this.lookAt(c.x + sizeOf(c) / 2, c.y + sizeOf(c) / 2, true);
     }).catch((e) => { console.error(e); this.fallback(String(e && e.message || e).slice(0, 80)); });
   }
   // 描いている途中で失敗したら、真っ暗のままにせず、平面の街に切り替えて理由を出す
@@ -389,43 +391,33 @@ export class Town3DScene extends TownScene {
     }
     const free = this.mode === 'view' && !this.chooser && !this.confirmRemove;
     this.faceStat.face = this.faceStat.empty = 0;
+    this.signs.clear();
     for (const b of v.boxes) {
       const c = b.cell;
-      const made = production(c);
       const kind = BUILDING_BY_ID[c.type].kind;
       const faced = kind === 'house' || kind === 'shop';
-      if (!(c.stock > 0) && !made && !faced) continue;
+      if (!faced) continue;
       const p = proj(v, (b.box.min.x + b.box.max.x) / 2, b.box.max.y + 0.35, (b.box.min.z + b.box.max.z) / 2);
       if (!p || p.y < 80 || p.y > H || p.x < 0 || p.x > W) continue;
-      // 持ち主（家）・店員（店）の顔の丸。空き家・店員のいない店は「空き」の印。品物の絵があるときは、その上に出す
-      if (faced) this.drawFace(ctx, faceOf(c), p.x, p.y - (c.stock > 0 ? 42 : made ? 26 : 0), TOWN_VIEW.face3d);
-      if (!(c.stock > 0) && !made) continue;
-      if (!(c.stock > 0)) {
-        // 品物がたまっていない店にも、いま作っている品物の小さな絵を出す（なんの店かが、すぐわかるように）
-        ctx.fillStyle = 'rgba(244,239,230,0.85)';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y + 6, 13, 0, Math.PI * 2);
-        ctx.fill();
-        drawItem(ctx, made.id, p.x, p.y + 6, 9.5);
-        continue;
-      }
+      // 持ち主（家）・店員（店）の顔の丸。空き家・店員のいない店は「空き」の印。
+      // 品物を作る店は、顔のとなりに看板（いま作っている品物の絵。なんの店かが、すぐわかるように）
+      const sign = this.signOf(c);
+      const R = TOWN_VIEW.face3d;
+      const y = p.y - (sign ? 8 : 0);
+      this.drawFace(ctx, faceOf(c), p.x - (sign ? R - 1 : 0), y, R);
+      if (!sign) continue;
+      if (!(c.stock > 0)) { this.drawSign(ctx, c, sign, p.x + R + 1, y, 14); continue; }
+      // 品物がたまっている店は、看板を大きくして弾ませ、数を付ける（タップで受け取る）
       const bob = Math.sin(this.t * 3 + c.uid) * 3;
-      const r = 20;
-      ctx.fillStyle = 'rgba(244,239,230,0.95)';
-      ctx.strokeStyle = '#1d1826';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y + bob, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      const prod = production(c);
-      if (prod) drawItem(ctx, prod.id, p.x, p.y + bob, 14);
+      const r = 18;
+      const sx = p.x + R + 5;
+      this.drawSign(ctx, c, sign, sx, y + bob, r);
       ctx.fillStyle = '#ff5a5a';
       ctx.beginPath();
-      ctx.arc(p.x + r * 0.8, p.y + bob - r * 0.7, 10, 0, Math.PI * 2);
+      ctx.arc(sx + r * 0.9, y + bob - r * 0.85, 10, 0, Math.PI * 2);
       ctx.fill();
-      text(ctx, `${c.stock}`, p.x + r * 0.8, p.y + bob - r * 0.7 + 1, { size: 13, align: 'center', color: '#fff' });
-      if (free) ui.hit({ x: p.x - 28, y: p.y - 28, w: 56, h: 56 }, () => this.collect(c), `受け取る:${c.type}`);
+      text(ctx, `${c.stock}`, sx + r * 0.9, y + bob - r * 0.85 + 1, { size: 13, align: 'center', color: '#fff' });
+      if (free) ui.hit({ x: sx - 28, y: y - 28, w: 56, h: 56 }, () => this.collect(c), `受け取る:${c.type}`);
     }
     // 季節と行事の飾り
     drawSeason(ctx, this, (wx, wy) => { const p = proj(v, wx - n / 2, 0, wy - n / 2); if (!p || p.y < 64) return null; const q2 = proj(v, wx + 1 - n / 2, 0, wy - n / 2); p.k = q2 ? Math.max(8, Math.hypot(q2.x - p.x, q2.y - p.y)) : 20; return p; }, { tod, now });
@@ -493,7 +485,7 @@ export class Town3DScene extends TownScene {
     const above = (s) => {
       const box = s.cell && v.boxes.find((b) => b.cell === s.cell);
       const p = box ? proj(v, (box.box.min.x + box.box.max.x) / 2, box.box.max.y + 0.35, (box.box.min.z + box.box.max.z) / 2) : proj(v, s.x - n / 2, s.cell ? 0.6 : IDK_TOP + 0.12, s.y - n / 2);
-      if (p && box) p.y -= (s.cell.stock > 0 ? 42 : production(s.cell) ? 26 : 0) + TOWN_VIEW.face3d + 4; // 顔の丸（と品物の絵）の上
+      if (p && box) p.y -= (this.signOf(s.cell) ? 8 : 0) + TOWN_VIEW.face3d + 4; // 顔の丸（と看板）の上
       return p;
     };
     if (gs) { const p = above(gs); if (p) this.drawArrow(ctx, p.x, Math.max(120, p.y)); }

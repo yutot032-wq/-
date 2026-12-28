@@ -9,16 +9,16 @@ export default async function({g,frames,tap,at,q,log}){
   const st=g.state; st.orbs=99999; for(const id of ['zashiki','ittan','hanako','kuchisake','tsuchinoko','chupacabra','bigfoot','nessie']) st.idk[id]={count:1,level:5,form:1};
   if(st.settings.townView!=='3d') throw new Error('最初の設定が立体になっていない');
   if(q.get('q')) st.settings.quality3d=q.get('q');
-  // 全部の建物を並べた街（24×24マス）
-  st.town.bought=6; st.town.cells=[]; const n=townSize(st);
+  // 全部の建物を並べた街（32×32マス。店が33軒に増えたので、5段に並べる）
+  st.town.bought=10; st.town.cells=[]; const n=townSize(st);
   const put=(type,x,y,extra)=>{ if(!canPlace(st,BUILDING_BY_ID[type],x,y)) return null; const c=newCell(st,type,x,y,extra); st.town.cells.push(c); return c; };
-  for(let x=0;x<n;x++){ put('road',x,5); put('road',x,11); put('road',x,17); if(x>1&&x<n-2) put('rail',x,22); }
-  for(let y=0;y<22;y++) put('road',11,y);
-  for(const [x,y] of [[19,18],[20,18],[21,18],[19,19],[20,19],[21,19],[20,20]]) put('pond',x,y);
-  for(const [x,y] of [[14,18],[15,18],[14,19],[15,19]]) put('soil',x,y);
-  const rows=[2,8,14,19]; let ri=0, cx=0;
+  for(let x=0;x<n;x++){ put('road',x,5); put('road',x,11); put('road',x,17); put('road',x,23); if(x>1&&x<n-2) put('rail',x,n-2); }
+  for(let y=0;y<n-2;y++) put('road',11,y);
+  for(const [x,y] of [[27,24],[28,24],[29,24],[27,25],[28,25],[29,25],[28,26]]) put('pond',x,y);
+  for(const [x,y] of [[22,24],[23,24],[22,25],[23,25]]) put('soil',x,y);
+  const rows=[2,8,14,20,26]; let ri=0, cx=0;
   for(const b of BUILDINGS){ if(b.kind==='ground') continue; const s=b.size||1; let placed=null;
-    for(let tries=0;tries<60&&!placed;tries++){ const y=rows[ri]+ (s===1?2:3-s) + (s===4?-1:0); if(cx+s>n){ cx=0; ri++; continue; } if(cx<=11&&cx+s>11){ cx=12; continue; } placed=put(b.id,cx,Math.max(0,y),{product:b.products?b.products[0]:null}); cx+=s+(s===1?0:1); }
+    for(let tries=0;tries<60&&!placed;tries++){ const y=rows[ri]+ (s===1?2:3-s) + (s===4?-1:0); if(cx+s>n){ cx=0; ri++; if(ri>=rows.length) break; continue; } if(cx<=11&&cx+s>11){ cx=12; continue; } placed=put(b.id,cx,Math.max(0,y),{product:b.products?b.products[0]:null}); cx+=s+(s===1?0:1); }
     if(!placed) log('置けなかった: '+b.id); }
   const ids=Object.keys(st.idk); let k=0;
   for(const c of st.town.cells){ const d=BUILDING_BY_ID[c.type]; if(d.kind==='house') for(let i=0;i<2&&k<ids.length;i++) moveIn(st,c,ids[k++]); }
@@ -26,7 +26,7 @@ export default async function({g,frames,tap,at,q,log}){
   g.go('town'); if(g.scene.constructor.name!=='Town3DScene') throw new Error('立体の街が開かない');
   const sc=g.scene; for(let i=0;i<200 && !sc.view;i++) await new Promise(r=>setTimeout(r,20));
   if(!sc.view) throw new Error('立体の表示が始まらない');
-  const c=sc.view.cam; c.dist=Number(q.get('dist')||46); if(q.get('yaw')) c.yaw=Number(q.get('yaw'))*Math.PI/180; if(q.get('pitch')) c.pitch=Number(q.get('pitch'))*Math.PI/180; c.x=Number(q.get('x')||0); c.z=Number(q.get('z')||0); /* 街は自分の家の近くから始まるので、ここでは街のまんなかから全体を見る */
+  const c=sc.view.cam; c.dist=Number(q.get('dist')||60); if(q.get('yaw')) c.yaw=Number(q.get('yaw'))*Math.PI/180; if(q.get('pitch')) c.pitch=Number(q.get('pitch'))*Math.PI/180; c.x=Number(q.get('x')||0); c.z=Number(q.get('z')||0); /* 街は自分の家の近くから始まるので、ここでは街のまんなかから全体を見る */
   frames(120); await new Promise(r=>setTimeout(r,500)); frames(30);
   log('描画 '+JSON.stringify(sc.view.info())+' 見えている住民 '+sc.view.sprites.size+' 電車 '+(sc.train&&sc.train.path?'走っている':'なし'));
   at('view');
