@@ -1,6 +1,8 @@
 // 段階C: タイトル→紙芝居→ホーム→噂→調査→遭遇→腕試し→結果→ホーム。全10体の腕試しと、ガセ・待ち伏せ。
-import { SCENARIOS } from '../sim.mjs';
+import { SCENARIOS, formAt, chapterAt } from '../sim.mjs';
 import { TRIALS } from '../../data/trials.js';
+import { CONFIG } from '../../data/config.js';
+import { carCap } from '../../js/state.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
   at('title'); tap('はじめる'); frames(3); at('story'); tap('次へ'); tap('とばす');
   at('tutorial'); for(let i=0;i<7;i++) tap('dialog'); at('home');
@@ -18,19 +20,26 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   log('owned '+Object.keys(g.state.idk).join()+' orbs '+g.state.orbs);
   // 残りの腕試しを、育てた状態で直接はじめる
   const st=g.state;
-  Object.assign(st.items,{candy:9,pomade:9,flashlight:9,sonic:9,camera:9,sake:9,decoy:9,bone_meat:9,cucumber:9});
   const rumorOf=(id,truth='real')=>({idkId:id,truth,cred:3,danger:1,orbs:100,text:TRIALS[id].rumor,time:null,chapter:1});
-  for(const id of Object.keys(TRIALS)){
-    const lv=TRIALS[id].level+2; const sc0=SCENARIOS[id];
-    for(const y of sc0.ids) st.idk[y]={count:1,level:lv,form:lv>=10?2:1};
-    st.party=sc0.ids.slice(0,5); st.loadout=sc0.items.slice(0,3); st.carLevel=Math.min(4,Math.floor(lv/8));
+  // 手順（tools/sim.mjs の SCENARIOS）と同じ条件にそろえる: 適正レベル+2、形態はレベルなり、朧車はその章までに上げられる段階の半分。昼と夜で相手が変わる腕試し（二宮金次郎像）は、夜のぶんも遊ぶ
+  let joined=0, total=0;
+  for(const key of Object.keys(SCENARIOS)){
+    const sc0=SCENARIOS[key]; const id=sc0.trial||key;
+    globalThis.__hour = sc0.night ? 0 : 12; // 端末の時刻に左右されないよう、昼（12時）か夜（0時）に決める
+    const lv=TRIALS[id].level+2;
+    for(const y of sc0.ids) st.idk[y]={count:1,level:lv,form:formAt(lv)};
+    st.party=sc0.ids.slice(0,5); st.loadout=sc0.items.slice(0,3);
+    Object.assign(st.items,{candy:9,pomade:9,flashlight:9,sonic:9,camera:9,sake:9,decoy:9,bone_meat:9,cucumber:9,aburaage:9,sasa_dango:9}); // 道具は毎回そろえ直す（使うと減るので）
+    st.car=Object.fromEntries(CONFIG.carUp.items.map((it)=>[it.id,Math.round(carCap(chapterAt(lv))*0.5)]));
     st.zukan[id]={seen:true,rules:[true,true,true],wins:0,befriended:0};
     g.go('battle',{mode:'trial',rumor:rumorOf(id),bossId:id}); frames(3);
     if(id==='kuchisake') at('choice');
-    b=play(id);
-    log(id.padEnd(10)+' Lv'+lv+' '+b.result+' befriend '+b.befriend+' '+b.rules.map(r=>r.status).join()+' t='+Math.round(b.time));
-    tap('結果を見る'); if(stop==='result-'+id) at('result-'+id); tap('ホームへ');
+    b=play(key); total++; if(b.befriend) joined++;
+    log(key.padEnd(10)+' Lv'+lv+' '+b.result+' befriend '+b.befriend+' '+b.rules.map(r=>r.status).join()+' t='+Math.round(b.time));
+    tap('結果を見る'); if(stop==='result-'+key) at('result-'+key); tap('ホームへ');
   }
+  globalThis.__hour = 12;
+  log('腕試し 仲間化 '+joined+'/'+total);
   // ガセ（何も出ない）と、人間の待ち伏せ
   g.go('investigate',{rumor:rumorOf('zashiki','nothing')}); frames(5); tap('スキップ'); tap('場所0'); tap('場所1'); tap('場所2'); tap('先へ進む');
   for(let i=0;i<8 && !ui.labels().includes('帰る');i++){ frames(50); if(ui.labels().includes('スキップ')) tap('スキップ'); }
