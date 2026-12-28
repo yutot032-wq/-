@@ -177,6 +177,17 @@ if (args.part) {
   fs.writeFileSync(args.json, JSON.stringify(res));
   process.exit(0);
 }
+// --pick=i/k --json=ファイル: IDKごとの採用時勝率の材料（出た回数・勝った回数・目標の合計）を、k 個に分けたうちの i 番目だけ数えて書き出す。
+//   tools/pickmerge.mjs が足し合わせて、同じコスト帯の中で強さの補正（FIT.idk）を寄せる
+if (args.pick) {
+  const [pi, pk] = String(args.pick).split('/').map(Number);
+  const keep = TARGETS.filter((t, i) => i % pk === pi);
+  const all = TARGETS.splice(0, TARGETS.length, ...keep);
+  const rec = pickRates(N);
+  TARGETS.splice(0, TARGETS.length, ...all);
+  fs.writeFileSync(args.json, JSON.stringify(rec));
+  process.exit(0);
+}
 // --solo: 1体だけで勝てる編成だけを調べて終わる（数値を直すときの手早い確認用）
 if (args.solo) {
   const list = soloList(Number(args.n || 8));
