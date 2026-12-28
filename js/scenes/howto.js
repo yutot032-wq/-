@@ -20,7 +20,7 @@ export class HowtoScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, 'あそびかた', { back: { act: () => game.go('settings') } });
     HOWTO.forEach((h, i) => {
-      ui.button(ctx, { x: 24, y: 80 + i * 74, w: 226, h: 64 }, h.title, () => { this.page = i; }, { size: 22, fill: this.page === i ? '#b0503f' : '#3d3552', id: `あそびかた:${i}` });
+      ui.button(ctx, { x: 24, y: 76 + i * (HOWTO.length > 7 ? 64 : 74), w: 226, h: HOWTO.length > 7 ? 56 : 64 }, h.title, () => { this.page = i; }, { size: 22, fill: this.page === i ? '#b0503f' : '#3d3552', id: `あそびかた:${i}` });
     });
     const h = HOWTO[this.page];
     // 画面の絵
@@ -32,10 +32,12 @@ export class HowtoScene {
     // 文
     const p = { x: 270, y: 396, w: 986, h: 308 };
     panel(ctx, p, { fill: 'rgba(15,10,25,0.6)' });
-    let y = p.y + 28;
+    const small = h.lines.length > 5; // 行の多いページは、字を少し小さくして収める
+    const size = small ? 16 : 18;
+    let y = p.y + (small ? 22 : 28);
     for (const line of h.lines) {
-      text(ctx, '・', p.x + 16, y, { size: 18, color: '#ffd35c' });
-      y = wrapText(ctx, line, p.x + 40, y, p.w - 64, 25, { size: 18 }) + 6;
+      text(ctx, '・', p.x + 16, y, { size, color: '#ffd35c' });
+      y = wrapText(ctx, line, p.x + 40, y, p.w - 64, small ? 21 : 25, { size }) + (small ? 3 : 6);
     }
   }
 }
