@@ -125,8 +125,17 @@ export class ResultScene {
       text(ctx, n.text, q.x + 112, q.y + 21, { size: 18, maxW: q.w - 130 - (n.button ? 150 : 0) });
       if (n.button) ui.button(ctx, { x: q.x + q.w - 150, y: q.y + 3, w: 144, h: 34 }, n.button, () => this.game.go(n.scene, n.args), { size: 16, fill: '#2b5b78', id: 'もうすこし' });
     }
-    if (again) ui.button(ctx, { x: W / 2 - 350, y: 610, w: 340, h: 76 }, 'もう一度', () => this.game.go('battle', again), { size: 28, fill: '#b0503f' });
-    ui.button(ctx, { x: again ? W / 2 + 10 : W / 2 - 170, y: 610, w: 340, h: 76 }, 'ホームへ', () => this.next(), { size: 28, fill: '#5a4a80' });
+    // 負けたときは、理由の手がかりを1行（「もうすこし」の上）
+    if (!s.win && s.hint) text(ctx, s.hint, W / 2, 546, { size: 18, align: 'center', color: '#ffb0a0', maxW: W - 120 });
+    // ボタン: つぎのステージ ／ もう一度 ／ 街へ ／ ホームへ（章の終わりの紙芝居があるときは、ホームへだけ）
+    const btns = [];
+    if (s.nextStage && !s.chapterDone) btns.push(['つぎのステージ', () => this.game.go('battle', { mode: 'invasion', stageId: s.nextStage }), '#6f9a52', 'つぎのステージ']);
+    if (again) btns.push(['もう一度', () => this.game.go('battle', again), '#b0503f', 'もう一度']);
+    if (!s.chapterDone) btns.push(['街へ', () => this.game.go('town'), '#2b5b78', '街へ']);
+    btns.push(['ホームへ', () => this.next(), '#5a4a80', 'ホームへ']);
+    const bw = Math.min(300, Math.floor((W - 80 - (btns.length - 1) * 14) / btns.length));
+    const bx0 = W / 2 - (btns.length * (bw + 14) - 14) / 2;
+    btns.forEach(([label, act, fill, id], k) => ui.button(ctx, { x: bx0 + k * (bw + 14), y: 610, w: bw, h: 76 }, label, act, { size: 26, fill, id }));
   }
   allDone() { return this.revealAll || this.t >= this.doneAt; }
   // 報酬の札を横に並べ、順にめくる

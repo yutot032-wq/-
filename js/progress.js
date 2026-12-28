@@ -7,7 +7,7 @@ import { HUMAN_BY_ID } from '../data/enemies.js';
 import { EVIDENCE, ITEM_BY_ID } from '../data/items.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { NEXT, fill } from '../data/text.js';
-import { IDK_HINTS, RECOMMEND } from '../data/hints.js';
+import { IDK_HINTS, LOSE_HINTS, RECOMMEND } from '../data/hints.js';
 import { SHINY } from '../data/shiny.js';
 import { worksAt } from './city.js';
 import { dailyOpen } from './daily.js';
@@ -200,6 +200,17 @@ function common(state, battle) {
   for (const u of battle.units) if (u.human && state.humans[u.defId] == null) state.humans[u.defId] = 0;
 }
 
+// 負けたときの、理由の手がかり（1行）。戦闘の記録から、いちばん当てはまるものを1つえらぶ（文は data/hints.js の LOSE_HINTS）
+export function loseHint(battle) {
+  if (battle.result !== 'lose' || battle.retreated) return null;
+  const roles = new Set(battle.party.map((p) => p.role));
+  if (!roles.has('wall')) return LOSE_HINTS.noWall;
+  if (battle.lantern != null && battle.lanternLit === 0 && battle.lantern < 8 && battle.time > 40) return LOSE_HINTS.noLantern;
+  if (battle.energy >= battle.energyCap * 0.6) return LOSE_HINTS.energyLeft;
+  if (battle.fullTime != null && battle.fullTime > battle.time * 0.3) return LOSE_HINTS.full;
+  if (!roles.has('ranged')) return LOSE_HINTS.noRanged;
+  return LOSE_HINTS.weak;
+}
 // 腕試しの結果
 export function applyTrialResult(state, battle, rumor) {
   const id = battle.bossId;
@@ -259,7 +270,7 @@ export function applyTrialResult(state, battle, rumor) {
     photo: battle.photoTaken,
     stars: trialStars(state, id), starsBefore, par: TRIAL_PAR[id], best: z.best ?? null, newBest: !daily && joined && (bestBefore == null || z.best < bestBefore),
     rules: battle.rules.map((r, i) => ({ kind: r.kind, text: r.text, status: r.status, known: z.rules[i] })),
-    time: battle.time,
+    time: battle.time, hint: loseHint(battle),
   };
 }
 
@@ -290,7 +301,9 @@ export function applyInvasionResult(state, battle, stage) {
     landGrew: Object.keys(state.invasion.cleared).length > sizeBefore,
     chapterDone,
     ending: !wasAll && allCleared(state),
-    time: battle.time,
+    time: battle.time, hint: loseHint(battle),
+    // 「つぎのステージ」: 昼の侵攻で勝ったとき、次のステージが開いていれば、その id
+    nextStage: win && !stage.night && !stage.special && !stage.ambush ? (STAGES.find((s) => s.chapter === stage.chapter && s.index === stage.index + 1) || {}).id || null : null,
   };
 }
 
