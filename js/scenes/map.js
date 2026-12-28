@@ -136,7 +136,7 @@ export class MapScene {
       if (m && m >= 1.05) text(ctx, '得意', p.x + 554 + i * 78, p.y + 154, { size: 13, align: 'center', color: '#6fd08c' });
       if (m && m <= 0.95) text(ctx, '苦手', p.x + 554 + i * 78, p.y + 154, { size: 13, align: 'center', color: '#ff9a8a' });
     });
-    ui.button(ctx, { x: p.x + 520, y: p.y + 170, w: 230, h: 72 }, '編成を変える', () => game.go('formation', { returnTo: 'map' }), { size: 22, fill: '#5a4a80' });
+    ui.button(ctx, { x: p.x + 520, y: p.y + 170, w: 230, h: 72 }, '編成を変える', () => game.go('formation', { returnTo: 'map', target: { mode: 'invasion', stageId: this.selected } }), { size: 22, fill: '#5a4a80' });
     ui.button(ctx, { x: p.x + 770, y: p.y + 170, w: 230, h: 72 }, '出撃', () => game.go('battle', { mode: 'invasion', stageId: s.id }), { size: 30, fill: '#b0503f' });
     ui.button(ctx, { x: p.x + 1020, y: p.y + 170, w: 190, h: 72 }, 'とじる', () => { this.selected = null; }, { size: 22 });
   }

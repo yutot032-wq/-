@@ -200,7 +200,7 @@ export class RumorScene {
         drawItem(ctx, id, x0 + 16, yy, 15);
         text(ctx, `${ITEM_BY_ID[id].name} ×${own}`, x0 + 40, yy, { size: 16, color: own ? '#f4efe6' : '#ff9a8a' });
         if (own && loaded) text(ctx, '積んである', x0 + 170, yy, { size: 14, bold: false, color: '#6fd08c' });
-        else if (own) ui.button(ctx, { x: x0 + 166, y: yy - 16, w: 110, h: 32 }, '積みに行く', () => game.go('formation'), { size: 14, fill: '#2b5b78', id: `積む:${id}` });
+        else if (own) ui.button(ctx, { x: x0 + 166, y: yy - 16, w: 110, h: 32 }, '積みに行く', () => game.go('formation', { returnTo: 'rumor', target: { mode: 'trial', bossId: r.idkId } }), { size: 14, fill: '#2b5b78', id: `積む:${id}` });
         else {
           ui.button(ctx, { x: x0 + 166, y: yy - 16, w: 110, h: 32 }, 'つくる店へ', () => game.go('produce', { tab: 'tool' }), { size: 14, fill: '#2b5b78', id: `つくる:${id}` });
           if (hasYorozu(st)) ui.button(ctx, { x: x0 + 282, y: yy - 16, w: 124, h: 32 }, `買う（${CONFIG.town.yorozuPrice}）`, () => { if (buyTool(st, id)) { game.sfx('get'); game.save(); } }, { size: 14, fill: '#6a4a22', enabled: st.orbs >= CONFIG.town.yorozuPrice, id: `よろず屋:${id}` });
@@ -227,13 +227,13 @@ export class RumorScene {
       z.rules = [true, true, true];
       text(ctx, `${y.name}は、もう${z.befriended}回仲間にした。調査を省いて、すぐ腕試しができる（ルールは3つともわかっている）`, W / 2, p.y + 440, { size: 16, align: 'center', bold: false, color: '#9fe0ff', maxW: p.w - 60 });
       ui.button(ctx, { x: p.x + 40, y: p.y + 480, w: 190, h: 74 }, 'やめる', () => { this.selected = null; }, { size: 22 });
-      ui.button(ctx, { x: p.x + 244, y: p.y + 480, w: 190, h: 74 }, '編成を変える', () => game.go('formation', { returnTo: 'rumor' }), { size: 20, fill: '#5a4a80' });
+      ui.button(ctx, { x: p.x + 244, y: p.y + 480, w: 190, h: 74 }, '編成を変える', () => game.go('formation', { returnTo: 'rumor', target: { mode: 'trial', bossId: r.idkId } }), { size: 20, fill: '#5a4a80' });
       ui.button(ctx, { x: p.x + 448, y: p.y + 480, w: 190, h: 74 }, '調べに行く', () => game.go('investigate', { rumor: r }), { size: 22, fill: '#7a5a48', id: '出発' });
       ui.button(ctx, { x: p.x + 652, y: p.y + 480, w: 208, h: 74 }, 'すぐ腕試し', () => this.quick(r), { size: 24, fill: '#b0503f' });
       return;
     }
     ui.button(ctx, { x: p.x + 40, y: p.y + 480, w: 250, h: 74 }, 'やめる', () => { this.selected = null; }, { size: 24 });
-    ui.button(ctx, { x: p.x + 325, y: p.y + 480, w: 250, h: 74 }, '編成を変える', () => game.go('formation', { returnTo: 'rumor' }), { size: 24, fill: '#5a4a80' });
+    ui.button(ctx, { x: p.x + 325, y: p.y + 480, w: 250, h: 74 }, '編成を変える', () => game.go('formation', { returnTo: 'rumor', target: { mode: 'trial', bossId: r.idkId } }), { size: 24, fill: '#5a4a80' });
     ui.button(ctx, { x: p.x + 610, y: p.y + 480, w: 250, h: 74 }, '出発', () => {
       if (r.daily) game.go('battle', { mode: 'trial', rumor: r, bossId: r.idkId }); // 今日のうわさは、調査なしですぐ腕試し
       else game.go('investigate', { rumor: r });
