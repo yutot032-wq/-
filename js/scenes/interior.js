@@ -3,8 +3,9 @@ import { FULL, W } from '../screen.js';
 // 家・店の中。のぞくと、その時間の行動（寝ている・働いている・食事中・留守）が見える。
 // 内装の絵の名前は、外観（assets/building）と同じ（data/buildings.js の img。shop_niku・house_normal など）。
 // 店・施設: 内装の絵（1280×720）を画面いっぱいに出す。店員は左、客は右に立つ。
-// 家: 部屋の絵（720×720）を、住人の数だけ横に並べる（最大3部屋）。家具は別の絵として重ねる。
+// 家: 部屋の絵（720×720）を、1部屋ずつ大きく出す。左右のボタン（か、横になぞる）で、となりの部屋へ送る。家具は別の絵として重ねる。
 //     家具は住人それぞれの好みで、自分の部屋に住んだ日数で少しずつ増える。贈った家具は、贈った相手の部屋に置く。
+// 店（品物を作る店）: 「この店で作っている物」「在庫」「次ができるまで」を、上に大きく出す。
 // 画面下: 家は住人全員、店は店員の顔と名前。
 import { CONFIG } from '../../data/config.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
@@ -14,19 +15,22 @@ import { FURNITURE, FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, SHOP_FIXTURES } fr
 import { ACTIVITY_NAMES, AFFINITY_NAMES } from '../../data/schedule.js';
 import { IDK_LINES, SHORT } from '../../data/text.js';
 import { timeOfDay, idkName, ownedIds } from '../state.js';
-import { activityAt, affinityOf, foodOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, lunchShopOf, mood, production, productionRate, roomOf, tickTown, townFacts } from '../townLogic.js';
+import { activityAt, affinityOf, foodOf, giftBlock, daysLived, furnitureOf, hangoutOf, holidayText, lifeText, isHouse, lunchShopOf, mood, production, productionRate, roomOf, tickTown, townFacts, workerRate } from '../townLogic.js';
 import { drawHuman, drawItem, drawIdk, drawOrb, getImage, panel, rr, text, wrapText } from '../draw.js';
 import { tintedImage } from '../buildingArt.js';
 import { ui, drawHeader } from '../ui.js';
 import { giftCost, houseCap, stageOf, workersOf } from '../city.js';
 import { HUMAN_RUMOR, MUSEUM } from '../../data/cityText.js';
 import { HUMANS } from '../../data/enemies.js';
+import { CITY } from '../../data/city.js';
 
 const H = CONFIG.screen.h;
 const STRIP = { x: 0, y: 668, w: 1280, h: 52 }; // 画面下の帯（顔と名前）
 // 立ち位置と大きさ（絵の大きさに対する割合）
 const FEET = 0.93; // 足元の高さ
-const TALL = 0.3; // IDKの背の高さ
+const TALL = 0.3; // IDKの背の高さ（店）
+const ROOM_TALL = 0.42; // 家の部屋での、住人の背の高さ（部屋を1つずつ大きく出すので、住人も大きく）
+const SLIDE = 0.28; // となりの部屋へ送るときの、すべる長さ（秒）
 const WORKER_X = 0.16; // 店員の横の位置
 const GUEST_X = [[0.84], [0.74, 0.88], [0.7, 0.8, 0.9]]; // 客の横の位置（1体・2体・3体のとき）
 const DIM = 0.1; // 室内を少し暗くして、白いIDKが埋もれないようにする
@@ -67,11 +71,53 @@ export class InteriorScene {
     this.gifting = false;
     this.detail = false; // くわしい様子（時間割・機嫌）の窓
     this.page = 0;
+    this.draggable = this.house; // 家: 横になぞって、となりの部屋へ送る（タップは、指を離したとき）
+    this.slideT = 0; // となりの部屋へすべっている途中（1 → 0）
+    this.slideDir = 1;
+    this.prevSel = null; // すべる前に見ていた部屋の住人
+    this.dragX = 0;
+    this.dragIdle = 0;
+    this.shopInfo = null; // 店: 上に出している生産のようす { name, stock, cap, left }（動作確認用）
+    if (this.house) this.sel = this.cell.residents[0]?.id || null;
     tickTown(game.state);
   }
   update(dt) {
     this.t += dt;
     if (this.speechT > 0) this.speechT -= dt;
+    if (this.slideT > 0) this.slideT = Math.max(0, this.slideT - dt / SLIDE);
+    if (this.dragX && (this.dragIdle += dt) > 0.3) this.dragX = 0; // なぞるのをやめたら、数え直す
+  }
+  // ---- 家: いま見ている部屋（0〜）。えらんでいる住人の部屋 ----
+  get room() {
+    return Math.max(0, this.cell.residents.findIndex((r) => r.id === this.sel));
+  }
+  // その住人の部屋を見せる（となりへ、すべって移る）
+  showRoom(id) {
+    const list = this.cell.residents;
+    const to = list.findIndex((r) => r.id === id);
+    if (to < 0 || id === this.sel) return;
+    const from = this.room;
+    this.prevSel = this.sel;
+    // 端から端へ回るときも、押したボタンの向きにすべらせる
+    this.slideDir = this.turnDir || (to > from ? 1 : -1);
+    this.turnDir = 0;
+    this.slideT = 1;
+    this.sel = id;
+    this.speechT = 0;
+  }
+  // 左右へ送る（dir = 1 で右どなり、-1 で左どなり。端まで行ったら、反対の端へ回る）
+  turn(dir) {
+    const list = this.cell.residents;
+    if (list.length < 2 || this.slideT > 0) return;
+    this.turnDir = dir;
+    this.showRoom(list[(this.room + dir + list.length) % list.length].id);
+    this.game.sfx('tap');
+  }
+  onDrag(dx) {
+    if (!this.house || this.gifting || this.detail) return;
+    this.dragIdle = 0;
+    this.dragX += dx;
+    if (Math.abs(this.dragX) > 70) { this.turn(this.dragX < 0 ? 1 : -1); this.dragX = 0; }
   }
   gift(id) {
     const st = this.game.state;
@@ -92,7 +138,7 @@ export class InteriorScene {
     const st = this.game.state;
     const d = IDK_BY_ID[id];
     drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: d.color, x, y: feet - r * 1.3, r, facing, wide: true });
-    if (!this.gifting && !this.detail) ui.hit({ x: x - r, y: feet - r * 2.6, w: r * 2, h: r * 2.6 }, () => {
+    if (!this.gifting && !this.detail && !this.quiet) ui.hit({ x: x - r, y: feet - r * 2.6, w: r * 2, h: r * 2.6 }, () => {
       const l = IDK_LINES[id];
       this.line = working ? l.work : l.chat[Math.floor(Math.random() * l.chat.length)];
       this.speechT = 3.5;
@@ -113,7 +159,8 @@ export class InteriorScene {
     const def = BUILDING_BY_ID[cell.type];
     const tod = timeOfDay();
     if (!this.facts || this.t - this.factsT >= 1) {
-      // 街のようすと食事に来ている客は、1秒に1回だけ調べる
+      // 街のようすと食事に来ている客は、1秒に1回だけ調べる（生産も進める。「次ができるまで」が、見ている間も減っていく）
+      tickTown(st);
       this.facts = townFacts(st);
       this.factsT = this.t;
       const at = new Date();
@@ -217,17 +264,59 @@ export class InteriorScene {
       panel(ctx, tag, { fill: 'rgba(20,14,34,0.85)', stroke: '#ffd35c', radius: 8 });
       text(ctx, `${stageOf(cell)}階あり`, tag.x + tag.w / 2, tag.y + tag.h / 2 + 1, { size: 20, align: 'center', color: '#ffd35c' });
     }
+    const noteY = production(cell) ? 98 : 110; // 品物を作る店は、下に生産の枠が出るので、少し上へ寄せる
     if (place) { if (!guests.length) text(ctx, SHORT.placeEmpty, W * 0.5, 110, { size: 30, align: 'center', color: '#f4efe6', outline: true }); }
-    else if (!here) text(ctx, !who ? SHORT.shopNoWorker : act === 'lunch' ? SHORT.shopLunch : SHORT.shopClosed, W * 0.5, 110, { size: 30, align: 'center', color: who ? '#f4efe6' : '#ff9a8a', outline: true });
+    else if (!here) text(ctx, !who ? SHORT.shopNoWorker : act === 'lunch' ? SHORT.shopLunch : SHORT.shopClosed, W * 0.5, noteY, { size: 30, align: 'center', color: who ? '#f4efe6' : '#ff9a8a', outline: true });
     // 食事に来ている客
     guests.forEach((id, i) => {
       const x = W * GUEST_X[guests.length - 1][i];
       this.person(ctx, id, x, feet - Math.abs(Math.sin(this.t * 3 + i)) * 4, r, -1);
       text(ctx, place ? '♪' : 'もぐもぐ', x, feet - r * 2.75, { size: 18, align: 'center', color: '#fff6d8', outline: true });
     });
-    // たまっている品物
+    // 品物を作る店: 「この店で作っている物」「在庫」「次ができるまで」を、上に大きく出す
     const p = production(cell);
-    if (p) for (let i = 0; i < cell.stock; i++) drawItem(ctx, p.id, W * 0.3 + i * 34, 96, 14);
+    this.shopInfo = null;
+    if (p) this.drawProduction(ctx, p, now);
+  }
+  drawProduction(ctx, p, now) {
+    const st = this.game.state;
+    const cell = this.cell;
+    const crew = workersOf(cell);
+    // いま働いている店員の速さの合計（残業の時間は、品物を増やさない。js/townLogic.js の tickTown と同じ決まり）
+    const slow = crew.length ? 0 : CONFIG.town.noWorkerRate || 0; // 店員がいない店も、ゆっくり作る（data/config.js の noWorkerRate）
+    let rate = slow;
+    for (const id of crew) if (activityAt(id, true, now, !CITY.life.overtimeOutput) === 'work') rate += workerRate(st, cell, id, this.facts);
+    const full = cell.stock >= p.cap;
+    const secs = rate > 0 && !full ? Math.max(1, Math.ceil((p.time - cell.progress) / rate)) : null;
+    const clock = (s) => (s >= 3600 ? `あと ${Math.floor(s / 3600)}時間${Math.floor((s % 3600) / 60)}分` : s >= 60 ? `あと ${Math.floor(s / 60)}分${s % 60}秒` : `あと ${s}秒`);
+    const left = full ? 'いっぱい' : secs != null ? clock(secs) : crew.length ? '勤務時間に作る' : '店員がいない';
+    this.shopInfo = { name: p.name, stock: cell.stock, cap: p.cap, left, slow: slow > 0 };
+    const bw = 292;
+    const bh = 108;
+    const x0 = (W - bw * 3 - 24) / 2;
+    const y0 = 134;
+    const box = (i, title) => {
+      const r = { x: x0 + i * (bw + 12), y: y0, w: bw, h: bh };
+      panel(ctx, r, { fill: 'rgba(20,14,34,0.88)', stroke: 'rgba(255,255,255,0.35)', radius: 12 });
+      text(ctx, title, r.x + 16, r.y + 22, { size: 17, color: '#c9c0da' });
+      return r;
+    };
+    const a = box(0, 'この店で作っている物');
+    drawItem(ctx, p.id, a.x + 44, a.y + 68, 26);
+    text(ctx, p.name, a.x + 82, a.y + 68, { size: 32, maxW: bw - 96 });
+    const b = box(1, '在庫');
+    text(ctx, `${cell.stock}`, b.x + bw / 2 - 12, b.y + 68, { size: 46, align: 'right', color: full ? '#ffd35c' : cell.stock > 0 ? '#9fe0b0' : '#f4efe6' });
+    text(ctx, `/ ${p.cap}個`, b.x + bw / 2, b.y + 74, { size: 26, color: '#c9c0da' });
+    if (cell.stock > 0) text(ctx, '街の画面で受け取れる', b.x + bw - 14, b.y + 22, { size: 13, align: 'right', bold: false, color: '#9fe0b0', maxW: bw - 90 });
+    const c = box(2, '次ができるまで');
+    if (slow > 0 && !full) text(ctx, '店員なし・ゆっくり', c.x + bw - 14, c.y + 22, { size: 14, align: 'right', bold: false, color: '#ffb0a0' });
+    text(ctx, left, c.x + 16, c.y + 60, { size: secs == null ? 28 : 34, color: secs == null ? (full ? '#ffd35c' : '#ff9a8a') : '#bfeaff', maxW: bw - 32 });
+    // 進みぐあいの目盛り
+    const bar = { x: c.x + 16, y: c.y + 86, w: bw - 32, h: 10 };
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+    ctx.fillStyle = full ? '#ffd35c' : '#6fc3e8';
+    ctx.fillRect(bar.x, bar.y, bar.w * (full ? 1 : Math.max(0, Math.min(1, cell.progress / p.time))), bar.h);
   }
 
   // ---- 人間資料館: 集めた証拠と、人間13体が「未確認生物」として並ぶ。説明はIDKの側から（data/cityText.js の MUSEUM）----
@@ -267,56 +356,70 @@ export class InteriorScene {
     wrapText(ctx, this.exhibit ? MUSEUM.humans[this.exhibit] : MUSEUM.foot, box.x + 20, box.y + 30, box.w - 40, 26, { size: 19, color: '#f4efe6' });
   }
 
-  // ---- 家: 住人の数だけ部屋を横に並べる（だれも住んでいなければ、空の1部屋） ----
+  // ---- 家: 部屋を1つずつ大きく出す（だれも住んでいなければ、空の1部屋）。左右のボタンか、横になぞって、となりの部屋へ ----
+  // その住人の、いまの様子 { act, here（部屋にいるか）, status }
+  roomState(room, now) {
+    const st = this.game.state;
+    const facts = this.facts;
+    const id = room.id;
+    const job = facts.jobBy[id];
+    const act = activityAt(id, !!job, now);
+    let here = false;
+    let status = '';
+    if (act === 'sleep') { here = true; status = '寝ている'; }
+    else if (act === 'work') status = `留守（${BUILDING_BY_ID[job.type].name}で働いている）`;
+    else if (act === 'lunch' && lunchShopOf(st, id, facts)) status = `留守（${BUILDING_BY_ID[lunchShopOf(st, id, facts).type].name}で食事中）`;
+    else if (act !== 'lunch' && hangoutOf(st, id, facts)) status = `留守（${IDK_BY_ID[id].hangout.text}へ出かけている）`;
+    else { here = true; status = act === 'lunch' ? '家で食事中' : act === 'holiday' ? '休日。家でのんびりしている' : '家でくつろいでいる'; }
+    return { act, here, status };
+  }
   drawHouse(ctx, tod, now) {
-    const rooms = this.cell.residents.length ? this.cell.residents : [null];
-    const n = rooms.length;
-    if (n > 3) {
-      // 建て替えた家（4〜6部屋）: 2段に並べる（上が2階）
-      const cols = Math.ceil(n / 2);
-      const size = Math.min(Math.floor((H - 60 - STRIP.h) / 2), Math.floor(W / cols));
-      rooms.forEach((room, i) => {
-        const row = i < cols ? 1 : 0; // 先に入った住人が1階（下の段）
-        const inRow = row ? cols : n - cols;
-        const x0 = (W - size * inRow) / 2;
-        this.drawRoom(ctx, room, x0 + (row ? i : i - cols) * size, 60 + (1 - row) * 0 + row * size, size, tod, now, row ? i : i - cols, false);
-      });
-      return;
-    }
-    const size = Math.min(H, Math.floor(W / n)); // 部屋は正方形
-    const x0 = (W - size * n) / 2;
-    const y0 = n === 1 ? 0 : Math.max(60, (H - STRIP.h + 60 - size) / 2); // 2〜3部屋のときは、上の帯と下の帯のあいだに置く
-    rooms.forEach((room, i) => this.drawRoom(ctx, room, x0 + i * size, Math.min(y0, H - size), size, tod, now, i));
+    const st = this.game.state;
+    const list = this.cell.residents;
+    for (const room of list) this.states[room.id] = this.roomState(room, now); // 下の帯に全員の様子を出すので、見ていない部屋のぶんも調べる
+    const n = list.length;
+    const i = this.room;
+    const size = H; // 部屋は正方形。画面の高さいっぱい
+    const x0 = (W - size) / 2;
+    if (this.slideT > 0 && n > 1) {
+      // となりの部屋へすべっている途中: 前の部屋と、次の部屋を並べて動かす（前の部屋は、押せない）
+      const e = this.slideT * this.slideT * (3 - 2 * this.slideT);
+      const off = e * size * this.slideDir;
+      const prev = list.find((r) => r.id === this.prevSel);
+      this.quiet = true;
+      if (prev) this.drawRoom(ctx, prev, x0 + off - size * this.slideDir, 0, size, tod, now, list.indexOf(prev), false);
+      this.quiet = false;
+      this.drawRoom(ctx, list[i], x0 + off, 0, size, tod, now, i, false);
+    } else this.drawRoom(ctx, n ? list[i] : null, x0, 0, size, tod, now, i, true);
+    if (n < 2) return;
+    // だれの部屋か と、左右へ送るボタン（となりの部屋の住人の顔を添える）
+    const tag = { x: W / 2 - 190, y: 68, w: 380, h: 44 };
+    panel(ctx, tag, { fill: 'rgba(20,14,34,0.82)', stroke: 'rgba(255,255,255,0.3)', radius: 22 });
+    text(ctx, `${idkName(st, list[i].id)}の部屋　${i + 1} / ${n}`, W / 2, tag.y + 23, { size: 21, align: 'center', maxW: tag.w - 30 });
+    const free = !this.gifting && !this.detail;
+    [[-1, '◀', x0 - 100], [1, '▶', x0 + size + 12]].forEach(([dir, label, bx]) => {
+      const r = { x: bx, y: 286, w: 88, h: 150 };
+      const next = list[(i + dir + n) % n].id;
+      if (free) ui.button(ctx, r, '', () => this.turn(dir), { fill: 'rgba(40,32,62,0.9)', id: `部屋${label}` });
+      else panel(ctx, r, { fill: 'rgba(40,32,62,0.9)' });
+      text(ctx, label, r.x + r.w / 2, r.y + 34, { size: 34, align: 'center' });
+      drawIdk(ctx, { id: next, form: st.idk[next].form, shiny: !!st.idk[next].shinyOn, name: idkName(st, next), color: IDK_BY_ID[next].color, x: r.x + r.w / 2, y: r.y + 86, r: 24 });
+      text(ctx, idkName(st, next), r.x + r.w / 2, r.y + 132, { size: 13, align: 'center', maxW: r.w - 6 });
+    });
   }
   drawRoom(ctx, room, x, y, size, tod, now, i, stretch = true) {
     const st = this.game.state;
-    const facts = this.facts;
     const def = BUILDING_BY_ID[this.cell.type];
     const k = size / 720; // 家具の大きさは、720×720 の部屋を基準にする
     const feet = y + size * ROOM_FEET;
-    const r = (size * TALL) / 2.6;
-    // その住人の、いまの様子
-    let act = null;
-    let here = false;
-    let status = '';
-    if (room) {
-      const id = room.id;
-      const job = facts.jobBy[id];
-      act = activityAt(id, !!job, now);
-      if (act === 'sleep') { here = true; status = '寝ている'; }
-      else if (act === 'work') status = `留守（${BUILDING_BY_ID[job.type].name}で働いている）`;
-      else if (act === 'lunch' && lunchShopOf(st, id, facts)) status = `留守（${BUILDING_BY_ID[lunchShopOf(st, id, facts).type].name}で食事中）`;
-      else if (act !== 'lunch' && hangoutOf(st, id, facts)) status = `留守（${IDK_BY_ID[id].hangout.text}へ出かけている）`;
-      else { here = true; status = act === 'lunch' ? '家で食事中' : act === 'holiday' ? '休日。家でのんびりしている' : '家でくつろいでいる'; }
-      this.states[id] = { act, status };
-    }
+    const r = (size * ROOM_TALL) / 2.6;
+    const { act = null, here = false } = room ? this.states[room.id] : {};
     const awake = here && act !== 'sleep';
     const bg = tintedImage(`assets/interior/${def.img}.png`, this.mode(tod, awake), 720) || tintedImage(`assets/interior/${def.room}.png`, this.mode(tod, awake), 720);
     if (bg) {
       ctx.drawImage(bg, x, y, size, size);
-      // 横に広い画面では、いちばん左と右の部屋の端の色を外へ延ばす
-      const n = Math.max(1, this.cell.residents.length);
-      if (i === 0 && stretch) this.blend(ctx, bg, x, y, size * n, size);
+      // 部屋の左右の余りは、部屋の端の色を外へ延ばしてなじませる（すべっている途中は、しない）
+      if (stretch) this.blend(ctx, bg, x, y, size, size);
     }
     else {
       ctx.fillStyle = '#8a7c6c';
@@ -326,9 +429,10 @@ export class InteriorScene {
     }
     ctx.fillStyle = `rgba(0,0,0,${DIM})`;
     ctx.fillRect(x, y, size, size);
-    if (i) {
-      ctx.fillStyle = '#3a2a20'; // 部屋の仕切り
+    if (!stretch) {
+      ctx.fillStyle = '#3a2a20'; // 部屋の仕切り（すべっている途中だけ見える）
       ctx.fillRect(x - 3, y, 6, size);
+      ctx.fillRect(x + size - 3, y, 6, size);
     }
     // 寝床と家具（別の絵として重ねる）
     const bedX = x + size * BED_X;
@@ -344,18 +448,19 @@ export class InteriorScene {
     // 床の家具は、1つおきに少し奥へずらして、重なって隠れないようにする（奥の列を先に描く）
     for (const back of [1, 0]) furn.floor.forEach((it, j) => { if (j % 2 === back) drawThing(ctx, it.id, FURNITURE_BY_ID[it.id], x + size * (FLOOR_X0 + j * FLOOR_STEP), feet - back * 44 * k, k * 1.3); });
     // 部屋をタップすると、その住人をえらぶ
-    if (!this.gifting && !this.detail) ui.hit({ x, y, w: size, h: size }, () => { this.sel = id; }, `部屋:${id}`);
+    if (!this.gifting && !this.detail && !this.quiet) ui.hit({ x, y, w: size, h: size }, () => { this.sel = id; }, `部屋:${id}`);
     if (act === 'sleep') {
       // 寝ているときは、横にして寝床にのせる（ゆっくり伸び縮みする）
       const b = 1 + Math.sin(this.t * 1.6 + i) * 0.04;
+      const rs = Math.min(r, 96 * k); // 寝床からはみ出さない大きさ
       ctx.save();
-      ctx.translate(bedX + 10 * k, feet - 62 * k - r * 0.55);
+      ctx.translate(bedX + 10 * k, feet - 62 * k - rs * 0.55);
       ctx.rotate(-Math.PI / 2);
       ctx.scale(b, 1);
-      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x: 0, y: 0, r, facing: 1, wide: true });
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x: 0, y: 0, r: rs, facing: 1, wide: true });
       ctx.restore();
       drawThing(ctx, 'blanket', { name: '', w: 170, h: 50, color: '#7a8ac0' }, bedX + 40 * k, feet - 30 * k, k);
-      text(ctx, 'Z z z', bedX + 60 * k, feet - 62 * k - r * 1.5 + Math.sin(this.t * 2 + i) * 6, { size: Math.round(34 * Math.max(k, 0.6)), color: '#cfd8f0', outline: true });
+      text(ctx, 'Z z z', bedX + 60 * k, feet - 62 * k - rs * 1.5 + Math.sin(this.t * 2 + i) * 6, { size: Math.round(34 * Math.max(k, 0.6)), color: '#cfd8f0', outline: true });
     } else if (here) {
       const ph = this.t * 0.7 + i * 2;
       this.person(ctx, id, x + size * 0.66 + Math.sin(ph) * size * 0.12, feet - Math.abs(Math.sin(this.t * 4 + i)) * 4, r, Math.cos(ph) >= 0 ? 1 : -1);
@@ -399,7 +504,7 @@ export class InteriorScene {
       face(room.id, r.x + 26);
       text(ctx, idkName(st, room.id), r.x + 52, cy - 10, { size: max > 3 ? 13 : 18, maxW: r.w - 58 });
       text(ctx, ACTIVITY_NAMES[this.states[room.id].act], r.x + 52, cy + 12, { size: max > 3 ? 11 : 14, bold: false, color: '#ffd35c', maxW: r.w - 58 });
-      if (!this.gifting && !this.detail) ui.hit({ x: r.x, y: r.y - 24, w: r.w, h: r.h + 24 }, () => { this.sel = room.id; this.game.sfx('tap'); }, `住人:${room.id}`);
+      if (!this.gifting && !this.detail) ui.hit({ x: r.x, y: r.y - 24, w: r.w, h: r.h + 24 }, () => { this.showRoom(room.id); this.game.sfx('tap'); }, `住人:${room.id}`);
     }
     if (who) text(ctx, `${idkName(st, who)}: ${this.states[who].status}`, 670, cy, { size: 19, color: '#ffd35c', maxW: 596 });
     else text(ctx, `空き家。街の画面で「住人」をえらぶと、IDKが住みはじめます（${max}体まで）。`, 670, cy, { size: 16, color: '#c9c0da', bold: false, maxW: 596 });

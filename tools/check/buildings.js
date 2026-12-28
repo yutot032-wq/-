@@ -14,5 +14,5 @@ export default async function({g,frames,tap,at,q}){
   let i=0; for(const b of BUILDINGS){ if(b.kind==='ground') continue; let done=false; for(let y=0;y<n&&!done;y++) for(let x=0;x<n&&!done;x++){ if(canPlace(st,b,x,y) && (y+b.size<=11||y>=12) && !(x<=12&&x+b.size>12&&y>=11) && (x%(b.size+1)===0) && (y%5===0||y===13||y===17)){ st.town.cells.push(newCell(st,b.id,x,y)); done=true; } } }
   // 家に住ませ、店で働かせる（夜の窓の明かりを見るため）
   const house=st.town.cells.find(c=>c.type==='house'); moveIn(st,house,'kappa'); st.town.cells.find(c=>c.type==='candy_shop').worker='kappa'; st.town.cells.find(c=>c.type==='workshop').worker='jinmenken'; moveIn(st,st.town.cells.find(c=>c.type==='old_house'),'jinmenken');
-  g.go('town'); frames(60); at('town'); g.scene.onZoom(2.0,640,140); frames(30); at('zoom'); tap('建てる'); frames(3); at('build');
+  g.go('town'); frames(60); g.scene.showAll(); frames(2); /* 街は自分の家の近くから始まるので、ここでは全体を見る */ at('town'); g.scene.onZoom(2.0,640,140); frames(30); at('zoom'); tap('建てる'); frames(3); at('build');
 }

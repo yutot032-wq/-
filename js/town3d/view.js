@@ -8,8 +8,10 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { MODELS, GROUND, LAND as LAND0, LAND_SEASON, LIGHTS, ROADS, WINDOW, fallbackModel, seasonLeaf, seasonParts, stackedModel } from '../../data/models3d.js';
 import { compileModel, place } from './geo.js';
+import { TOWN_IDK_SCALE, TOWN_VIEW } from '../../data/townView.js';
 
-const IDK_H = 0.62; // IDKの背の高さ（マス）。建物の扉（0.6）とほぼ同じ
+export const IDK_H = 0.62 * TOWN_IDK_SCALE; // IDKの背の高さ（マス）。見やすいように、建物の扉（0.6）より少し大きい（data/townView.js）
+const WHITE = new THREE.Color(0xffffff);
 const FOV = 32;
 const CHUNK = 12; // 区画の大きさ（マス）
 const QUALITY = {
@@ -108,7 +110,9 @@ export class TownView {
     this.camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.8, 520);
     this.amb = new THREE.AmbientLight(0xffffff, 1);
     this.sun = new THREE.DirectionalLight(0xffffff, 1);
-    this.scene.add(this.amb, this.sun);
+    // 夜に、えらんだ建物だけを照らす明かり（暗くなりすぎないように）。使わないときは強さ0のまま置いておく（出し入れすると、描き方の作り直しで一瞬止まる）
+    this.spotLight = new THREE.PointLight(0xfff0d0, 0, 8, 0);
+    this.scene.add(this.amb, this.sun, this.spotLight);
     this.steps = toonSteps();
     this.thick = { value: 0.03 };
     this.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: this.steps });
@@ -359,6 +363,7 @@ export class TownView {
       this.renderer.setClearColor(lin(L.sky));
       this.scene.fog.color.set(L.sky);
       this.spriteTint.set(L.sprite);
+      if (tod === 'night') this.spriteTint.lerp(WHITE, TOWN_VIEW.nightIdk); // 夜でも、IDKは暗くなりすぎないようにする
       for (const m of this.spriteMats.values()) m.mat.color.copy(this.spriteTint);
       if (this.win) this.win.state.clear();
       const glow = tod === 'night' || tod === 'evening';
@@ -388,6 +393,18 @@ export class TownView {
       }
     }
     if (changed) col.needsUpdate = true;
+  }
+
+  // 夜に、その建物（cell）を照らす。null なら消す
+  spot(cell) {
+    const b = cell && this.tod === 'night' ? this.boxes.find((o) => o.cell === cell) : null;
+    if (!b) { this.spotLight.intensity = 0; return; }
+    const { min, max } = b.box;
+    const w = max.x - min.x;
+    // 建物の、カメラ側のななめ上から照らす
+    this.spotLight.position.set((min.x + max.x) / 2 + Math.sin(this.cam.yaw) * (w * 0.5 + 1.2), max.y + 1.6, (min.z + max.z) / 2 + Math.cos(this.cam.yaw) * (w * 0.5 + 1.2));
+    this.spotLight.distance = w * 1.6 + 5;
+    this.spotLight.intensity = TOWN_VIEW.nightLight;
   }
 
   // ---- 置く場所・えらんだ場所のマスを光らせる。list: [{ x, y, w, h, c }]（マス。c は色）----
@@ -486,7 +503,7 @@ export class TownView {
       s.rotation.x = tilt;
       if (i < 128) {
         this.tmp.position.set(w.x, 0.015, w.z);
-        this.tmp.scale.setScalar(w.scale || 1);
+        this.tmp.scale.setScalar((w.scale || 1) * TOWN_IDK_SCALE);
         this.tmp.updateMatrix();
         this.blobs.setMatrixAt(i++, this.tmp.matrix);
       }

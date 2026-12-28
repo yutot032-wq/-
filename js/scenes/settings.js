@@ -58,6 +58,10 @@ export class SettingsScene {
     const shake = st.settings.shake !== false;
     ui.button(ctx, { x: 730, y: 9, w: 230, h: 42 }, `画面の揺れ: ${shake ? 'あり' : 'なし'}`, () => { st.settings.shake = !shake; game.save(); game.sfx('ok'); }, { size: 18, fill: shake ? '#5a4a80' : '#3d3552', id: '画面の揺れ' });
 
+    // 街で、IDKの名前をいつも頭の上に出すか（古いセーブには無い設定なので、true のときだけ「する」）
+    const names = st.settings.townNames === true;
+    ui.button(ctx, { x: 240, y: 9, w: 270, h: 42 }, `名前をいつも表示: ${names ? 'する' : 'しない'}`, () => { st.settings.townNames = !names; game.save(); game.sfx('ok'); }, { size: 18, fill: names ? '#5a4a80' : '#3d3552', id: '名前をいつも表示' });
+
     // 音量: 音楽と効果音を別々に。消音もそれぞれ別
     const p = { x: 240, y: 68, w: 800, h: 128 };
     panel(ctx, p);

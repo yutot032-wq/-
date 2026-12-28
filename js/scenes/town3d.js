@@ -8,7 +8,7 @@ import { CONFIG } from '../../data/config.js';
 import { CITY } from '../../data/city.js';
 import { BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDK_BY_ID } from '../../data/idk.js';
-import { bump, timeOfDay } from '../state.js';
+import { bump, idkName, timeOfDay } from '../state.js';
 import { activityAt, canBuild, canPlace, cellAt, production, sizeOf, townSize, unlockText } from '../townLogic.js';
 import { drawIdk, drawItem, panel, shinyCanvas, text, floatOf, tentacleCanvas } from '../draw.js';
 import { ui } from '../ui.js';
@@ -16,7 +16,8 @@ import { nearLabel, nearOf, workersOf } from '../city.js';
 import { isRush } from '../transit.js';
 import { seasonLookNow } from '../buildingArt.js';
 import { drawSeason } from '../seasonArt.js';
-import { TownScene } from './town.js';
+import { TownScene, faceOf } from './town.js';
+import { TOWN_IDK_SCALE, TOWN_VIEW } from '../../data/townView.js';
 
 const H = CONFIG.screen.h;
 const HOME = { yaw: 0, pitch: 0.82 };
@@ -24,6 +25,7 @@ const HOME = { yaw: 0, pitch: 0.82 };
 const proj = (view, x, y, z) => { const p = view.project(x, y, z, FULL.w, H); if (p) p.x += FULL.x; return p; };
 const MARK = { ok: '#7dff9a', bad: '#ff5a5a', sel: '#ffd35c' };
 const SCAFFOLD = CITY.upgrade.scaffold;
+const IDK_TOP = 0.62 * TOWN_IDK_SCALE; // IDKの頭の高さ（マス。js/town3d/view.js の IDK_H と同じ）
 
 // この端末で立体の表示（WebGL）が使えるか。一度だけ調べる
 let webgl = null;
@@ -66,6 +68,7 @@ export class Town3DScene extends TownScene {
       this.view = new TownView({ quality: game.state.settings.quality3d });
       this.rebuild();
       this.resetView(true);
+      this.startView();
     }).catch((e) => { console.error(e); this.fallback(String(e && e.message || e).slice(0, 80)); });
   }
   // 描いている途中で失敗したら、真っ暗のままにせず、平面の街に切り替えて理由を出す
@@ -104,6 +107,43 @@ export class Town3DScene extends TownScene {
       this.camTo = to;
       this.yawTo = Math.round((this.view.cam.yaw - HOME.yaw) / (Math.PI * 2)) * Math.PI * 2 + HOME.yaw;
     }
+  }
+  // 街を開いたとき: 自分の家（編成の先頭のIDKの家。無ければ最初の家）を、近くから見る。家が無ければ、街ぜんたい
+  startView() {
+    const home = this.homeCell();
+    if (!home) return;
+    const n = townSize(this.game.state);
+    const c = this.view.cam;
+    c.x = home.x + sizeOf(home) / 2 - n / 2;
+    c.z = home.y + sizeOf(home) / 2 - n / 2;
+    c.dist = Math.min(c.dist, TOWN_VIEW.startDist);
+  }
+  // 視点を、マス (gx, gy) へ動かす（「さがす」）
+  lookAt(gx, gy, now = false) {
+    const v = this.view;
+    if (!v) return;
+    const n = townSize(this.game.state);
+    const to = { x: gx - n / 2, z: gy - n / 2, pitch: v.cam.pitch, dist: Math.min(v.cam.dist, TOWN_VIEW.focusDist) };
+    if (now) { this.camTo = null; Object.assign(v.cam, to); } else this.camTo = to;
+  }
+  moveCam() {} // 平面の街の視点（this.cam）は使わない
+  showAll() { if (this.view) this.resetView(true); else super.showAll(); } // 街ぜんたいが見える視点（「視点を戻す」と同じ）
+  // 画面の場所にいるIDK（重なっていれば、手前にいるもの）
+  walkerAt(sx, sy) {
+    const v = this.view;
+    if (!v) return null;
+    const n = townSize(this.game.state);
+    let best = null;
+    for (const [id, w] of Object.entries(this.walkers)) {
+      if (!this.visible(w)) continue;
+      const feet = proj(v, w.x - n / 2, 0, w.y - n / 2);
+      const head = proj(v, w.x - n / 2, IDK_TOP, w.y - n / 2);
+      if (!feet || !head) continue;
+      const h = Math.max(24, feet.y - head.y);
+      if (Math.abs(sx - feet.x) > h * 0.42 || sy > feet.y + 6 || sy < feet.y - h - 6) continue;
+      if (!best || feet.y > best.y) best = { id, y: feet.y };
+    }
+    return best && best.id;
   }
   update(dt) {
     super.update(dt);
@@ -164,6 +204,10 @@ export class Town3DScene extends TownScene {
     const st = this.game.state;
     const g = this.toGrid(x, y);
     if (this.mode === 'view') {
+      // IDKをタップすると、吹き出し（名前・今していること・機嫌）
+      this.talk = null;
+      const who = this.walkerAt(x, y);
+      if (who) { this.selected = null; this.openTalk(who); this.game.sfx('tap'); return; }
       // 建物は、屋根や壁をタップしてもえらべる。それ以外は地面のマス
       this.selected = this.view.pick(x - FULL.x, y, FULL.w, H) || cellAt(st, g.x, g.y);
       if (this.selected) this.game.sfx('tap');
@@ -291,6 +335,10 @@ export class Town3DScene extends TownScene {
     v.trains(this.trainList().map((tr) => ({ x: tr.x - n / 2, z: tr.y - n / 2, angle: Math.atan2(-tr.dy, tr.dx || (tr.dy ? 0 : 1)), color: tr.line ? tr.line.color : null })));
     // 光らせるマス: えらんだ建物（黄）、置こうとしている場所（置ければ緑、置けなければ赤）
     const marks = [];
+    const gs = this.photo ? null : this.glowSpot(); // 「さがす」で光らせている場所
+    if (gs && gs.cell && Math.floor(this.t * 5) % 2 === 0) marks.push({ x: gs.cell.x, y: gs.cell.y, w: sizeOf(gs.cell), h: sizeOf(gs.cell), c: '#fff2a0' }); // 建物の足元を点滅させる
+    if (gs && !gs.cell && Math.floor(this.t * 5) % 2 === 0) marks.push({ x: gs.x - 0.5, y: gs.y - 0.5, w: 1, h: 1, c: '#fff2a0' });
+    v.spot(this.photo ? null : (gs && gs.cell) || (this.mode === 'view' ? this.selected : null)); // 夜でも、えらんだ建物は暗くしない
     if (this.photo) { /* 写真には、えらんだ印を写さない */ } else if (this.mode === 'view' && this.selected) marks.push({ x: this.selected.x, y: this.selected.y, w: sizeOf(this.selected), h: sizeOf(this.selected), c: MARK.sel });
     if (this.mode !== 'view' && !this.photo) {
       const m = this.spot(this.tappedT > 0 ? this.tapped : this.hover);
@@ -324,7 +372,8 @@ export class Town3DScene extends TownScene {
       if (w.inside && !w.moving) continue;
       const zzz = w.act === 'sleep' && !w.moving && !w.statue; // 昼の二宮金次郎像は、立っているだけ
       if (w.sayT <= 0 && !zzz) continue;
-      const p = proj(v, w.x - n / 2, 0.78, w.y - n / 2);
+      if (w.sayT > 0 && !zzz && this.talk && this.talk.id === w.id) continue; // 吹き出し（名前・今していること）を出している間は、立ち話を重ねない
+      const p = proj(v, w.x - n / 2, IDK_TOP + 0.16, w.y - n / 2);
       if (!p || p.y < 70) continue;
       if (zzz) { text(ctx, 'Zzz', p.x + 10, p.y, { size: 15, color: '#cfe0ff', outline: true }); continue; }
       const bw = Math.max(44, w.say.length * 15 + 16);
@@ -332,13 +381,25 @@ export class Town3DScene extends TownScene {
       panel(ctx, b, { fill: '#f4efe6', stroke: '#1d1826', radius: 12 });
       text(ctx, w.say, p.x, b.y + 14, { size: 14, align: 'center', color: '#1d1826' });
     }
+    // 設定の「名前をいつも表示」
+    if (st.settings.townNames === true) for (const [id, w] of Object.entries(this.walkers)) {
+      if (!this.visible(w)) continue;
+      const p = proj(v, w.x - n / 2, IDK_TOP + 0.1, w.y - n / 2);
+      if (p && p.y > 70 && p.y < H && p.x > 0 && p.x < W) text(ctx, idkName(st, id), p.x, p.y - 6, { size: 14, align: 'center', outline: true });
+    }
     const free = this.mode === 'view' && !this.chooser && !this.confirmRemove;
+    this.faceStat.face = this.faceStat.empty = 0;
     for (const b of v.boxes) {
       const c = b.cell;
       const made = production(c);
-      if (!(c.stock > 0) && !made) continue;
+      const kind = BUILDING_BY_ID[c.type].kind;
+      const faced = kind === 'house' || kind === 'shop';
+      if (!(c.stock > 0) && !made && !faced) continue;
       const p = proj(v, (b.box.min.x + b.box.max.x) / 2, b.box.max.y + 0.35, (b.box.min.z + b.box.max.z) / 2);
       if (!p || p.y < 80 || p.y > H || p.x < 0 || p.x > W) continue;
+      // 持ち主（家）・店員（店）の顔の丸。空き家・店員のいない店は「空き」の印。品物の絵があるときは、その上に出す
+      if (faced) this.drawFace(ctx, faceOf(c), p.x, p.y - (c.stock > 0 ? 42 : made ? 26 : 0), TOWN_VIEW.face3d);
+      if (!(c.stock > 0) && !made) continue;
       if (!(c.stock > 0)) {
         // 品物がたまっていない店にも、いま作っている品物の小さな絵を出す（なんの店かが、すぐわかるように）
         ctx.fillStyle = 'rgba(244,239,230,0.85)';
@@ -425,8 +486,21 @@ export class Town3DScene extends TownScene {
     // 住民のおねがいの印（外にいれば頭の上、中にいれば家の屋根の上）
     if (!this.photo) for (const m of this.requestMarks()) {
       const box = m.cell && v.boxes.find((b) => b.cell === m.cell);
-      const p = box ? proj(v, (box.box.min.x + box.box.max.x) / 2, box.box.max.y + 1.0, (box.box.min.z + box.box.max.z) / 2) : proj(v, m.x - n / 2, 1.25, m.y - n / 2);
-      if (p && p.y > 80 && p.y < H && p.x > 0 && p.x < W) this.drawRequestMark(ctx, m, p.x, p.y);
+      const p = box ? proj(v, (box.box.min.x + box.box.max.x) / 2, box.box.max.y + 0.35, (box.box.min.z + box.box.max.z) / 2) : proj(v, m.x - n / 2, IDK_TOP + 0.6, m.y - n / 2);
+      if (p && p.y > 80 && p.y < H && p.x > 0 && p.x < W) this.drawRequestMark(ctx, m, p.x + (box ? 40 : 0), p.y - (box ? 14 : 0)); // 家の上の印は、顔の丸の右どなりに出す
+    }
+    // 「さがす」でえらんだものの上の矢印と、タップしたIDKの吹き出し（建物の中にいるときは、その建物の上に出す）
+    const above = (s) => {
+      const box = s.cell && v.boxes.find((b) => b.cell === s.cell);
+      const p = box ? proj(v, (box.box.min.x + box.box.max.x) / 2, box.box.max.y + 0.35, (box.box.min.z + box.box.max.z) / 2) : proj(v, s.x - n / 2, s.cell ? 0.6 : IDK_TOP + 0.12, s.y - n / 2);
+      if (p && box) p.y -= (s.cell.stock > 0 ? 42 : production(s.cell) ? 26 : 0) + TOWN_VIEW.face3d + 4; // 顔の丸（と品物の絵）の上
+      return p;
+    };
+    if (gs) { const p = above(gs); if (p) this.drawArrow(ctx, p.x, Math.max(120, p.y)); }
+    if (this.talk) {
+      const s = this.spotOf(this.talk.id);
+      const p = s && above(s);
+      if (p) this.drawTalk(ctx, p.x, p.y);
     }
     // 視点のボタン（左上）
     if (free || this.mode !== 'view') {

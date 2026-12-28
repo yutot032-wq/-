@@ -6,13 +6,14 @@ import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { ACTIVITY_NAMES, AFFINITY_NAMES, WEEKDAYS } from '../../data/schedule.js';
+import { DOING, TOWN_IDK_SCALE, TOWN_VIEW } from '../../data/townView.js';
 import { FRIEND_LINES, IDK_LINES, PLAY_LINES } from '../../data/text.js';
 import { TIME_NAMES, idkName, mark, newCell, ownedIds, timeOfDay } from '../state.js';
 import {
   toggleWorker, activityAt, activityOf, affinityOf, friendsOf, isFriend, assignWorker, baseOf, dirOf, buyLand, canBuild, canBuyLand, canPlace, cellAt, collectAll, collectCell, doorOf, facilityOpen, hangoutOf, holidayText, unlockText,
   homeOf, isHouse, isShop, jobOf, landCost, lunchShopOf, mood, moveIn, moveOut, roomOf, sizeOf, vacancy, production, productionRate, tickTown, townFacts, townSize,
 } from '../townLogic.js';
-import { TINT, drawIdk, drawItem, drawOrb, drawSky, drawTentacles, panel, text, wrapText } from '../draw.js';
+import { TINT, drawIdk, drawItem, drawOrb, drawSky, drawTentacles, getImage, panel, text, wrapText } from '../draw.js';
 import { LAND_COLORS, LAND_SEASON, buildingImage, drawBuilding, drawGround, seasonLookNow, setSeasonLook } from '../buildingArt.js';
 import { eventOf, seasonOf, treeLook } from '../season.js';
 import { drawSeason } from '../seasonArt.js';
@@ -31,7 +32,46 @@ const H = CONFIG.screen.h;
 const T = CONFIG.town;
 const PALETTE_PER_PAGE = 7;
 const CHOOSER_PER_PAGE = 10;
-const IDK_R = 0.3; // 住民の大きさ（マスに対する半径）。建物の扉とほぼ同じ高さになる
+const IDK_R = 0.3 * TOWN_IDK_SCALE; // 住民の大きさ（マスに対する半径）。見やすいように、建物の扉より少し大きい（data/townView.js）
+const V = TOWN_VIEW;
+
+// 建物の上に浮かべる顔の丸。1体につき1回だけ絵にしておき、毎フレームはそれを貼るだけにする
+const FACE_PX = 80;
+const faces = new Map();
+function faceCanvas(st, id) {
+  const y = IDK_BY_ID[id];
+  const form = st.idk[id] ? st.idk[id].form : 1;
+  const shiny = !!(st.idk[id] && st.idk[id].shinyOn);
+  const art = y.art || id;
+  const ready = !!(getImage(`assets/idk/${art}_${form}.png`) || (form > 1 && getImage(`assets/idk/${art}_1.png`))); // 絵が読みこまれたら、作り直す
+  const key = `${id}|${form}|${shiny}|${ready}`;
+  let c = faces.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = FACE_PX;
+  const g = c.getContext('2d');
+  const h = FACE_PX / 2;
+  g.beginPath();
+  g.arc(h, h, h - 3, 0, Math.PI * 2);
+  g.fillStyle = '#f4efe6';
+  g.fill();
+  g.save();
+  g.clip();
+  drawIdk(g, { id, form, shiny, name: idkName(st, id), color: y.color, x: h, y: h + h * 0.38, r: h * 1.12, wide: true }); // 顔のあたりが丸に入るように、少し大きく・下へずらして描く
+  g.restore();
+  g.beginPath();
+  g.arc(h, h, h - 3, 0, Math.PI * 2);
+  g.strokeStyle = '#1d1826';
+  g.lineWidth = 5;
+  g.stroke();
+  faces.set(key, c);
+  return c;
+}
+// その建物の上に出す顔: 家は最初の住人、店は店員。{ id, more（ほかに何体いるか） }。だれもいなければ null
+export function faceOf(cell) {
+  if (isHouse(cell)) return cell.residents.length ? { id: cell.residents[0].id, more: cell.residents.length - 1 } : null;
+  return cell.worker ? { id: cell.worker, more: workersOf(cell).length - 1 } : null;
+}
 
 const ROT_NAMES = ['手前', '右', '奥', '左']; // 入口の向く側
 
@@ -66,22 +106,136 @@ export class TownScene {
     this.showFx = false; // 「効果を見る」: となり同士の効果の付いている建物を、色で示す
     this.hoverG = null; // カーソルの下のマス（建てる・動かすときの下見）
     this.pre = null; // 下見の結果 { key, own, around }
+    this.talk = null; // タップしたIDKの吹き出し { id, t, mood }
+    this.glow = null; // 「さがす」でえらんで、光らせているもの { id | cell, t }
+    this.findOpen = false; // 「さがす」の窓
+    this.findTab = 'idk'; // 'idk' | 'cell'
+    this.findPage = 0;
+    this.camGo = null; // 「さがす」で動いている途中の視点 { gx, gy, zoom }
+    this.faceStat = { face: 0, empty: 0 }; // いま建物の上に出している、顔の丸と「空き」の印の数（動作確認用）
     tickTown(game.state);
     tickRequests(game.state);
-    this.cam.zoom = Math.max(0.12, Math.min(1.3, 610 / (townSize(game.state) * T.tile))); // はじめは街ぜんたいが見える大きさ
+    this.showAll();
+    // 自分の家（編成の先頭のIDKの家）がまんなかに来るように、近くから始める。家が1軒も無ければ、街ぜんたい
+    const home = this.homeCell();
+    if (home) this.centerOn(home.x + sizeOf(home) / 2, home.y + sizeOf(home) / 2, Math.max(this.cam.zoom, V.startZoom));
+  }
+  // 街を開いたときに、まんなかに見せる家: 編成の先頭のIDKの家。無ければ最初の家。家が無ければ null
+  homeCell() {
+    const st = this.game.state;
+    const lead = (st.party || [])[0];
+    return (lead && homeOf(st, lead)) || st.town.cells.find((c) => isHouse(c)) || null;
+  }
+  // 街ぜんたいが見える視点にする（これまでの、街を開いたときの見え方。動作確認の画像でも使う）
+  showAll() {
+    this.camGo = null;
+    this.cam.x = this.cam.y = 0;
+    this.cam.zoom = Math.max(0.12, Math.min(1.3, 610 / (townSize(this.game.state) * T.tile)));
+  }
+  // マス (gx, gy) が画面のまんなかに来るように、視点を置く（平面の街）
+  centerOn(gx, gy, zoom = this.cam.zoom) {
+    this.cam.zoom = zoom;
+    const half = (townSize(this.game.state) * this.ts) / 2;
+    this.cam.x = half - gx * this.ts;
+    this.cam.y = half - gy * this.ts;
+  }
+  // 視点を、マス (gx, gy) へなめらかに動かす（now=true なら、すぐ）
+  lookAt(gx, gy, now = false) {
+    const zoom = Math.max(this.cam.zoom, V.focusZoom);
+    if (now) { this.camGo = null; this.centerOn(gx, gy, zoom); } else this.camGo = { gx, gy, zoom };
+  }
+  // ---- IDKの吹き出し・「さがす」 ----
+  // 外に見えているか（建物の中・電車の中にいるときは、見えない）
+  visible(w) { return !!w && !(w.inside && !w.moving); }
+  // そのIDKが今していること（吹き出しと「さがす」の一覧に出す言葉）
+  doing(id) {
+    const w = this.walkers[id];
+    const act = w ? w.act : activityAt(id, !!this.facts.jobBy[id]);
+    if (w && w.riding) return DOING.train;
+    if (w && w.statue) return DOING.statue;
+    if (w && w.moving) {
+      if (act === 'work') return DOING.toWork;
+      if (act === 'lunch') return DOING.toLunch;
+      if (act === 'sleep' || (w.dest && w.dest === this.facts.homeBy[id])) return DOING.toHome;
+      return DOING.toPlay;
+    }
+    return DOING[act] || ACTIVITY_NAMES[act];
+  }
+  // そのIDKのいる場所: 外にいれば本人（マスでの位置）、建物の中にいれば、その建物
+  spotOf(id) {
+    const w = this.walkers[id];
+    if (this.visible(w)) return { x: w.x, y: w.y, cell: null, w };
+    const c = (w && w.dest && w.dest.type ? w.dest : null) || this.facts.homeBy[id] || this.facts.jobBy[id];
+    return c ? { x: c.x + sizeOf(c) / 2, y: c.y + sizeOf(c) / 2, cell: c, w: null } : null;
+  }
+  // IDKをタップしたときの吹き出しを出す（名前・今していること・機嫌）
+  openTalk(id) {
+    this.talk = { id, t: V.talkTime, mood: mood(this.game.state, id, this.facts) };
+  }
+  // 「さがす」でえらんだもの（{ id } か { cell }）へ視点を動かして、しばらく光らせる
+  focus(target) {
+    this.findOpen = false;
+    this.selected = null;
+    if (target.id) {
+      const s = this.spotOf(target.id);
+      if (!s) return;
+      this.glow = { id: target.id, cell: null, t: V.glowTime };
+      this.openTalk(target.id);
+      this.lookAt(s.x, s.y);
+    } else {
+      const c = target.cell;
+      this.glow = { id: null, cell: c, t: V.glowTime };
+      this.talk = null;
+      this.lookAt(c.x + sizeOf(c) / 2, c.y + sizeOf(c) / 2);
+    }
+    this.game.sfx('ok');
+  }
+  // いま光らせている場所: { x, y（マス）, cell（建物を光らせるとき）, w（IDKを光らせるとき） }
+  glowSpot() {
+    const g = this.glow;
+    if (!g) return null;
+    if (g.id) return this.spotOf(g.id);
+    return { x: g.cell.x + sizeOf(g.cell) / 2, y: g.cell.y + sizeOf(g.cell) / 2, cell: g.cell, w: null };
+  }
+  // 画面の場所にいるIDK（平面の街。重なっていれば、手前にいるもの）
+  walkerAt(sx, sy) {
+    const ts = this.ts;
+    const o = this.origin();
+    const r = IDK_R * ts;
+    let best = null;
+    for (const [id, w] of Object.entries(this.walkers)) {
+      if (!this.visible(w)) continue;
+      const x = o.x + w.x * ts;
+      const y = o.y + w.y * ts;
+      if (Math.abs(sx - x) > r * 1.05 || sy > y + r * 0.2 || sy < y - r * 2.7) continue;
+      if (!best || w.y > best.w.y) best = { id, w };
+    }
+    return best && best.id;
+  }
+  // 「さがす」の一覧: 街にいるIDKと、建物（家・店・中に入れる所）
+  findList(tab) {
+    const st = this.game.state;
+    if (tab === 'idk') return ownedIds(st).filter((id) => this.facts.homeBy[id] || this.facts.jobBy[id]);
+    return st.town.cells.filter((c) => isHouse(c) || isShop(c) || BUILDING_BY_ID[c.type].enter);
   }
 
   update(dt) {
     this.t += dt;
     this.tick += dt;
+    if (this.talk && (this.talk.t -= dt) <= 0) this.talk = null;
+    if (this.glow && (this.glow.t -= dt) <= 0) this.glow = null;
+    this.moveCam(dt);
     if (this.tick >= 1) {
       // 1秒に1回だけ: 生産を進め、時間割から住民の行き先を決め、立ち話の相手を探す
       this.tick = 0;
       tickTown(this.game.state);
       tickRequests(this.game.state);
       this.planWalkers();
+      if (this.talk) { if (this.walkers[this.talk.id]) this.talk.mood = mood(this.game.state, this.talk.id, this.facts); else this.talk = null; }
+      if (this.glow && this.glow.id && !this.walkers[this.glow.id]) this.glow = null;
+      if (this.glow && this.glow.cell && !this.game.state.town.cells.includes(this.glow.cell)) this.glow = null;
       // 街の段階が上がったら、その紙芝居を見せる（建てている最中や、窓を開いている間は待つ）
-      if (this.mode === 'view' && !this.selected && !this.chooser && !this.reqOpen && !this.goodsOpen && !this.upg && !this.photo) {
+      if (this.mode === 'view' && !this.selected && !this.chooser && !this.reqOpen && !this.goodsOpen && !this.findOpen && !this.upg && !this.photo) {
         const due = cityStoryDue(this.game.state, this.facts.city);
         if (due) { this.game.go('story', { id: due, next: { scene: 'town' } }); return; }
       }
@@ -128,6 +282,21 @@ export class TownScene {
     this.runTrain(dt);
   }
 
+  // 「さがす」でえらんだ場所へ、視点を少しずつ寄せる（平面の街）
+  moveCam(dt) {
+    const go = this.camGo;
+    if (!go) return;
+    const ts = this.ts;
+    const half = (townSize(this.game.state) * ts) / 2;
+    const k = Math.min(1, dt * 7);
+    let gx = (half - this.cam.x) / ts; // いま、まんなかに見えているマス
+    let gy = (half - this.cam.y) / ts;
+    gx += (go.gx - gx) * k;
+    gy += (go.gy - gy) * k;
+    const zoom = this.cam.zoom + (go.zoom - this.cam.zoom) * k;
+    const done = Math.abs(go.gx - gx) + Math.abs(go.gy - gy) < 0.02 && Math.abs(go.zoom - zoom) < 0.005;
+    if (done) { this.centerOn(go.gx, go.gy, go.zoom); this.camGo = null; } else this.centerOn(gx, gy, zoom);
+  }
   // 時間割から、住民それぞれの行き先を決める（家・店・食事の店・お気に入りの場所）
   planWalkers() {
     const st = this.game.state;
@@ -342,12 +511,14 @@ export class TownScene {
     return { x: Math.floor((sx - o.x) / this.ts), y: Math.floor((sy - o.y) / this.ts) };
   }
   onDrag(dx, dy) {
+    this.camGo = null;
     const lim = 300 + (townSize(this.game.state) * this.ts) / 2;
     this.cam.x = Math.max(-lim, Math.min(lim, this.cam.x + dx));
     this.cam.y = Math.max(-lim, Math.min(lim, this.cam.y + dy));
   }
   onZoom(f, cx, cy) {
     // 指（カーソル）の下の地点が動かないように、カメラをずらす
+    this.camGo = null;
     const o = this.origin();
     const gx = (cx - o.x) / this.ts;
     const gy = (cy - o.y) / this.ts;
@@ -396,6 +567,10 @@ export class TownScene {
       game.sfx('deploy');
       game.save();
     } else {
+      // IDKをタップすると、吹き出し（名前・今していること・機嫌）。それ以外は、建物をえらぶ
+      this.talk = null;
+      const who = this.walkerAt(x, y);
+      if (who) { this.selected = null; this.openTalk(who); game.sfx('tap'); return; }
       this.selected = cellAt(st, g.x, g.y);
       if (this.selected) game.sfx('tap');
     }
@@ -707,6 +882,9 @@ export class TownScene {
     }
 
     // 建物・置き物と住民を、奥（上）から手前（下）へ描く
+    const gs = this.photo ? null : this.glowSpot(); // 「さがす」で光らせている場所
+    const glowCell = gs && gs.cell;
+    const names = st.settings.townNames === true; // 設定の「名前をいつも表示」
     const marks = [];
     const things = [];
     for (const c of st.town.cells) {
@@ -732,7 +910,9 @@ export class TownScene {
         on = inside.some((w) => w.act !== 'sleep');
         label = !c.residents.length ? '空き家' : inside.length && inside.every((w) => w.act === 'sleep') ? 'Zzz' : null;
       }
-      const mode = night ? (on ? 'night' : 'dark') : evening && on ? 'lit' : 'day';
+      // 夜でも、えらんだ建物・「さがす」で光らせている建物は、暗くしない
+      const bright = night && (c === this.selected || c === glowCell);
+      const mode = bright ? 'lit' : night ? (on ? 'night' : 'dark') : evening && on ? 'lit' : 'day';
       things.push({ depth: c.y + s, draw: () => {
         drawBuilding(ctx, def, x, y, ts, { mode, alpha: moving ? 0.4 : 1 });
         // 建て替えた建物は、絵の上に階数の印
@@ -757,7 +937,7 @@ export class TownScene {
           ctx.restore();
         }
       } });
-      if (label || c.stock > 0 || (def.kind === 'shop' && def.products.length)) marks.push({ c, x, y, s, label, on });
+      if (def.kind === 'shop' || def.kind === 'house') marks.push({ c, x, y, s, label, on }); // 家と店は、上に顔の丸（か「空き」の印）をいつも出す
     }
     const r = IDK_R * ts;
     for (const [id, w] of Object.entries(this.walkers)) {
@@ -771,8 +951,10 @@ export class TownScene {
         draw: () => {
           const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 0.06 * ts : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 0.12 * ts : 0;
           if (pondK) { drawTentacles(ctx, o.x + (w.dest.x + 0.5) * ts, o.y + (w.dest.y + 0.62) * ts, ts, this.t); return; } // クラーケンは、池では触手だけ出す
+          if (night) { ctx.fillStyle = 'rgba(255,240,200,0.2)'; ctx.beginPath(); ctx.ellipse(x, y - r * 0.05, r * 1.15, r * 0.42, 0, 0, Math.PI * 2); ctx.fill(); } // 夜は、足元にうすい明かりを敷いて、暗い地面に埋もれないようにする
           drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: y - r * 1.3 - hop, r, facing: w.face, air: true, wide: true });
           if (w.act === 'sleep' && !w.moving && !w.statue) text(ctx, 'Zzz', x + r, y - r * 2.8, { size: Math.max(9, Math.round(0.3 * ts)), color: '#cfe0ff', outline: true });
+          if (names && ts >= 16) { const fs = Math.max(12, Math.min(17, Math.round(0.24 * ts))); text(ctx, idkName(st, id), x, y - r * 2.62 - hop - fs * 0.8, { size: fs, align: 'center', outline: true }); }
         },
       });
     }
@@ -830,6 +1012,22 @@ export class TownScene {
     }
     things.sort((a, b) => a.depth - b.depth);
     for (const th of things) th.draw();
+    // 「さがす」でえらんだもの: 建物は枠を、IDKは足元の輪を、点滅させる（上の矢印は、ほかの印より後に描く）
+    if (gs) {
+      const blink = 0.55 + 0.45 * Math.sin(this.t * 9);
+      ctx.strokeStyle = `rgba(255,236,120,${blink})`;
+      ctx.lineWidth = Math.max(4, ts * 0.1);
+      if (gs.cell) {
+        const sz = sizeOf(gs.cell) * ts;
+        ctx.strokeRect(o.x + gs.cell.x * ts - 3, o.y + gs.cell.y * ts - 3, sz + 6, sz + 6);
+        ctx.fillStyle = `rgba(255,236,120,${0.22 * blink})`;
+        ctx.fillRect(o.x + gs.cell.x * ts, o.y + gs.cell.y * ts, sz, sz);
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(o.x + gs.x * ts, o.y + gs.y * ts - r * 0.05, r * 1.5, r * 0.6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
 
     // 「効果を見る」: 効果の付いている建物を色で示し、名前を添える
     if (this.showFx && !this.photo) {
@@ -870,12 +1068,19 @@ export class TownScene {
     }
     // しるし（営業中・閉店・空き家・たまった品物）
     const small = ts < 22; // 引いて見ているときは、だいじなものだけ出す
+    const fr = Math.max(ts < 12 ? 5 : V.faceMin, Math.min(V.faceMax, ts * V.face)); // 顔の丸の半径
+    this.faceStat.face = this.faceStat.empty = 0;
     for (const m of marks) {
       const cx = m.x + (m.s * ts) / 2;
       const top = m.y - ts * 0.12;
-      if (m.label && (!small || m.label === '閉店')) {
-        text(ctx, m.label, cx, top, { size: Math.max(10, Math.round(0.27 * ts)), align: 'center', color: m.label === '閉店' ? '#ff9a8a' : m.label === '行列' ? '#ffb86a' : m.label === '営業中' ? '#ffd35c' : m.label === 'Zzz' ? '#cfe0ff' : '#d8d0e8', outline: true });
+      // 「閉店」「空き家」は、顔の丸のかわりの「空き」の印で示す
+      const lab = m.label && m.label !== '閉店' && m.label !== '空き家' && !small ? m.label : null;
+      const ls = Math.max(10, Math.round(0.27 * ts));
+      if (lab) {
+        text(ctx, lab, cx, top, { size: ls, align: 'center', color: lab === '行列' ? '#ffb86a' : lab === '営業中' ? '#ffd35c' : lab === 'Zzz' ? '#cfe0ff' : '#d8d0e8', outline: true });
       }
+      // 持ち主（家）・店員（店）の顔の丸。いつも出す
+      if (!this.photo && !(this.mode === 'move' && this.selected === m.c)) this.drawFace(ctx, faceOf(m.c), cx, top - (lab ? ls * 0.62 : 0) - fr * 0.9, fr);
       const made = production(m.c);
       if (made) {
         // 店の右上に、いま作っている品物の絵（なんの店かが、すぐわかるように。引いて見ているときも出す）
@@ -909,21 +1114,155 @@ export class TownScene {
     }
     // 立ち話の吹き出し
     for (const w of Object.values(this.walkers)) {
-      if (w.sayT <= 0 || (w.inside && !w.moving)) continue;
+      if (w.sayT <= 0 || (w.inside && !w.moving) || (this.talk && this.talk.id === w.id)) continue;
       const x = o.x + w.x * ts;
       const bw = Math.max(44, w.say.length * 15 + 16);
       const b = { x: x - bw / 2, y: o.y + w.y * ts - r * 2.6 - 34, w: bw, h: 26 };
       panel(ctx, b, { fill: '#f4efe6', stroke: '#1d1826', radius: 12 });
       text(ctx, w.say, x, b.y + 14, { size: 14, align: 'center', color: '#1d1826' });
     }
+    // 「さがす」の矢印と、タップしたIDKの吹き出し（建物の中にいるときは、その建物の上に出す）
+    if (gs) this.drawArrow(ctx, o.x + gs.x * ts, gs.cell ? o.y + gs.cell.y * ts - ts * 0.2 - fr * 2 : o.y + gs.y * ts - r * 2.9);
+    if (this.talk && !this.photo) {
+      const s = this.spotOf(this.talk.id);
+      if (s) this.drawTalk(ctx, o.x + s.x * ts, s.cell ? o.y + s.cell.y * ts - ts * 0.2 - fr * 2 : o.y + s.y * ts - r * 2.75);
+    }
     // 季節と行事の飾り（門松・豆・桜の敷物・雨・屋台と花火・すすきとだんご・かぼちゃ・電飾・雪）
     drawSeason(ctx, this, (wx, wy) => ({ x: o.x + wx * ts, y: o.y + wy * ts, k: ts }), { tod, now });
     // 住民のおねがいの印
-    if (!this.photo) for (const m of this.requestMarks()) this.drawRequestMark(ctx, m, o.x + m.x * ts, o.y + m.y * ts - (m.cell ? ts * 0.55 : r * 2.6 + 44));
+    if (!this.photo) for (const m of this.requestMarks()) this.drawRequestMark(ctx, m, o.x + m.x * ts + (m.cell ? fr * 2.2 : 0), o.y + m.y * ts - (m.cell ? ts * 0.4 : r * 2.6 + 44)); // 家の上の印は、顔の丸の右どなりに出す
     if (this.mode === 'build' || this.mode === 'move') {
       const d = BUILDING_BY_ID[this.mode === 'build' ? this.buildType : this.selected.type];
       const big = d && d.size > 1 ? `（${d.name}は ${d.size}×${d.size}マス。タップした所がまんなかになります）` : '';
       text(ctx, (this.mode === 'build' ? '置きたいマスをタップ（つづけて置けます）' : '移動先のマスをタップ') + big, W / 2, 86, { size: 20, align: 'center', outline: true, maxW: W - 520 });
+    }
+  }
+  // 建物の上の顔の丸。who = { id, more } か null（空き家・店員のいない店は「空き」の印）
+  drawFace(ctx, who, x, y, r) {
+    if (!who) {
+      this.faceStat.empty++;
+      ctx.fillStyle = 'rgba(34,28,48,0.88)';
+      ctx.strokeStyle = '#b8b0c8';
+      ctx.lineWidth = Math.max(1.5, r * 0.12);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (r >= 7) text(ctx, '空き', x, y + 1, { size: Math.max(8, Math.round(r * 0.78)), align: 'center', color: '#e4dcf0' });
+      return;
+    }
+    this.faceStat.face++;
+    ctx.drawImage(faceCanvas(this.game.state, who.id), x - r, y - r, r * 2, r * 2);
+    if (who.more > 0 && r >= 7) {
+      // ほかにも住人（店員）がいるときは、右下に「+n」
+      const br = Math.max(6, r * 0.52);
+      ctx.fillStyle = '#5a4a80';
+      ctx.strokeStyle = '#f4efe6';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x + r * 0.85, y + r * 0.62, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      text(ctx, `+${who.more}`, x + r * 0.85, y + r * 0.62 + 1, { size: Math.max(8, Math.round(br * 1.15)), align: 'center', color: '#fff' });
+    }
+  }
+  // 「さがす」でえらんだものの上で、上下に弾む矢印
+  drawArrow(ctx, x, y) {
+    const b = y - 8 - Math.abs(Math.sin(this.t * 5)) * 12;
+    ctx.fillStyle = '#ffec78';
+    ctx.strokeStyle = '#1d1826';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, b);
+    ctx.lineTo(x - 16, b - 22);
+    ctx.lineTo(x - 6, b - 22);
+    ctx.lineTo(x - 6, b - 40);
+    ctx.lineTo(x + 6, b - 40);
+    ctx.lineTo(x + 6, b - 22);
+    ctx.lineTo(x + 16, b - 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // タップしたIDKの吹き出し: 名前・今していること・機嫌。(x, y) は、吹き出しの先がさす場所（頭の上）
+  drawTalk(ctx, x, y) {
+    const st = this.game.state;
+    const tk = this.talk;
+    const m = tk.mood;
+    const bw = 250;
+    const bh = 96;
+    const b = { x: Math.max(FULL.x + 8, Math.min(FULL.x + FULL.w - bw - 8, x - bw / 2)), y: Math.max(66, y - bh - 14), w: bw, h: bh };
+    const px = Math.max(b.x + 20, Math.min(b.x + bw - 20, x)); // 吹き出しの先
+    ctx.fillStyle = '#f4efe6';
+    ctx.strokeStyle = '#1d1826';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px - 10, b.y + bh - 2);
+    ctx.lineTo(px, b.y + bh + 13);
+    ctx.lineTo(px + 10, b.y + bh - 2);
+    ctx.fill();
+    ctx.stroke();
+    panel(ctx, b, { fill: '#f4efe6', stroke: '#1d1826', radius: 14 });
+    ctx.fillStyle = '#f4efe6';
+    ctx.fillRect(px - 9, b.y + bh - 4, 18, 5); // 先のつなぎ目の線を消す
+    ctx.drawImage(faceCanvas(st, tk.id), b.x + 8, b.y + 8, 44, 44);
+    text(ctx, idkName(st, tk.id), b.x + 60, b.y + 20, { size: 19, color: '#1d1826', maxW: bw - 70 });
+    text(ctx, `いま: ${this.doing(tk.id)}`, b.x + 60, b.y + 44, { size: 15, color: '#8a4a1a', maxW: bw - 70 });
+    text(ctx, `機嫌 ${m.level}/${m.max}`, b.x + 14, b.y + 74, { size: 15, color: '#1d1826' });
+    // 機嫌の目盛り
+    const bar = { x: b.x + 104, y: b.y + 67, w: bw - 118, h: 13 };
+    ctx.fillStyle = '#cfc6b4';
+    ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+    const f = m.max ? Math.min(1, m.level / m.max) : 0;
+    ctx.fillStyle = f >= 0.6 ? '#3d9a5a' : f >= 0.3 ? '#d09a2a' : '#c0443a';
+    ctx.fillRect(bar.x, bar.y, bar.w * f, bar.h);
+    ctx.strokeStyle = '#1d1826';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
+  }
+  // 「さがす」の窓: IDKと建物の一覧。えらぶと、視点がそこへ動いて光る
+  drawFind(ctx) {
+    const st = this.game.state;
+    ui.block(ctx);
+    const p = { x: W / 2 - 500, y: 66, w: 1000, h: 590 };
+    panel(ctx, p, { fill: '#2a2438' });
+    text(ctx, 'さがす', p.x + 30, p.y + 38, { size: 26, color: '#ffd35c' });
+    text(ctx, 'えらぶと、視点がそこへ動いて光ります', p.x + 130, p.y + 40, { size: 15, bold: false, color: '#c9c0da' });
+    const tab = this.findTab;
+    ui.button(ctx, { x: p.x + 520, y: p.y + 12, w: 140, h: 52 }, 'IDK', () => { this.findTab = 'idk'; this.findPage = 0; }, { size: 20, fill: tab === 'idk' ? '#5a4a80' : '#3d3552', id: 'さがす:IDK' });
+    ui.button(ctx, { x: p.x + 670, y: p.y + 12, w: 140, h: 52 }, '建物', () => { this.findTab = 'cell'; this.findPage = 0; }, { size: 20, fill: tab === 'cell' ? '#5a4a80' : '#3d3552', id: 'さがす:建物' });
+    ui.button(ctx, { x: p.x + p.w - 170, y: p.y + 12, w: 150, h: 52 }, 'とじる', () => { this.findOpen = false; }, { size: 20, id: 'さがすをとじる' });
+    const list = this.findList(tab);
+    const per = V.findPerPage;
+    const pages = Math.max(1, Math.ceil(list.length / per));
+    this.findPage = Math.min(this.findPage, pages - 1);
+    list.slice(this.findPage * per, (this.findPage + 1) * per).forEach((it, i) => {
+      const r = { x: p.x + 24 + (i % 5) * 192, y: p.y + 78 + Math.floor(i / 5) * 146, w: 184, h: 138 };
+      panel(ctx, r, { fill: '#463c60', stroke: 'rgba(255,255,255,0.25)' });
+      if (tab === 'idk') {
+        const y = IDK_BY_ID[it];
+        drawIdk(ctx, { id: it, form: st.idk[it].form, shiny: !!st.idk[it].shinyOn, name: idkName(st, it), color: y.color, x: r.x + r.w / 2, y: r.y + 48, r: 34 });
+        text(ctx, idkName(st, it), r.x + r.w / 2, r.y + 98, { size: 17, align: 'center', maxW: r.w - 8 });
+        text(ctx, this.doing(it), r.x + r.w / 2, r.y + 121, { size: 13, align: 'center', bold: false, color: '#ffd35c', maxW: r.w - 8 });
+        ui.hit(r, () => this.focus({ id: it }), `さがす:idk:${it}`);
+      } else {
+        const def = BUILDING_BY_ID[it.type];
+        const span = 70 / Math.max(1, def.scale || 1.1);
+        drawBuilding(ctx, def, r.x + r.w / 2 - span / 2, r.y + 80 - span, span / (def.size || 1));
+        const who = isHouse(it) || isShop(it) ? faceOf(it) : null;
+        if (who) ctx.drawImage(faceCanvas(st, who.id), r.x + r.w - 46, r.y + 6, 40, 40);
+        text(ctx, def.name, r.x + r.w / 2, r.y + 98, { size: 17, align: 'center', maxW: r.w - 8 });
+        const sub = def.enter ? 'あそび場' : !who ? '空き' : `${isHouse(it) ? '住人' : '店員'}: ${idkName(st, who.id)}${who.more > 0 ? ` +${who.more}` : ''}`;
+        text(ctx, sub, r.x + r.w / 2, r.y + 121, { size: 13, align: 'center', bold: false, color: who || def.enter ? '#bfeaff' : '#b8b0c8', maxW: r.w - 8 });
+        ui.hit(r, () => this.focus({ cell: it }), `さがす:cell:${it.uid}`);
+      }
+    });
+    if (!list.length) text(ctx, tab === 'idk' ? 'まだ、街に住んでいるIDKがいません（家か店をえらんで、住人・店員を決めてください）' : 'まだ、家も店もありません', W / 2, p.y + 280, { size: 19, align: 'center', bold: false, color: '#c9c0da', maxW: p.w - 60 });
+    if (pages > 1) {
+      ui.button(ctx, { x: p.x + 24, y: p.y + p.h - 66, w: 120, h: 54 }, '◀', () => { this.findPage = (this.findPage + pages - 1) % pages; }, { size: 22, id: 'さがす◀' });
+      text(ctx, `${this.findPage + 1} / ${pages}`, p.x + 200, p.y + p.h - 38, { size: 19, align: 'center' });
+      ui.button(ctx, { x: p.x + 256, y: p.y + p.h - 66, w: 120, h: 54 }, '▶', () => { this.findPage = (this.findPage + 1) % pages; }, { size: 22, id: 'さがす▶' });
     }
   }
   // 上に重ねる文字・ボタン・窓（平面でも立体でも同じ）
@@ -956,6 +1295,7 @@ export class TownScene {
     if (this.chooser === 'product') this.drawProductChooser(ctx);
     if (this.reqOpen) this.drawRequests(ctx);
     if (this.goodsOpen) this.drawGoods(ctx);
+    if (this.findOpen) this.drawFind(ctx);
     if (this.upg && this.selected) this.drawUpgrade(ctx, this.selected);
     if (this.confirmRemove) {
       const c = this.selected;
@@ -1043,6 +1383,8 @@ export class TownScene {
     ui.button(ctx, { x: x - 168, y: 72, w: 160, h: 56 }, this.showFx ? '効果をかくす' : '効果を見る', () => { this.showFx = !this.showFx; }, { size: 18, fill: this.showFx ? '#3d7a52' : '#3d3552', id: '効果を見る' });
     // 「店の品物」: どの店で何を作るかの一覧
     ui.button(ctx, { x: x - 168, y: 136, w: 160, h: 56 }, '店の品物', () => { this.goodsOpen = true; }, { size: 18, fill: '#3d3552' });
+    // 「さがす」: IDKや建物を一覧からえらぶと、視点がそこへ動いて光る
+    ui.button(ctx, { x: x - 168, y: 200, w: 160, h: 56 }, 'さがす', () => { this.findOpen = true; this.findPage = 0; }, { size: 20, fill: '#3d6a7a', id: 'さがす' });
     // 住民のおねがい（出ているときだけ）
     const reqs = requestList(st).length;
     if (reqs) ui.button(ctx, { x, y: canBuyLand(st) ? 264 : 200, w: 220, h: 56 }, `おねがい（${reqs}件）`, () => { this.reqOpen = true; }, { size: 20, fill: '#8a6a2a', id: 'おねがい' });

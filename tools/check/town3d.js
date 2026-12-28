@@ -26,7 +26,7 @@ export default async function({g,frames,tap,at,q,log}){
   g.go('town'); if(g.scene.constructor.name!=='Town3DScene') throw new Error('立体の街が開かない');
   const sc=g.scene; for(let i=0;i<200 && !sc.view;i++) await new Promise(r=>setTimeout(r,20));
   if(!sc.view) throw new Error('立体の表示が始まらない');
-  const c=sc.view.cam; c.dist=Number(q.get('dist')||46); if(q.get('yaw')) c.yaw=Number(q.get('yaw'))*Math.PI/180; if(q.get('pitch')) c.pitch=Number(q.get('pitch'))*Math.PI/180; if(q.get('x')) c.x=Number(q.get('x')); if(q.get('z')) c.z=Number(q.get('z'));
+  const c=sc.view.cam; c.dist=Number(q.get('dist')||46); if(q.get('yaw')) c.yaw=Number(q.get('yaw'))*Math.PI/180; if(q.get('pitch')) c.pitch=Number(q.get('pitch'))*Math.PI/180; c.x=Number(q.get('x')||0); c.z=Number(q.get('z')||0); /* 街は自分の家の近くから始まるので、ここでは街のまんなかから全体を見る */
   frames(120); await new Promise(r=>setTimeout(r,500)); frames(30);
   log('描画 '+JSON.stringify(sc.view.info())+' 見えている住民 '+sc.view.sprites.size+' 電車 '+(sc.train&&sc.train.path?'走っている':'なし'));
   at('view');
