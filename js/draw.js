@@ -155,7 +155,11 @@ const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto S
 
 // 文字の指定は作り置きする（毎回つくると、1フレームに何百回も文字列を組み立てることになる）
 const fontCache = new Map();
+// 文字の大きさ（設定の「文字の大きさ：ふつう／大きい」）。大きいときは、どの文字も少し大きく描く（枠からはみ出さないよう、上げ幅は小さめ）
+let textScale = 1;
+export function setTextScale(v) { textScale = v; }
 export function font(ctx, px, bold = true) {
+  if (textScale !== 1) px = Math.round(px * textScale);
   const key = bold ? px : -px;
   let f = fontCache.get(key);
   if (!f) fontCache.set(key, (f = `${bold ? 'bold ' : ''}${px}px ${FONT}`));

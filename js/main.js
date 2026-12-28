@@ -3,7 +3,7 @@ import { H, PAD, SCREEN, W, BASE_W, MAX_W, setLayout, setScreen } from './screen
 import { exportCode, importCode, saveState } from './state.js';
 import { pauseAudio, playSfx, setMusic, setMusicVolume, sfxUnlock, tickMusic } from './sfx.js';
 import { SCENE_BGM } from '../data/audio.js';
-import { panel, text } from './draw.js';
+import { panel, setTextScale, text } from './draw.js';
 import { ui } from './ui.js';
 import { SCENES } from './scenes/index.js';
 import { drawGuide, drawTip, queueTip } from './guide.js';
@@ -255,6 +255,7 @@ function step(dt) {
   if (!blocked) game.scene.update(dt);
   { const s = game.state ? game.state.settings : null; setMusicVolume(s ? (s.musicMute ? 0 : s.music) : 0.5); tickMusic(); }
   setLayout(game.scene.constructor.layout || 'center');
+  setTextScale(game.state && game.state.settings.bigText ? 1.12 : 1); // 設定の「文字の大きさ」
   ctx.setTransform(canvas.width / SCREEN.w, 0, 0, canvas.height / H, 0, 0);
   ctx.fillStyle = '#17121f';
   ctx.fillRect(0, 0, SCREEN.w, H);
