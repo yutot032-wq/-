@@ -5,10 +5,13 @@ import { shopOfItem } from '../../data/buildings.js';
 import { CONFIG, levelCost } from '../../data/config.js';
 import { STAGE_BY_ID } from '../../data/stages.js';
 import { foodOf } from '../townLogic.js';
-import { IDK_BY_ID } from '../../data/idk.js';
+import { IDK_BY_ID, ROLES } from '../../data/idk.js';
+import { LINEAGES } from '../../data/hints.js';
+import { ROLE_ORDER, SORTS, SORT_NAMES, TIDY } from '../../data/tidyText.js';
+import { cycle, favs, listView, sortedOwned, toggleFav } from '../party.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
-import { shinyShort, spareKinds, toggleShiny, mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, ownedIds, spareCount, unitDef, idkName } from '../state.js';
+import { shinyShort, spareKinds, toggleShiny, mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, spareCount, unitDef, idkName } from '../state.js';
 import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText, tintPanel } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
@@ -20,6 +23,7 @@ const PIC = { x: 16, y: 64, w: 640, h: 440 }; // 大きな絵の枠
 const INFO = { x: 666, y: 64, w: 598, h: 534 }; // 名前・数値・ボタンの枠
 const SLOT_W = 92; // 下の帯の、1枠の幅
 const SLOT_GAP = 6;
+const CTRL_W = 180; // 下の帯の左にある、並べ替え・絞り込みのボタンの幅
 
 // 横に広い絵（data/idk.js の wide）は、幅 maxW に収まる大きさまで。ふつうの絵は r のまま
 function fitR(def, r, maxW) {
@@ -70,6 +74,8 @@ export class TrainingScene {
     this.view = null; // 大きな絵で下見している形態（null なら、いまの形態）
     this.zoom = false; // 絵を画面いっぱいに見ているか
     this.car = false; // 朧車の強化の窓を開いているか
+    this.units = false; // 同じ種類の内わけの窓を開いているか
+    this.listN = 0; // 帯に出ている仲間の数（絞り込みで変わる）
     this.scroll = 0; // 下の帯を、横にどれだけ動かしたか
     this.stripW = W; // 帯の幅（描くときに決まる）
     this.show = this.focus; // この仲間が帯の中に見える所まで、帯を動かす
@@ -83,17 +89,17 @@ export class TrainingScene {
     this.show = id;
   }
   maxScroll() {
-    const n = ownedIds(this.game.state).length;
+    const n = this.listN || sortedOwned(this.game.state).length;
     return Math.max(0, n * (SLOT_W + SLOT_GAP) + SLOT_GAP - this.stripW);
   }
   // 帯を横に動かす（指で引く・マウスのホイール）
   onDrag(dx, dy) {
-    if (this.evo || this.anim || this.car || this.zoom) return;
+    if (this.evo || this.anim || this.car || this.zoom || this.units) return;
     if (Math.abs(dx) < Math.abs(dy)) return;
     this.scroll = Math.max(0, Math.min(this.maxScroll(), this.scroll - dx));
   }
   onZoom(f) {
-    if (this.evo || this.anim || this.car || this.zoom || Math.abs(f - 1) < 0.05) return;
+    if (this.evo || this.anim || this.car || this.zoom || this.units || Math.abs(f - 1) < 0.05) return;
     this.scroll = Math.max(0, Math.min(this.maxScroll(), this.scroll + (f > 1 ? -1 : 1) * (SLOT_W + SLOT_GAP) * 2));
   }
   update(dt) {
@@ -156,6 +162,7 @@ export class TrainingScene {
   draw(ctx) {
     this.drawMain(ctx);
     if (this.car) this.drawCar(ctx);
+    if (this.units) this.drawUnits(ctx);
     if (this.zoom) this.drawZoom(ctx);
     if (this.evo) this.drawEvoConfirm(ctx);
     if (this.anim) this.drawEvoAnim(ctx);
@@ -302,6 +309,47 @@ export class TrainingScene {
     } else text(ctx, 'これ以上は強化できない', cp.x + 30, cp.y + 140, { size: 20, bold: false, color: '#c9c0da' });
     ui.button(ctx, { x: cp.x + cp.w - 220, y: cp.y + 208, w: 190, h: 62 }, 'とじる', () => { this.car = false; }, { size: 22, id: '朧車をとじる' });
   }
+  // 同じ種類の内わけの窓: 1枠にまとめた仲間を、1体ずつ見る（本人と、重なり＝素材。色違いが何体いるか）
+  drawUnits(ctx) {
+    const st = this.game.state;
+    const id = this.focus;
+    const o = st.idk[id];
+    if (!o || !(o.count > 1)) { this.units = false; return; }
+    const def = IDK_BY_ID[id];
+    const put = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+    ui.block(ctx, 0.8);
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => { this.units = false; }, '');
+    const r = { x: W / 2 - 360, y: 130, w: 720, h: 460 };
+    panel(ctx, r, { fill: '#2a2438', stroke: '#ffd35c' });
+    ui.hit(r, () => {}, '');
+    text(ctx, put(TIDY.unitsTitle, { name: def.name, n: o.count }), r.x + 28, r.y + 38, { size: 24, color: '#ffd35c', maxW: r.w - 56 });
+    // 本人
+    const a = { x: r.x + 24, y: r.y + 70, w: 230, h: 300 };
+    panel(ctx, a, { fill: '#1f2f26', stroke: '#6fd08c' });
+    text(ctx, TIDY.unitsMain, a.x + a.w / 2, a.y + 22, { size: 14, align: 'center', color: '#6fd08c', maxW: a.w - 12 });
+    drawIdk(ctx, { id, form: o.form, shiny: !!o.shinyOn, name: idkName(st, id), color: def.color, x: a.x + a.w / 2, y: a.y + 130, r: 62 });
+    text(ctx, idkName(st, id), a.x + a.w / 2, a.y + 232, { size: 18, align: 'center', maxW: a.w - 16 });
+    text(ctx, `Lv${o.level}　${o.form >= 4 ? '存在進化' : o.form === 3 ? '真の姿' : `第${o.form}形態`}`, a.x + a.w / 2, a.y + 258, { size: 15, align: 'center', color: '#9fe0ff' });
+    text(ctx, o.shinyOn ? '色違い★の姿' : 'ふつうの姿', a.x + a.w / 2, a.y + 281, { size: 13, align: 'center', color: o.shinyOn ? '#ffd35c' : '#c9c0da', bold: false });
+    // 重なり（素材）: 1体ずつ、小さな絵で（色違いは色違いの姿）。多いときは30体まで
+    const b = { x: r.x + 266, y: r.y + 70, w: r.w - 290, h: 300 };
+    panel(ctx, b, { fill: '#2f2a3e' });
+    const k = spareKinds(o);
+    const n = spareCount(o);
+    text(ctx, put(TIDY.unitsSpare, { n }), b.x + 16, b.y + 22, { size: 16, color: '#ffb0a0' });
+    text(ctx, put(TIDY.unitsKinds, { a: k.normal, b: k.shiny }), b.x + b.w - 14, b.y + 22, { size: 14, align: 'right', color: k.shiny ? '#ffd35c' : '#c9c0da', bold: false });
+    const shown = Math.min(n, 30);
+    for (let i = 0; i < shown; i++) {
+      const x = b.x + 30 + (i % 10) * 41;
+      const y = b.y + 80 + Math.floor(i / 10) * 74;
+      const sh = i < k.shiny;
+      drawIdk(ctx, { id, form: 1, shiny: sh, name: def.name, color: def.color, x, y, r: 16 });
+      if (sh) text(ctx, '★', x + 12, y - 22, { size: 12, align: 'center', color: '#ffd35c', outline: true });
+    }
+    if (n > shown) text(ctx, `ほか ${n - shown}体`, b.x + b.w - 14, b.y + b.h - 16, { size: 14, align: 'right', color: '#c9c0da', bold: false });
+    wrapText(ctx, put(TIDY.unitsNote, { n: G.dupMax }), r.x + 28, r.y + 394, r.w - 250, 21, { size: 14, color: '#c9c0da' });
+    ui.button(ctx, { x: r.x + r.w - 200, y: r.y + r.h - 74, w: 176, h: 54 }, 'とじる', () => { this.units = false; }, { size: 20, id: '内わけをとじる' });
+  }
   // 絵を画面いっぱいに見る
   drawZoom(ctx) {
     const st = this.game.state;
@@ -316,7 +364,9 @@ export class TrainingScene {
   // 仲間の一覧: 画面の下の、横に動かせる帯。同じ種類は1枠にまとめて、数を「×12」で出す
   drawStrip(ctx, ids) {
     const st = this.game.state;
-    const S = { x: EDGE.l + 8, y: 604, w: EDGE.r - EDGE.l - 16, h: 112 };
+    const B = { x: EDGE.l + 8, y: 604, w: EDGE.r - EDGE.l - 16, h: 112 }; // 帯ぜんたい
+    const S = { x: B.x + CTRL_W, y: B.y, w: B.w - CTRL_W, h: B.h }; // 仲間の枠がならぶ所（左は、並べ替え・絞り込みのボタン）
+    this.listN = ids.length;
     const step = SLOT_W + SLOT_GAP;
     if (S.w !== this.stripW) this.show = this.focus; // 画面の幅が変わったら（向きを変えたときなど）、えらんだ仲間を見える所へ
     this.stripW = S.w;
@@ -327,7 +377,24 @@ export class TrainingScene {
       this.show = null;
     }
     this.scroll = Math.max(0, Math.min(max, this.scroll));
-    panel(ctx, S, { fill: 'rgba(15,10,25,0.6)' });
+    panel(ctx, B, { fill: 'rgba(15,10,25,0.6)' });
+    { // 並べ替えと絞り込み（押すたびに、次へ。えらんだ見方はおぼえておく）
+      const view = listView(st);
+      const set = (k, v) => { view[k] = v; this.scroll = 0; this.game.sfx('tap'); this.game.save(); };
+      const mini = (i, cap, val, on, act, id) => {
+        const r = { x: B.x + 5 + (i % 2) * 87, y: B.y + 5 + Math.floor(i / 2) * 51, w: 84, h: 48 };
+        panel(ctx, r, { fill: on ? '#5a4a80' : '#3d3552', radius: 9 });
+        text(ctx, cap, r.x + r.w / 2, r.y + 13, { size: 11, align: 'center', color: '#c9c0da', bold: false });
+        text(ctx, val, r.x + r.w / 2, r.y + 32, { size: 14, align: 'center', color: on ? '#ffe9a0' : '#f4efe6', maxW: r.w - 6 });
+        ui.hit(r, act, id, true);
+      };
+      mini(0, 'ならび', SORT_NAMES[view.sort], view.sort !== 'book', () => set('sort', SORTS[(SORTS.indexOf(view.sort) + 1) % SORTS.length]), '一覧のならび');
+      mini(1, '役割', view.role ? ROLES[view.role].name : TIDY.filterAll, !!view.role, () => set('role', cycle(ROLE_ORDER, view.role)), '一覧の役割');
+      mini(2, '系統', view.lineage || TIDY.filterAll, !!view.lineage, () => set('lineage', cycle(LINEAGES, view.lineage)), '一覧の系統');
+      mini(3, 'お気に入り', view.favOnly ? TIDY.favOnly : TIDY.filterAll, view.favOnly, () => set('favOnly', !view.favOnly), '一覧のお気に入り');
+    }
+    if (!ids.length) wrapText(ctx, TIDY.listEmpty, S.x + 24, S.y + S.h / 2, S.w - 48, 22, { size: 16, color: '#8f88a8' });
+    const fav = favs(st);
     ctx.save();
     ctx.beginPath();
     ctx.rect(S.x + 2, S.y, S.w - 4, S.h);
@@ -347,6 +414,7 @@ export class TrainingScene {
       text(ctx, d.name, r.x + r.w / 2, r.y + 73, { size: 12, align: 'center', maxW: r.w - 8, outline: o.form >= 3 });
       text(ctx, `Lv${o.level}`, r.x + 7, r.y + 87, { size: 13, color: o.form >= 3 ? '#d6f3ff' : '#9fe0ff', outline: o.form >= 3 });
       if (o.count > 1) text(ctx, `×${o.count}`, r.x + r.w - 7, r.y + 87, { size: 13, align: 'right', color: '#ffd35c', outline: o.form >= 3 });
+      if (fav[id]) text(ctx, '★', r.x + 6, r.y + 13, { size: 14, color: '#ffd35c', outline: true });
       if (formCheck(st, id).ok) drawBadge(ctx, r.x + r.w - 12, r.y + 12);
     });
     ctx.restore();
@@ -375,9 +443,9 @@ export class TrainingScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '育成');
     // 朧車の強化は、上のボタンから窓を開く
-    ui.button(ctx, { x: 830, y: 9, w: 210, h: 42 }, `朧車の強化（Lv${st.carLevel + 1}）`, () => { this.car = true; }, { size: 17, fill: '#2b5b78', id: '朧車の強化' });
+    ui.button(ctx, { x: 830, y: 9, w: 210, h: 42 }, `朧車の強化（Lv${st.carLevel + 1}）`, () => { if (game.hasScene && game.hasScene('car')) game.go('car'); else this.car = true; }, { size: 17, fill: '#2b5b78', id: '朧車の強化' }); // 朧車の画面があれば、そちらへ（無ければ、この画面の窓）
 
-    this.drawStrip(ctx, ownedIds(st));
+    this.drawStrip(ctx, sortedOwned(st));
 
     const id = this.focus;
     if (!id || !st.idk[id]) return;
@@ -412,7 +480,8 @@ export class TrainingScene {
     // 同じ種類の数
     if (o.count > 1) {
       text(ctx, `×${o.count}`, PIC.x + PIC.w - 14, PIC.y + 30, { size: 30, align: 'right', color: '#ffd35c', outline: true });
-      text(ctx, '同じ種類の数', PIC.x + PIC.w - 14, PIC.y + 58, { size: 13, align: 'right', color: '#c9c0da', bold: false });
+      text(ctx, '同じ種類の数（タップで内わけ）', PIC.x + PIC.w - 14, PIC.y + 58, { size: 13, align: 'right', color: '#e4dcf2', outline: true });
+      ui.hit({ x: PIC.x + PIC.w - 200, y: PIC.y + 6, w: 194, h: 64 }, () => { this.units = true; game.sfx('tap'); }, '同じ種類の内わけ', true);
     }
 
     // ---- 絵の下: 第1〜第4形態の小さな絵
@@ -449,7 +518,11 @@ export class TrainingScene {
     panel(ctx, p, { fill: 'rgba(15,10,25,0.6)' });
     const ix = p.x + 20;
     const iw = p.w - 40;
-    text(ctx, u.name, ix, p.y + 32, { size: 30, maxW: iw });
+    text(ctx, u.name, ix, p.y + 32, { size: 30, maxW: iw - 150 });
+    { // お気に入りの印（一覧の絞り込みに使う）
+      const on = !!favs(st)[id];
+      ui.button(ctx, { x: p.x + p.w - 156, y: p.y + 10, w: 146, h: 40 }, on ? TIDY.favOn : TIDY.favOff, () => { toggleFav(st, id); game.sfx('tap'); game.save(); }, { size: 14, fill: on ? '#8a6a2a' : '#3d3552', id: 'お気に入り' });
+    }
     drawRoleLabel(ctx, def.role, ix, p.y + 70, 18);
     text(ctx, `第${o.form}形態${o.form >= 4 ? `（存在進化）${def.forms[3].evolveBy ? '' : `　取り込んだ仲間のぶん 能力+${Math.round(G.dupBonus * G.dupMax * 100)}%`}` : o.count > 1 ? `　重なり ${o.count}体（能力+${Math.round(G.dupBonus * Math.min(G.dupMax, o.count - 1) * 100)}%）` : ''}`, ix + 130, p.y + 70, { size: 16, bold: false, color: '#c9c0da', maxW: iw - 130 });
     text(ctx, `レベル ${o.level} / ${G.maxLevel}`, ix, p.y + 106, { size: 26, color: '#9fe0ff' });

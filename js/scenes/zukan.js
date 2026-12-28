@@ -4,12 +4,14 @@ import { FULL, W } from '../screen.js';
 // 図鑑: IDKと人間の記録。未発見は黒いシルエット。
 import { CONFIG } from '../../data/config.js';
 import { TRIALS } from '../../data/trials.js';
-import { IDKS, IDK_BY_ID } from '../../data/idk.js';
+import { IDKS, IDK_BY_ID, ROLES } from '../../data/idk.js';
+import { IDK_HINTS, LINEAGES } from '../../data/hints.js';
+import { ROLE_ORDER, TIDY } from '../../data/tidyText.js';
 import { ITEM_BY_ID } from '../../data/items.js';
 import { RULE_KIND_NAMES } from '../rules.js';
 import { ACTIVE_NAMES, zukanEntry, zukanItems, zukanPercent } from '../state.js';
 import { HUMANS } from '../../data/enemies.js';
-import { drawBar, drawHuman, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
+import { drawBar, drawHuman, drawRoleBadge, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 import { drawBigIdk } from './training.js';
 import { titleList } from '../titles.js';
@@ -25,12 +27,24 @@ export class ZukanScene {
     this.game = game;
     this.t = 0;
     this.open = null;
-    this.tab = args.tab || 'idk'; // 'idk' | 'human' | 'title'
+    this.tab = args.tab || 'idk'; // 'idk' | 'book'（なかま手帳）| 'human' | 'title' | 'diary'
+    this.bookScroll = 0; // なかま手帳を、たてにどれだけ動かしたか
+    this.bookMax = 0;
+    this.draggable = true; // なかま手帳を指でたてに動かせるように（タップは、指を離したとき）
     this.lore = false; // IDKのくわしい画面で、言い伝えを読んでいるか
     this.openHuman = null; // くわしく見ている人間
     this.big = null; // IDKのくわしい画面で、画面いっぱいに大きく見ている絵 { form, shiny, silhouette, title, sub }
   }
   update(dt) { this.t += dt; }
+  // なかま手帳を、たてに動かす（指で引く・マウスのホイール）
+  onDrag(dx, dy) {
+    if (this.tab !== 'book' || this.open || Math.abs(dy) < Math.abs(dx)) return;
+    this.bookScroll = Math.max(0, Math.min(this.bookMax, this.bookScroll - dy));
+  }
+  onZoom(f) {
+    if (this.tab !== 'book' || this.open || Math.abs(f - 1) < 0.05) return;
+    this.bookScroll = Math.max(0, Math.min(this.bookMax, this.bookScroll + (f > 1 ? -1 : 1) * 110));
+  }
   draw(ctx) {
     const game = this.game;
     const st = game.state;
@@ -38,14 +52,22 @@ export class ZukanScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '図鑑');
     const total = Math.round(IDKS.reduce((s, y) => s + zukanPercent(st, y.id), 0) / IDKS.length);
-    text(ctx, this.tab === 'diary' ? `にっき ${(st.diary || []).length}件` : this.tab === 'title' ? `称号 ${Object.keys(st.titles || {}).length} / ${TITLES.length}` : `全体の解明度 ${total}%`, 300, 31, { size: 20, color: '#ffd35c' });
-    ui.button(ctx, { x: 520, y: 9, w: 150, h: 42 }, 'IDK', () => { this.tab = 'idk'; }, { size: 20, fill: this.tab === 'idk' ? '#b0503f' : '#3d3552', id: '図鑑IDK' });
-    ui.button(ctx, { x: 680, y: 9, w: 150, h: 42 }, '人間', () => { this.tab = 'human'; this.open = null; }, { size: 20, fill: this.tab === 'human' ? '#b0503f' : '#3d3552', id: '図鑑人間' });
-    ui.button(ctx, { x: 840, y: 9, w: 150, h: 42 }, '称号', () => { this.tab = 'title'; this.open = null; }, { size: 20, fill: this.tab === 'title' ? '#b0503f' : '#3d3552', id: '図鑑称号' });
-    ui.button(ctx, { x: 1000, y: 9, w: 110, h: 42 }, 'にっき', () => { this.tab = 'diary'; this.open = null; this.page = 0; }, { size: 18, fill: this.tab === 'diary' ? '#b0503f' : '#3d3552', id: '図鑑にっき' });
+    text(ctx, this.tab === 'diary' ? `にっき ${(st.diary || []).length}件` : this.tab === 'title' ? `称号 ${Object.keys(st.titles || {}).length} / ${TITLES.length}` : `全体の解明度 ${total}%`, 296, 31, { size: 19, color: '#ffd35c', maxW: 186 });
+    const tabBtn = (x, w, label, tab, id) => ui.button(ctx, { x, y: 9, w, h: 42 }, label, () => { this.tab = tab; if (tab !== 'idk' && tab !== 'book') this.open = null; this.page = 0; }, { size: 18, fill: this.tab === tab ? '#b0503f' : '#3d3552', id });
+    tabBtn(490, 100, 'IDK', 'idk', '図鑑IDK');
+    tabBtn(596, 150, TIDY.bookTab, 'book', '図鑑なかま手帳');
+    tabBtn(752, 110, '人間', 'human', '図鑑人間');
+    tabBtn(868, 110, '称号', 'title', '図鑑称号');
+    tabBtn(984, 110, 'にっき', 'diary', '図鑑にっき');
     if (this.tab === 'diary') { this.drawDiary(ctx); return; }
     if (this.tab === 'human') { this.drawHumans(ctx); return; }
     if (this.tab === 'title') { this.drawTitles(ctx); return; }
+    if (this.tab === 'book') {
+      this.drawBook(ctx);
+      if (this.open) this.drawDetail(ctx, this.open);
+      if (this.open && this.big) drawBigIdk(ctx, { id: this.open, ...this.big, t: this.t }, () => { this.big = null; });
+      return;
+    }
 
     IDKS.forEach((y, i) => {
       const z = zukanEntry(st, y.id);
@@ -72,6 +94,87 @@ export class ZukanScene {
     });
     if (this.open) this.drawDetail(ctx, this.open);
     if (this.open && this.big) drawBigIdk(ctx, { id: this.open, ...this.big, t: this.t }, () => { this.big = null; });
+  }
+
+  // なかま手帳（追加仕様08 P3-2）: 40体を、役割ごと・系統ごとにまとめて見る。1体ごとに「どんなときに強いか」を1行。
+  // まだ会っていないIDKは、影と「第何章でうわさが出るか」だけ。会ったことのあるIDKは、押すとくわしい画面が開く
+  drawBook(ctx) {
+    const game = this.game;
+    const st = game.state;
+    const view = (st.listView ||= {});
+    const by = view.book === 'lineage' ? 'lineage' : 'role';
+    const pick = (v) => { view.book = v; this.bookScroll = 0; game.sfx('tap'); game.save(); };
+    ui.button(ctx, { x: 24, y: 66, w: 150, h: 38 }, TIDY.bookByRole, () => pick('role'), { size: 17, fill: by === 'role' ? '#5a4a80' : '#3d3552', id: '手帳:役割ごと' });
+    ui.button(ctx, { x: 182, y: 66, w: 150, h: 38 }, TIDY.bookByLineage, () => pick('lineage'), { size: 17, fill: by === 'lineage' ? '#5a4a80' : '#3d3552', id: '手帳:系統ごと' });
+    text(ctx, TIDY.bookNote, 348, 86, { size: 14, color: '#8fa0b0', bold: false, maxW: 560 });
+    const met = IDKS.filter((y) => zukanEntry(st, y.id).seen).length;
+    text(ctx, `会った仲間 ${met} / ${IDKS.length}`, W - 70, 86, { size: 15, align: 'right', color: '#bfeaff' });
+    // まとまりごとに、見出しと札（3列）を上から並べる
+    const A = { x: 24, y: 110, w: W - 84, h: H - 116 }; // 札を置く範囲（右はしは、送るボタン）
+    const cw = A.w / 3;
+    const ch = 70;
+    const groups = (by === 'role' ? ROLE_ORDER : LINEAGES).map((g) => ({ g, list: IDKS.filter((y) => (by === 'role' ? y.role : y.lineage) === g) })).filter((x) => x.list.length);
+    const rows = []; // { y, head } か { y, cards }
+    let yy = 0;
+    for (const { g, list } of groups) {
+      rows.push({ y: yy, g, n: list.length, got: list.filter((y) => st.idk[y.id]).length });
+      yy += 36;
+      for (let i = 0; i < list.length; i += 3) { rows.push({ y: yy, cards: list.slice(i, i + 3) }); yy += ch + 4; }
+      yy += 8;
+    }
+    this.bookMax = Math.max(0, yy - A.h);
+    this.bookScroll = Math.max(0, Math.min(this.bookMax, this.bookScroll));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(FULL.x, A.y, FULL.w, A.h);
+    ctx.clip();
+    for (const row of rows) {
+      const y0 = A.y + row.y - this.bookScroll;
+      if (y0 > A.y + A.h || y0 + ch < A.y) continue;
+      if (!row.cards) { // 見出し（役割の色）
+        const col = by === 'role' ? ROLES[row.g].color : '#8a7ab0';
+        panel(ctx, { x: A.x, y: y0, w: A.w, h: 30 }, { fill: col, stroke: 'rgba(0,0,0,0)', radius: 8, alpha: 0.32 });
+        ctx.fillStyle = col;
+        ctx.fillRect(A.x, y0, 8, 30);
+        if (by === 'role') drawRoleLabel(ctx, row.g, A.x + 18, y0 + 15, 18);
+        else text(ctx, row.g, A.x + 20, y0 + 16, { size: 18 });
+        text(ctx, `${row.n}体（仲間 ${row.got}）`, A.x + 150, y0 + 16, { size: 14, color: '#e4dcf2', bold: false });
+        continue;
+      }
+      row.cards.forEach((y, k) => {
+        const r = { x: A.x + k * cw, y: y0, w: cw - 6, h: ch };
+        const seen = zukanEntry(st, y.id).seen;
+        const o = st.idk[y.id];
+        panel(ctx, r, { fill: seen ? '#2f3a4a' : '#20262e', stroke: o ? 'rgba(111,208,140,0.6)' : 'rgba(255,255,255,0.2)', radius: 10 });
+        drawIdk(ctx, { id: y.id, form: o ? o.form : 1, shiny: !!(o && o.shinyOn), name: y.name, color: y.color, x: r.x + 36, y: r.y + 33, r: 23, silhouette: !seen });
+        const tx = r.x + 72;
+        if (!seen) { // 影と、うわさの出る章だけ
+          text(ctx, '？？？', tx, r.y + 22, { size: 17, color: '#6a7480' });
+          const n = y.rumorChapter;
+          text(ctx, n === 0 ? TIDY.bookUnseenFirst : n >= 6 ? TIDY.bookUnseenLast : TIDY.bookUnseen.replace('{n}', n), tx, r.y + 48, { size: 14, color: '#8fa0b0', bold: false, maxW: r.w - 80 });
+          return;
+        }
+        text(ctx, y.name, tx + 26, r.y + 18, { size: 17, maxW: r.w - 190 });
+        drawRoleBadge(ctx, y.role, tx + 10, r.y + 18, 10);
+        text(ctx, o ? (o.count > 1 ? `仲間 ×${o.count}` : '仲間') : by === 'role' ? y.lineage : ROLES[y.role].name, r.x + r.w - 8, r.y + 18, { size: 12, align: 'right', color: o ? '#6fd08c' : '#8fa0b0', bold: !!o });
+        wrapText(ctx, IDK_HINTS[y.id] || '', tx, r.y + 40, r.w - 80, 17, { size: 13, color: '#d8e0e8' });
+        const top = Math.max(r.y, A.y);
+        const bot = Math.min(r.y + r.h, A.y + A.h);
+        if (bot - top > 12) ui.hit({ x: r.x, y: top, w: r.w, h: bot - top }, () => { this.open = y.id; this.lore = false; this.big = null; game.sfx('tap'); }, `手帳:${y.id}`);
+      });
+    }
+    ctx.restore();
+    if (this.bookMax > 0) { // 送るボタンと、いまどのあたりを見ているか
+      const bx = W - 52;
+      const page = A.h - ch - 40;
+      ui.button(ctx, { x: bx, y: A.y, w: 44, h: 64 }, '▲', () => { this.bookScroll = Math.max(0, this.bookScroll - page); }, { size: 18, enabled: this.bookScroll > 0, id: '手帳を上へ' });
+      ui.button(ctx, { x: bx, y: A.y + A.h - 64, w: 44, h: 64 }, '▼', () => { this.bookScroll = Math.min(this.bookMax, this.bookScroll + page); }, { size: 18, enabled: this.bookScroll < this.bookMax, id: '手帳を下へ' });
+      const th = A.h - 148;
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(bx + 20, A.y + 74, 4, th);
+      ctx.fillStyle = '#ffd35c';
+      ctx.fillRect(bx + 20, A.y + 74 + (th * this.bookScroll) / (this.bookMax + A.h), 4, (th * A.h) / (this.bookMax + A.h));
+    }
   }
 
   // にっき: 「るすのあいだ」の報告を、新しい順に20件まで読める
