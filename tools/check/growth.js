@@ -21,7 +21,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   frames(4); at('form3'); log('evidence left '+JSON.stringify(st.evidence));
   for(let i=0;i<20;i++) tap('レベルを上げる'); frames(1); log('max level '+st.idk.nessie.level+' labels has レベルを上げる: '+ui.labels().includes('レベルを上げる'));
   // 朧車の強化
-  for(let i=0;i<5;i++){ if(ui.labels().includes('朧車を強化')) tap('朧車を強化'); } log('car '+JSON.stringify(carInfo(st))+' lv '+st.carLevel); frames(2); at('car');
+  tap('朧車の強化'); /* 上のボタンから窓を開く */ for(let i=0;i<5;i++){ if(ui.labels().includes('朧車を強化')) tap('朧車を強化'); } if(st.carLevel<1) throw new Error('朧車を強化できない'); log('car '+JSON.stringify(carInfo(st))+' lv '+st.carLevel); frames(2); at('car'); tap('朧車をとじる');
   // 真の姿の能力が戦闘でエラーなく動くか（深夜の侵攻で全員を使う）
   const b=new Battle({mode:'invasion',stage:STAGES[24],party:['kappa','zashiki','ittan','hanako','jinmenken'].map(id=>unitDef(st,id)),car:carInfo(st),headless:true});
   let n=0; while(!b.result && b.time<300){ b.update(1/15); if(n++%3===0) autoPlay(b); } log('form3 battle A '+b.result+' t='+Math.round(b.time)+' cap '+b.energyCap+' regenMul '+b.regenMul);

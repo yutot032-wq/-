@@ -11,6 +11,7 @@ import { ACTIVE_NAMES, zukanEntry, zukanItems, zukanPercent } from '../state.js'
 import { HUMANS } from '../../data/enemies.js';
 import { drawBar, drawHuman, drawRoleLabel, drawIdk, panel, text, wrapText } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
+import { drawBigIdk } from './training.js';
 import { titleList } from '../titles.js';
 import { TITLES } from '../../data/titles.js';
 import { HUMAN_LORE, LORE, LORE_STEPS } from '../../data/lore.js';
@@ -27,6 +28,7 @@ export class ZukanScene {
     this.tab = args.tab || 'idk'; // 'idk' | 'human' | 'title'
     this.lore = false; // IDKのくわしい画面で、言い伝えを読んでいるか
     this.openHuman = null; // くわしく見ている人間
+    this.big = null; // IDKのくわしい画面で、画面いっぱいに大きく見ている絵 { form, shiny, silhouette, title, sub }
   }
   update(dt) { this.t += dt; }
   draw(ctx) {
@@ -66,9 +68,10 @@ export class ZukanScene {
         if (o) text(ctx, '仲間', r.x + r.w - 8 - (stars ? sz * 3 + 6 : 0), r.y + (many ? 15 : 18), { size: sz, align: 'right', color: '#6fd08c' });
       }
       if (z.shiny) text(ctx, lots ? '色違' : '★色違い', r.x + 6, r.y + (many ? 15 : 18), { size: many ? 12 : 14, color: '#ffd35c' });
-      if (z.seen) ui.hit(r, () => { this.open = y.id; this.lore = false; }, `図鑑:${y.id}`);
+      if (z.seen) ui.hit(r, () => { this.open = y.id; this.lore = false; this.big = null; }, `図鑑:${y.id}`);
     });
     if (this.open) this.drawDetail(ctx, this.open);
+    if (this.open && this.big) drawBigIdk(ctx, { id: this.open, ...this.big, t: this.t }, () => { this.big = null; });
   }
 
   // にっき: 「るすのあいだ」の報告を、新しい順に20件まで読める
@@ -181,7 +184,10 @@ export class ZukanScene {
       drawIdk(ctx, { id, form: i + 1, name: f.name, color: y.color, x, y: p.y + 110, r: 46, silhouette: !known });
       text(ctx, known ? f.name : '？？？', x, p.y + 186, { size: 13, align: 'center', color: known ? (i === 3 ? '#ffd35c' : '#f4efe6') : '#6a7480', maxW: 118 });
       text(ctx, i === 3 ? '存在進化' : i === 2 ? '真の姿' : `第${i + 1}形態`, x, p.y + 206, { size: 12, align: 'center', color: i === 3 ? '#c9a84a' : '#8fa0b0', bold: false });
+      // 絵を押すと、画面いっぱいに大きく見られる（まだの形態は黒い影のまま）
+      ui.hit({ x: x - 58, y: p.y + 48, w: 116, h: 168 }, () => { this.big = { form: i + 1, silhouette: !known, title: known ? f.name : '？？？', sub: i === 3 ? '存在進化' : i === 2 ? '真の姿' : `第${i + 1}形態` }; this.game.sfx('tap'); }, `図鑑の絵:${i + 1}`);
     });
+    text(ctx, '絵をタップで、大きく見られる', p.x + 40, p.y + 228, { size: 13, color: '#8fa0b0', bold: false });
     // 色違いの欄（仲間にしたことがあれば、その姿が見られる。まだなら影）
     {
       const sx = p.x + 1010;
@@ -189,6 +195,7 @@ export class ZukanScene {
       drawIdk(ctx, { id, form: o ? o.form : 1, shiny: true, name: y.name, color: y.color, x: sx, y: p.y + 176, r: 30, silhouette: !got });
       text(ctx, got ? `★色違い（${SHINY.colors[id].name}）` : '★色違い ？？？', sx + 40, p.y + 166, { size: 14, color: got ? '#ffd35c' : '#6a7480' });
       text(ctx, got ? (o && o.shiny ? `いま ${o.shiny}体` : '見つけた') : 'まだ見つけていない', sx + 40, p.y + 188, { size: 12, bold: false, color: '#8fa0b0' });
+      if (got) ui.hit({ x: sx - 36, y: p.y + 140, w: 72, h: 72 }, () => { this.big = { form: o ? o.form : 1, shiny: true, title: `${y.name}（★色違い・${SHINY.colors[id].name}）`, sub: '' }; this.game.sfx('tap'); }, '図鑑の絵:色違い');
     }
     text(ctx, y.name, p.x + 560, p.y + 50, { size: 34 });
     text(ctx, y.lineage, p.x + 900, p.y + 54, { size: 18, color: '#c9c0da', bold: false });

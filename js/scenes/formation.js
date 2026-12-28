@@ -6,6 +6,7 @@ import { ITEMS, ITEM_BY_ID } from '../../data/items.js';
 import { unitDef, idkName } from '../state.js';
 import { drawItem, drawRoleLabel, drawIdk, panel, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
+import { drawBigIdk } from './training.js';
 
 const H = CONFIG.screen.h;
 
@@ -15,6 +16,7 @@ export class FormationScene {
     this.returnTo = args.returnTo || 'home';
     this.focus = game.state.party[0];
     this.focusItem = null;
+    this.big = null; // 画面いっぱいに大きく見ているIDK
   }
   update() {}
   toggleYokai(id) {
@@ -119,6 +121,14 @@ export class FormationScene {
       drawRoleLabel(ctx, u.role, box.x + 420, box.y + 34, 18);
       text(ctx, `霊力 ${u.cost}　体力 ${u.hp}　攻撃 ${u.atk}　再出撃 ${u.redeploy}秒`, box.x + 24, box.y + 74, { size: 20, bold: false });
       wrapText(ctx, `固有能力: ${u.abilityText}`, box.x + 24, box.y + 110, box.w - 48, 26, { size: 18, color: '#ffd35c' });
+      // えらんだ仲間の絵を、画面いっぱいに大きく見る
+      const id = this.focus;
+      drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: u.name, color: IDK_BY_ID[id].color, x: box.x + box.w - 236, y: box.y + 44, r: 28 });
+      ui.button(ctx, { x: box.x + box.w - 196, y: box.y + 16, w: 176, h: 56 }, '大きく見る', () => { this.big = id; }, { size: 20, fill: '#5a4a80', id: '大きく見る' });
+    }
+    if (this.big && st.idk[this.big]) {
+      const o = st.idk[this.big];
+      drawBigIdk(ctx, { id: this.big, form: o.form, shiny: !!o.shinyOn, title: `${idkName(st, this.big)}　Lv${o.level}`, sub: IDK_BY_ID[this.big].forms[o.form - 1]?.look || '', t: performance.now() / 1000 }, () => { this.big = null; });
     }
   }
 }
