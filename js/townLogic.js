@@ -1,9 +1,9 @@
 // 街の計算（土地、マスと設置物の位置、家と店、1日の時間割、機嫌、生産、家具）。描画は scenes/town.js と scenes/interior.js。
 // IDKが増えても重くならないよう、生活は「いまの時刻 → 行動」を時間割から引くだけにしてある（積み上げる数値は持たない）。
 import { CONFIG } from '../data/config.js';
-import { BUILDING_BY_ID } from '../data/buildings.js';
+import { BUILDINGS, BUILDING_BY_ID } from '../data/buildings.js';
 import { IDKS, IDK_BY_ID } from '../data/idk.js';
-import { ITEM_BY_ID } from '../data/items.js';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js';
 import { FURNITURE_BY_ID, FLOOR_SLOTS, WALL_SLOTS, MATERIAL_FACILITY } from '../data/furniture.js';
 import { LUNCH_HOURS, WEEKDAYS } from '../data/schedule.js';
 import { STAGES } from '../data/stages.js';
@@ -414,11 +414,11 @@ export function tickTown(state, now = Date.now()) {
     const p = production(cell);
     const from = Math.max(cell.last || now, now - maxMs);
     cell.last = now;
-    if (!p || !cell.worker) continue;
+    if (!p) continue;
     if (cell.stock >= p.cap) { cell.progress = 0; continue; }
-    // 店員ごとに、勤務していた時間だけ進む
-    let work = 0;
-    for (const id of workersOf(cell)) {
+    // 店員ごとに、勤務していた時間だけ進む。店員がいない店も、ゆっくり作る（「店員がいないと何も作られない」をなくす）
+    let work = cell.worker ? 0 : ((now - from) / 1000) * T.noWorkerRate;
+    for (const id of cell.worker ? workersOf(cell) : []) {
       const sec = dutySeconds(id, from, now, !CITY.life.overtimeOutput); // 街の段階で延びた営業時間は、品物を増やさない（育成が速くなりすぎないように）
       if (sec <= 0) continue;
       facts ||= townFacts(state);
@@ -485,4 +485,44 @@ export function giftBlock(state, room, furnitureId) {
 // 建てられるか（解放の条件を満たし、1軒だけのものはまだ無い）
 export function canBuild(state, def) {
   return !unlockText(state, def) && (!def.unique || !state.town.cells.some((c) => c.type === def.id));
+}
+
+// ================= 追加仕様08（P2）: 生産をわかりやすく =================
+// その品物を作る店の種類（data/buildings.js。1つの品物は1つの店）
+export function shopTypeOf(itemId) {
+  return BUILDINGS.find((b) => (b.products || []).includes(itemId)) || null;
+}
+// よろず屋（もとの朧車の工房）: どの道具も、霊玉を払えばその場で1個買える。よろず屋が建っていること
+export function hasYorozu(state) {
+  return state.town.cells.some((c) => BUILDING_BY_ID[c.type]?.yorozu);
+}
+export function buyTool(state, itemId) {
+  const it = ITEM_BY_ID[itemId];
+  if (!it || !it.tool || !hasYorozu(state) || state.orbs < T.yorozuPrice) return false;
+  state.orbs -= T.yorozuPrice;
+  addItem(state, itemId, 1);
+  return true;
+}
+// 生産の一覧（ホームと街の「生産」）: すべての道具と好物について、どの店で作るか・店員・相性・在庫・次の1個まで・状態を返す。
+// state: 'making'=作っている / 'other'=その店は、いま別の品を作っている / 'noworker'=店員がいない（ゆっくり作る）/ 'noshop'=まだ店が無い / 'rest'=店員が休み・勤務時間外 / 'full'=在庫がいっぱい
+export function productionList(state, now = Date.now()) {
+  const facts = townFacts(state);
+  return ITEMS.map((it) => {
+    const def = shopTypeOf(it.id);
+    const cells = def ? state.town.cells.filter((c) => c.type === def.id) : [];
+    // その品をいま作っている店を優先して出す
+    const cell = cells.find((c) => production(c).id === it.id) || cells[0] || null;
+    const row = { item: it, own: state.items[it.id] || 0, shop: def, cell, worker: cell ? cell.worker : null, affinity: null, stock: 0, cap: 0, left: null, state: 'noshop' };
+    if (!cell) return row;
+    const p = production(cell);
+    const mine = p.id === it.id;
+    row.cap = p.cap;
+    row.stock = mine ? cell.stock || 0 : 0;
+    row.affinity = cell.worker ? affinityOf(cell.worker, cell.type) : null;
+    const working = cell.worker && workersOf(cell).some((id) => activityAt(id, true, new Date(now)) === 'work');
+    const rate = cell.worker ? (working ? productionRate(state, cell, facts) : 0) : T.noWorkerRate;
+    if (mine && rate > 0 && cell.stock < p.cap) row.left = Math.max(0, (p.time - (cell.progress || 0)) / rate);
+    row.state = !mine ? 'other' : cell.stock >= p.cap ? 'full' : !cell.worker ? 'noworker' : working ? 'making' : 'rest';
+    return row;
+  });
 }

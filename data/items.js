@@ -2,19 +2,20 @@
 // tool: true … 戦闘で使える道具（編成で朧車に積める）
 // invasion … 侵攻で使ったときの効果。足止めだけ（仕様書14章）。ids=効く人間の種類（省略で全種類）/ radius=先頭の敵からの範囲 / count=先頭から何体 / duration=秒
 // food: true … だれかの好物
-// time … 店で1個作るのにかかる秒数（店員が勤務している時間だけ進む）
+// time … 店で1個作るのにかかる秒数（得意な店員のとき。店員が勤務している時間だけ進む。店員がいない店は、ゆっくり作る）
+//        道具は、どれも180秒（追加仕様08: 今までの半分以下にした）
 import { TEMP_NAMES } from './names.js';
 
 export const ITEMS = [
-  { id: 'bone_meat', name: '骨つき肉', tool: true, invasion: { ids: ['ryoken'], duration: 6, text: '猟犬が骨つき肉に夢中' }, food: true, time: 360, color: '#c97b5a', desc: '人面犬が立ち止まる。人面犬の好物でもある。' },
-  { id: 'cucumber', name: 'きゅうり', tool: true, invasion: { ids: ['murabito'], duration: 4, text: '村人がきゅうりに見とれている' }, food: true, time: 360, color: '#6fbf73', desc: '河童の気を引ける。河童の好物でもある。' },
-  { id: 'candy', name: 'お菓子', tool: true, invasion: { ids: ['kisha'], duration: 5, text: '記者がお菓子を取材している' }, time: 300, color: '#f0a6c8', desc: '座敷わらしが喜ぶ。' },
-  { id: 'pomade', name: 'ポマード', tool: true, invasion: { ids: ['kidotai'], duration: 4, text: '機動隊員がすべって転んだ' }, time: 600, color: '#d8d2b0', desc: '口裂け女が怯む。' },
-  { id: 'flashlight', name: '懐中電灯', tool: true, invasion: { count: 1, duration: 4, text: '先頭の敵が目をくらませた' }, time: 600, color: '#f3e36a', desc: '花子さんが怯む。' },
-  { id: 'sake', name: '地酒', tool: true, invasion: { ids: ['heishi'], duration: 5, text: '兵士が一杯やっている' }, food: true, time: 720, color: '#9fc7e8', desc: 'ツチノコが酔って眠る。ツチノコの好物でもある。' },
-  { id: 'decoy', name: 'おとり人形', tool: true, invasion: { radius: 200, duration: 3, text: '人形に気を取られている' }, time: 720, color: '#c9a0e0', desc: 'チュパカブラが食いつく。' },
-  { id: 'sonic', name: '音波装置', tool: true, invasion: { ids: ['robo'], duration: 6, text: '捕獲ロボが誤作動した' }, time: 960, color: '#7fd0d0', desc: 'ネッシーが水面に浮上する。' },
-  { id: 'camera', name: 'カメラ', tool: true, invasion: { radius: 300, duration: 2.5, text: '閃光で目がくらんだ' }, time: 840, color: '#8a8a9a', desc: '腕試しでボスを撮ると証拠の「写真」が手に入る。侵攻では閃光で人間を足止め。' },
+  { id: 'bone_meat', name: '骨つき肉', tool: true, invasion: { ids: ['ryoken'], duration: 6, text: '猟犬が骨つき肉に夢中' }, food: true, time: 180, color: '#c97b5a', desc: '人面犬が立ち止まる。人面犬の好物でもある。' },
+  { id: 'cucumber', name: 'きゅうり', tool: true, invasion: { ids: ['murabito'], duration: 4, text: '村人がきゅうりに見とれている' }, food: true, time: 180, color: '#6fbf73', desc: '河童の気を引ける。河童の好物でもある。' },
+  { id: 'candy', name: 'お菓子', tool: true, invasion: { ids: ['kisha'], duration: 5, text: '記者がお菓子を取材している' }, time: 180, color: '#f0a6c8', desc: '座敷わらしが喜ぶ。' },
+  { id: 'pomade', name: 'ポマード', tool: true, invasion: { ids: ['kidotai'], duration: 4, text: '機動隊員がすべって転んだ' }, time: 180, color: '#d8d2b0', desc: '口裂け女が怯む。' },
+  { id: 'flashlight', name: '懐中電灯', tool: true, invasion: { count: 1, duration: 4, text: '先頭の敵が目をくらませた' }, time: 180, color: '#f3e36a', desc: '花子さんが怯む。' },
+  { id: 'sake', name: '地酒', tool: true, invasion: { ids: ['heishi'], duration: 5, text: '兵士が一杯やっている' }, food: true, time: 180, color: '#9fc7e8', desc: 'ツチノコが酔って眠る。ツチノコの好物でもある。' },
+  { id: 'decoy', name: 'おとり人形', tool: true, invasion: { radius: 200, duration: 3, text: '人形に気を取られている' }, time: 180, color: '#c9a0e0', desc: 'チュパカブラが食いつく。' },
+  { id: 'sonic', name: '音波装置', tool: true, invasion: { ids: ['robo'], duration: 6, text: '捕獲ロボが誤作動した' }, time: 180, color: '#7fd0d0', desc: 'ネッシーが水面に浮上する。' },
+  { id: 'camera', name: 'カメラ', tool: true, invasion: { radius: 300, duration: 2.5, text: '閃光で目がくらんだ' }, time: 180, color: '#8a8a9a', desc: '腕試しでボスを撮ると証拠の「写真」が手に入る。侵攻では閃光で人間を足止め。' },
   { id: 'azuki_rice', name: '小豆飯', food: true, time: 600, color: '#b0606a', desc: '座敷わらしの好物。' },
   { id: 'bekko_ame', name: 'べっこう飴', food: true, time: 600, color: '#e8b040', desc: '口裂け女の好物。' },
   { id: 'tanmono', name: '上等な反物', food: true, time: 840, color: '#e8e0f0', desc: '一反木綿の好物（食べるわけではない）。' },
@@ -45,13 +46,13 @@ export const ITEMS = [
   { id: 'new_book', name: '新しい本', food: true, time: 840, color: '#5a7ab8', desc: '二宮金次郎像の好物（食べるわけではない）。' },
   { id: 'umeboshi', name: '梅干し', food: true, time: 600, color: '#c8483e', desc: 'すっぱいの好物。' },
   { id: 'hoshiniku', name: '干し肉', food: true, time: 720, color: '#8a4a3a', desc: '土蜘蛛の好物。糸でつるして、ゆっくり食べる。' },
-  { id: 'aburaage', name: '油あげ', tool: true, invasion: { ids: ['ryoshi'], duration: 5, text: '猟師が油あげで狐をさがしている' }, food: true, time: 600, color: '#e0b050', desc: '九尾の狐が気を取られる。九尾の狐の好物でもある。' },
+  { id: 'aburaage', name: '油あげ', tool: true, invasion: { ids: ['ryoshi'], duration: 5, text: '猟師が油あげで狐をさがしている' }, food: true, time: 180, color: '#e0b050', desc: '九尾の狐が気を取られる。九尾の狐の好物でもある。' },
   { id: 'bin_gyunyu', name: 'びんの牛乳', food: true, time: 600, color: '#f4f1ea', desc: 'がしゃどくろの好物。骨にいい。' },
   { id: 'konbu', name: '昆布', food: true, time: 720, color: '#3f5a3a', desc: 'クラーケンの好物。' },
   { id: 'bean_can', name: '豆の缶詰', food: true, time: 720, color: '#c86a3a', desc: 'ハッピーの好物。缶ごと温める。' },
   // 追加仕様07の好物（5つ）。笹だんごは、ポンダの腕試しの道具でもある
   { id: 'carrot_cake', name: 'にんじんケーキ', food: true, time: 720, color: '#e8964a', desc: 'バニーマンの好物。にんじんの所から食べる。' },
-  { id: 'sasa_dango', name: '笹だんご', tool: true, invasion: { ids: ['kagakusha'], duration: 5, text: '科学者が笹だんごを調べている' }, food: true, time: 600, color: '#6aa85a', desc: 'ポンダが食べるのに夢中になる。ポンダの好物でもある。' },
+  { id: 'sasa_dango', name: '笹だんご', tool: true, invasion: { ids: ['kagakusha'], duration: 5, text: '科学者が笹だんごを調べている' }, food: true, time: 180, color: '#6aa85a', desc: 'ポンダが食べるのに夢中になる。ポンダの好物でもある。' },
   { id: 'pearl_candy', name: '真珠のあめ', food: true, time: 720, color: '#e8e4f0', desc: 'クリティカル人魚の好物。当たりが入っているかは、運しだい。' },
   { id: 'glow_jelly', name: '光るゼリー', food: true, time: 720, color: '#b8f08a', desc: '宇宙人の好物。暗い所で、ぼんやり光る。' },
   { id: 'pepper_meat', name: '黒こしょうの肉', food: true, time: 840, color: '#6a4a3a', desc: '漆黒ライオンの好物。王の食事、らしい。' },

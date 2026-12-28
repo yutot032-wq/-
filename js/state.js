@@ -1,4 +1,5 @@
 // セーブデータと、そこから読み取る値（レベル込みの能力、時間帯など）。
+import { ITEMS, ITEM_BY_ID } from '../data/items.js';
 import { TRIAL_PAR } from '../data/trialPar.js';
 import { CONFIG, levelMul, isNight } from '../data/config.js';
 import { IDKS, IDK_BY_ID, STARTERS } from '../data/idk.js';
@@ -16,7 +17,9 @@ export function newState() {
     idk: {}, // 仲間 id → { count, level, form }
     party: [...STARTERS],
     loadout: ['candy'],
-    items: { candy: 3, cucumber: 2, bone_meat: 2 },
+    items: {}, // 持ち物。新しく始めたときは、すべての道具を3個ずつ（下の giveToolbox）
+    toolbox: false, // はじめての道具箱を配ったか
+    news: [], // まだ見せていないお知らせ（ホームで一度だけ出す）
     evidence: {},
     zukan: {}, // IDKの図鑑 id → { seen, rules:[弱点,禁じ手,作法], wins, befriended }
     humans: {}, // 人間の図鑑 id → 倒した数
@@ -54,6 +57,7 @@ export function newState() {
   for (const c of INITIAL_TOWN) {
     state.town.cells.push(newCell(state, c.type, c.x, c.y, { residents: (c.residents || []).map((id) => ({ id, movedIn: now, gifts: [] })), worker: c.worker || null, product: c.product || null }));
   }
+  giveToolbox(state, false);
   return state;
 }
 
@@ -85,8 +89,18 @@ function migrateGrid(state) {
 // 街に置くもの1つ。worker=店の店員 / residents=家の住人（1軒に3体まで。1体に1部屋）
 // 住人1体ぶん: { id, movedIn=住みはじめた時刻（家具は住んだ日数で増える）, gifts=贈られた家具 }
 export function newCell(state, type, x, y, extra = {}) {
-  return { uid: state.town.nextUid++, type, x, y, rot: 0, residents: [], worker: null, product: null, stock: 0, progress: 0, last: Date.now(), ...extra };
+  // 新しく建てた店は、在庫が半分入った状態で開店する（追加仕様08: 建ててすぐ、受け取れる物がある）
+  const def = BUILDING_BY_ID[type];
+  const open = def && def.kind === 'shop' && def.products && def.products.length ? Math.floor(def.cap * CONFIG.town.openStock) : 0;
+  return { uid: state.town.nextUid++, type, x, y, rot: 0, residents: [], worker: null, product: null, stock: open, progress: 0, last: Date.now(), ...extra };
 }
+// はじめての道具箱: すべての道具を、決まった数ずつ（新しく始めたときと、古いセーブを読んだときに一度だけ。古いセーブでは、1つも持っていない種類にだけ配る）
+function giveToolbox(state, onlyEmpty) {
+  for (const it of ITEMS) if (it.tool && !(onlyEmpty && (state.items[it.id] || 0) > 0)) state.items[it.id] = Math.max(state.items[it.id] || 0, CONFIG.town.toolboxEach);
+  state.toolbox = true;
+}
+// 以前のセーブ: 店が作る品物の割り当てが変わった（道具は1店1品、好物は別の店）。前の割り当てで、品物を選んでいなかった店が作っていた物
+const OLD_FIRST = { butcher: 'bone_meat', greengrocer: 'cucumber', candy_shop: 'candy', ame_shop: 'bekko_ame', kimono: 'tanmono', diner: 'azuki_rice', liquor: 'sake', craft: 'decoy', barber: 'pomade', fish_shop: 'salmon', workshop: 'flashlight' };
 
 export function zukanEntry(state, id) {
   if (!state.zukan[id]) state.zukan[id] = { seen: false, rules: [false, false, false], wins: 0, befriended: 0 };
@@ -229,6 +243,8 @@ function normalize(data) {
   state.party = (state.party || []).filter((id) => state.idk[id] && IDK_BY_ID[id]);
   if (!state.party.length) state.party = Object.keys(state.idk).slice(0, 1);
   state.town.bought ??= 0;
+  state.items = { ...(data.items || {}) };
+  if (!data.toolbox) { state.news = [...(data.news || []), 'shops08']; } // 店の割り当てが変わったお知らせ（一度だけ）
   // 以前のセーブ: 人間のidを新しい名前に読み替える
   const HUMAN_IDS = { villager: 'murabito', dog: 'ryoken', hunter: 'ryoshi', riot: 'kidotai', reporter: 'kisha', scientist: 'kagakusha', soldier: 'heishi', robot: 'robo', boss_hunter: 'boss_ryoyukai', boss_police: 'boss_keisatsu', boss_lab: 'boss_kenkyu', boss_general: 'boss_shogun', boss_king: 'boss_ou' };
   state.humans = Object.fromEntries(Object.entries(state.humans || {}).map(([k, v]) => [HUMAN_IDS[k] || k, v]));
@@ -243,6 +259,15 @@ function normalize(data) {
     // 以前のセーブ: 家の「持ち主1体」は、1人目の住人に読み替える（贈られた家具はその住人の部屋へ）
     if (kind === 'house' && c.owner) { c.residents.push({ id: c.owner, movedIn: c.movedIn || now, gifts: c.gifts || [] }); delete c.gifts; }
     if (kind !== 'house') c.residents = [];
+    // 以前のセーブ: その店がもう作らなくなった品物の在庫は、持ち物へ移す（何も失わない）。作る品物は、いまの店の最初の品に戻す
+    if (kind === 'shop' && !data.toolbox) {
+      const def = BUILDING_BY_ID[c.type];
+      const was = c.product || OLD_FIRST[c.type];
+      if (was && !(def.products || []).includes(was)) {
+        if (c.stock > 0 && ITEM_BY_ID[was]) state.items[was] = (state.items[was] || 0) + c.stock;
+        c.stock = 0; c.progress = 0; c.product = def.products && def.products.length ? def.products[0] : null;
+      }
+    }
     if (c.gifts && !c.gifts.length) delete c.gifts; // 住人のいない家に置いてある家具だけ、家に残す
     delete c.owner;
     delete c.movedIn;
@@ -250,6 +275,7 @@ function normalize(data) {
   }
   state.town.cells = state.town.cells.filter((c) => BUILDING_BY_ID[c.type]);
   if (state.town.grid !== 2) migrateGrid(state);
+  if (!data.toolbox) giveToolbox(state, true); // 以前のセーブ: 1つも持っていない道具にだけ、一度だけ3個ずつ配る
   return state;
 }
 
