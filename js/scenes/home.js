@@ -40,6 +40,11 @@ export class HomeScene {
     this.t = 0;
     this.speech = null;
     this.speechT = 0;
+    // まだ見せていないお知らせ（古いセーブを読んだあとに一度だけ）
+    if (game.state.news && game.state.news.length) {
+      if (game.state.news.includes('shops08')) game.toast('店が新しくなりました。道具は1つの店で1種類。足りない店は「街」の「建てる」から。くわしくは「生産」で', 8);
+      game.state.news = [];
+    }
     tickTown(game.state);
     ensureRumors(game.state);
     this.refresh();
@@ -170,11 +175,12 @@ export class HomeScene {
     this.fancy(ctx, { x: bx, y: 76, w: 420, h: 100 }, '仲間を探す', '風のうわさをたどる', ['#6f9a52', '#35542c'], () => game.go('rumor'), { size: 36, badge: st.rumorsNew || daily });
     this.fancy(ctx, { x: bx, y: 186, w: 420, h: 100 }, '人間を攻める', '暮らしを返してもらいに', ['#c95a44', '#6a2622'], () => game.go('map'), { size: 36, enabled: game.hasScene('map') });
     const small = [
-      ['街', 'town', stock, '暮らす'],
+      ['街', 'town', false, '暮らす'],
       ['編成', 'formation', false, '出す仲間'],
       ['育成', 'training', canForm, '強くする'],
       ['図鑑', 'zukan', false, '記録'],
       ['朧車', 'car', false, '強化する'],
+      ['生産', 'produce', stock, '道具と好物'],
     ];
     small.forEach(([label, scene, badge, sub], i) => {
       const r = { x: bx + (i % 2) * 215, y: 296 + Math.floor(i / 2) * 82, w: 205, h: 74 };

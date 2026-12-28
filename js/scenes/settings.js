@@ -117,6 +117,8 @@ export class SettingsScene {
     // 画面を広く使うための案内と、全画面のボタン（全画面に切り替えられる端末だけ）
     text(ctx, 'ゲームは自動で保存されます。', 240, 632, { size: 16, color: '#c9c0da', bold: false });
     text(ctx, 'スマホでは、ブラウザの「ホーム画面に追加」から開くと画面を広く使えます。', 240, 660, { size: 16, color: '#ffd35c', bold: false, maxW: 560 });
+    // 文字の大きさ: ふつう ／ 大きい
+    { const big = !!st.settings.bigText; ui.button(ctx, { x: 1050, y: 620, w: 200, h: 60 }, `文字: ${big ? '大きい' : 'ふつう'}`, () => { st.settings.bigText = !big; game.save(); game.sfx('ok'); }, { size: 20, fill: big ? '#5a4a80' : '#3d3552', id: '文字の大きさ' }); }
     const el = document.documentElement;
     const canFull = !!(document.fullscreenEnabled && el.requestFullscreen);
     if (canFull) {

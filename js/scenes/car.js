@@ -25,6 +25,7 @@ export class CarScene {
     this.game = game;
     this.t = 0;
     this.flash = 0; // 強化した瞬間の光
+    game.tip('car'); // はじめての「朧車の強化」の説明
   }
   update(dt) { this.t += dt; if (this.flash > 0) this.flash -= dt; }
   draw(ctx) {

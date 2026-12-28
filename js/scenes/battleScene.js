@@ -1,3 +1,5 @@
+import { IDK_HINTS } from '../../data/hints.js';
+import { FX_MODES } from '../../data/battleFx.js';
 import { FULL, W } from '../screen.js';
 // 戦闘画面（描画と操作）。腕試しと侵攻の両方で使う。
 import { CONFIG } from '../../data/config.js';
@@ -108,6 +110,8 @@ export class BattleScene {
     this.t = 0;
     this.resultDelay = 0;
     // 戦場のカメラ: cx=画面のまんなかに映る戦場の位置 / zoom=拡大率 / mode: front=前線を自動で追う・all=全体を見る・free=自分で動かした（しばらく触らないと、前線を追うのに戻る）
+    this.info = null; // 長押しで出した説明（IDKの id）
+    if (mode === 'invasion' && this.stage.index >= 3) game.tip('lantern'); // 提灯の説明は、3つ目のステージ（1-3）あたりで初めて出す
     this.draggable = true;
     this.cam = { cx: 0, zoom: 1, mode: 'front', idle: 0 };
     this.clampCam();
@@ -171,6 +175,34 @@ export class BattleScene {
     c.zoom += (1 - c.zoom) * Math.min(1, dt * 6);
     c.cx += (want - c.cx) * Math.min(1, dt * 2.2);
     this.clampCam();
+  }
+  // 出撃ボタンの長押し: そのIDKの説明（役割、能力、何体出しても効果が重ならないか）を出す。どこかをタップすると閉じる
+  onHold(x, y) {
+    const b = this.battle;
+    if (this.paused || b.result) return false;
+    for (let i = 0; i < b.party.length; i++) {
+      const r = slotRect(i, 0);
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) { this.info = b.party[i].id; this.game.sfx('tap'); return true; }
+    }
+    return false;
+  }
+  drawInfo(ctx) {
+    const def = this.battle.partyById[this.info];
+    if (!def) { this.info = null; return; }
+    ui.hit({ x: FULL.x, y: 0, w: FULL.w, h: H }, () => { this.info = null; }, '説明をとじる', true);
+    const p = { x: W / 2 - 380, y: 150, w: 760, h: 330 };
+    panel(ctx, p, { fill: 'rgba(30,24,46,0.97)', stroke: ROLES[def.role].color });
+    drawIdk(ctx, { id: def.id, form: def.form, shiny: def.shiny, name: def.name, color: def.color, x: p.x + 100, y: p.y + 120, r: 64 });
+    text(ctx, def.name, p.x + 200, p.y + 40, { size: 28, maxW: 380 });
+    drawRoleBadge(ctx, def.role, p.x + 610, p.y + 40, 13);
+    text(ctx, ROLES[def.role].name, p.x + 630, p.y + 41, { size: 20, color: ROLES[def.role].color });
+    text(ctx, `霊力 ${def.cost}　体力 ${def.hp}　攻撃 ${def.atk}　再出撃 ${def.redeploy}秒`, p.x + 200, p.y + 80, { size: 17, bold: false, color: '#c9c0da', maxW: 530 });
+    const y1 = wrapText(ctx, def.abilityText || '', p.x + 200, p.y + 116, 530, 25, { size: 18, color: '#ffd35c' });
+    const ab = def.ability || {};
+    const solo = ab.energyRegenMul || ab.energyCapAdd ? '霊力増加は、何体出しても1体ぶん' : ab.slowAura || ab.hasteAura ? '鈍足と加速は、何体出しても重ならない' : ab.auraHeal ? 'まわりの回復は、何体出しても重ならない' : ab.poison ? '毒は、同じ敵に1つだけ（何体で攻撃しても重ならない）' : ab.statue || ab.hidden ? '場に出せるのは1体まで' : null;
+    text(ctx, solo ? `※ ${solo}` : '何体でも出せる。場に同じ仲間が多いほど、次に出せるまでが長くなる', p.x + 200, Math.max(y1 + 18, p.y + 216), { size: 16, color: solo ? '#ff9a8a' : '#9fe0ff', maxW: 530 });
+    text(ctx, IDK_HINTS[def.id] || '', p.x + 40, p.y + 268, { size: 17, bold: false, maxW: p.w - 80 });
+    text(ctx, 'タップでとじる', W / 2, p.y + 304, { size: 14, align: 'center', bold: false, color: '#8f88a8' });
   }
   onDrag(dx) { const c = this.cam; if (this.battle.result) return; c.cx -= dx / c.zoom; c.mode = 'free'; c.idle = 0; this.clampCam(); }
   onZoom(f, x) { const c = this.cam; if (this.battle.result) return; const wx = c.cx + (x - W / 2) / c.zoom; c.zoom *= f; this.clampCam(); c.cx = wx - (x - W / 2) / c.zoom; c.mode = 'free'; c.idle = 0; this.clampCam(); }
@@ -378,6 +410,7 @@ export class BattleScene {
     this.drawPanel(ctx);
     if (this.speech && !b.choice && this.tip == null) this.drawSpeech(ctx);
     this.drawOverlay(ctx);
+    if (this.info) this.drawInfo(ctx);
     // 見せ場（P5）: 「3体まとめて！」・顔の帯・ボスの登場。説明や一時停止が出ているあいだは出さない
     if (this.tip == null && !this.paused && !b.choice) this.show.drawHud(ctx, { bossX: b.boss ? this.sx(b.boss.x) : null, bossY: L.groundY - 70 * this.cam.zoom, ui, h: PANEL_Y });
   }
@@ -1006,7 +1039,7 @@ export class BattleScene {
     text(ctx, `${this.game.state.orbs}`, ORB_POS.x - 8, ORB_POS.y + 1 - pop * 4, { size: 17 + Math.round(pop * 4), color: '#bfeaff', maxW: 58 });
     ui.button(ctx, HOME_BTN, 'ホーム', () => this.retreat(), { size: 18, fill: '#5a4a80' });
     ui.button(ctx, SPEED_BTN, `速さ×${this.speed}`, () => { this.speed = (this.speed % 3) + 1; this.game.state.settings.battleSpeed = this.speed; this.game.save(); }, { size: 18, fill: this.speed === 3 ? '#a04a6a' : this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' }); // 1倍 → 2倍 → 3倍 → 1倍
-    ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
+    ui.button(ctx, PAUSE_BTN, 'ひとやすみ', () => { this.paused = true; }, { size: 16, id: '一時停止' });
     // 戦場の見方: 前線を追う ／ 全体を見る（ドラッグで左右に動かせる。ピンチ・ホイールで拡大縮小）
     if (!this.dailyCond) {
       const half = (CAM_BTN.w - 6) / 2;
@@ -1321,10 +1354,29 @@ export class BattleScene {
       return;
     }
     if (this.paused) {
+      // ひとやすみ: 止める・やり直す・あきらめる・設定（倍速・演出・音量）
       ui.block(ctx);
-      text(ctx, '一時停止中', W / 2, 250, { size: 56, align: 'center' });
-      ui.button(ctx, { x: W / 2 - 290, y: 400, w: 270, h: 76 }, 'つづける', () => { this.paused = false; }, { size: 24, fill: '#5a4a80' });
-      ui.button(ctx, { x: W / 2 + 20, y: 400, w: 270, h: 76 }, '撤退してホームへ', () => this.retreat(), { size: 24 });
+      const st = this.game.state;
+      const S = st.settings;
+      const p = { x: W / 2 - 330, y: 150, w: 660, h: 420 };
+      panel(ctx, p, { fill: '#2a2438', stroke: '#ffd35c' });
+      text(ctx, 'ひとやすみ', W / 2, p.y + 44, { size: 36, align: 'center' });
+      ui.button(ctx, { x: p.x + 30, y: p.y + 84, w: 190, h: 70 }, 'つづける', () => { this.paused = false; }, { size: 24, fill: '#5a4a80' });
+      ui.button(ctx, { x: p.x + 235, y: p.y + 84, w: 190, h: 70 }, 'やり直す', () => this.game.go('battle', { mode: this.mode, rumor: this.rumor, bossId: this.bossId, stageId: this.mode === 'invasion' ? this.stage.id : null }), { size: 24, fill: '#2b5b78', id: 'やり直す' });
+      ui.button(ctx, { x: p.x + 440, y: p.y + 84, w: 190, h: 70 }, 'あきらめる', () => this.retreat(), { size: 24, fill: '#7a3a3a', id: '撤退してホームへ' });
+      text(ctx, 'あきらめると、なくなるのは使った道具だけ。やり直しは、道具も元に戻る', W / 2, p.y + 176, { size: 14, align: 'center', bold: false, color: '#c9c0da', maxW: p.w - 40 });
+      const setSpeed = () => { this.speed = (this.speed % 3) + 1; S.battleSpeed = this.speed; this.game.save(); };
+      ui.button(ctx, { x: p.x + 30, y: p.y + 204, w: 290, h: 54 }, `速さ: ×${this.speed}`, setSpeed, { size: 20, id: 'ひとやすみの速さ' });
+      const fxNow = FX_MODES[S.fx] ? S.fx : 'normal';
+      ui.button(ctx, { x: p.x + 340, y: p.y + 204, w: 290, h: 54 }, `演出: ${FX_MODES[fxNow].name}`, () => { const o = ['normal', 'rich', 'calm']; S.fx = o[(o.indexOf(fxNow) + 1) % 3]; this.game.save(); }, { size: 20, id: 'ひとやすみの演出' });
+      [['効果音', 'volume', 'sfxMute'], ['音楽', 'music', 'musicMute']].forEach(([label, key, mute], i) => {
+        const yy = p.y + 280 + i * 62;
+        text(ctx, `${label} ${S[mute] ? '消音' : Math.round(S[key] * 10)}`, p.x + 40, yy + 26, { size: 20 });
+        const set = (v) => { S[key] = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); S[mute] = false; this.game.save(); this.game.sfx('ok'); };
+        ui.button(ctx, { x: p.x + 220, y: yy, w: 90, h: 52 }, '−', () => set(S[key] - 0.1), { size: 28, id: `ひとやすみ${key}−` });
+        ui.button(ctx, { x: p.x + 320, y: yy, w: 90, h: 52 }, '＋', () => set(S[key] + 0.1), { size: 28, id: `ひとやすみ${key}＋` });
+        ui.button(ctx, { x: p.x + 430, y: yy, w: 200, h: 52 }, S[mute] ? '消音を解く' : '消音', () => { S[mute] = !S[mute]; this.game.save(); }, { size: 18, fill: S[mute] ? '#7a3a3a' : '#3d3552', id: `ひとやすみ${key}消音` });
+      });
     }
   }
 }

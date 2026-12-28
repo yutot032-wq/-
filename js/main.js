@@ -112,6 +112,7 @@ function doTap(p) {
   if (!ui.tap(p.x, p.y)) game.scene.onTap?.(p.x, p.y);
   else game.sfx('tap');
 }
+let hold = null; // 長押しの見張り（動かさずに0.45秒押しつづけると、画面の onHold が呼ばれる。そのときは、離してもタップにしない）
 let downScene = null; // 押しはじめたときの画面。押している間に画面が変わったら、離したときのタップは出さない（1回の押しで2度押されるのを防ぐ）
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -119,7 +120,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (blocked) return;
   const p = toLogical(e);
   pointers.set(e.pointerId, { ...p, sx: p.x, sy: p.y });
-  if (pointers.size === 1) { moved = false; downScene = game.scene; }
+  if (pointers.size === 1) { moved = false; downScene = game.scene; hold = { x: p.x, y: p.y, t: performance.now(), done: false }; }
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -245,6 +246,7 @@ function watchFrame(ms) {
   if (bad && Math.min(window.devicePixelRatio || 1, 2) * fine > 1) { fine *= 0.75; resize(); }
 }
 function frame(now) {
+  if (hold && !hold.done && pointers.size === 1 && !moved && now - hold.t > 450 && game.scene === downScene && game.scene.onHold) { hold.done = true; if (game.scene.onHold(hold.x, hold.y)) moved = true; }
   watchFrame(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
