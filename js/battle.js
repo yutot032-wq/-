@@ -84,8 +84,9 @@ export class Battle {
     this.nestName = this.trial ? stage.nestName : stage.fortName;
     this.car = this.makeBase('ally', L.carX, car.hp);
     this.nest = this.makeBase('enemy', L.nestX, Math.round(this.trial ? stage.nestHp * levelMul(stage.level) : stage.fortHp * this.scale));
+    this.spawnMul = this.trial ? R.trialSpawnMul : 1; // 腕試しは、手下の出る間隔をまとめて縮める
     this.spawnTimer = stage.spawn.firstDelay;
-    this.spawnInterval = stage.spawn.interval;
+    this.spawnInterval = stage.spawn.interval * this.spawnMul;
   }
 
   makeBase(side, x, hp) {
@@ -631,7 +632,7 @@ export class Battle {
       if (this.spawnTimer <= 0) {
         this.spawnEnemy();
         const s = this.stage.spawn;
-        this.spawnInterval = Math.max(s.minInterval, this.spawnInterval * s.accel);
+        this.spawnInterval = Math.max(s.minInterval * this.spawnMul, this.spawnInterval * s.accel);
         this.spawnTimer = this.spawnInterval * (this.enraged ? R.enrageSpawnMul : 1);
       }
     }
