@@ -11,7 +11,7 @@ import { IDKS, IDK_BY_ID, COST_BANDS } from '../data/idk.js';
 import { STAGES, nightStage } from '../data/stages.js';
 import { TRIALS } from '../data/trials.js';
 import { ENEMY_BY_ID } from '../data/enemies.js';
-import { autoPlay, carAt, formAt, seeded } from './sim.mjs';
+import { autoPlay, carAt, carTop, formAt, seeded } from './sim.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 300);
@@ -20,7 +20,7 @@ const pct = (x) => `${Math.round(x * 100)}%`;
 const problems = [];
 const check = (ok, text) => { console.log(`${ok ? 'OK ' : 'NG '} ${text}`); if (!ok) problems.push(text); };
 const unit = (id, level, form) => buildUnit(id, { count: 1, level, form: Math.min(form, IDK_BY_ID[id].forms.length) }, false);
-const TOPCAR = CONFIG.car.levels[CONFIG.car.levels.length - 1];
+const TOPCAR = carTop();
 const NIGHT = STAGES.filter((s) => !s.special).map(nightStage); // 深夜の侵攻（第4形態・レベル45・朧車は最大で挑む。tools/form4test.mjs と同じ）
 function fight({ stage, mode = 'invasion', bossId = null, party, seed, level = stage.level, watch = null, play = autoPlay, car = null }) {
   const r = seeded(seed * 31 + 7);

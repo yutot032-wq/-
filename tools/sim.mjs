@@ -1,5 +1,6 @@
 // 腕試しを「ルールを3つ守る遊び方」で自動で遊び、仲間にできるかを確かめる（開発用）。
 // 使い方: node tools/sim.mjs [レベルの上乗せ]
+import { carCap, carStats } from '../js/state.js';
 import { Battle } from '../js/battle.js';
 import { TRIALS } from '../data/trials.js';
 import { buildUnit } from '../js/state.js';
@@ -8,7 +9,10 @@ import { CONFIG } from '../data/config.js';
 globalThis.__hour ??= Number((typeof process !== "undefined" && process.env.HOUR) || 12); // 検証は、端末の時刻に左右されないよう昼（12時）で回す。夜の二宮金次郎像は、夜を指定した戦闘で確かめる
 export function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 export const formAt = (level) => (level >= CONFIG.growth.form3Level + 4 ? 3 : level >= CONFIG.growth.form2Level ? 2 : 1);
-export const carAt = (level) => CONFIG.car.levels[Math.min(CONFIG.car.levels.length - 1, Math.floor(level / 8))];
+// 検証で使う朧車: その章までに上げられる段階の半分まで、どの項目も上げている前提（追加仕様08 P6-1）
+export const chapterAt = (level) => (level <= 5 ? 1 : level <= 12 ? 2 : level <= 19 ? 3 : level <= 26 ? 4 : 5);
+export const carAt = (level, share = 0.5) => { const lv = Math.round(carCap(chapterAt(level)) * share); return carStats(Object.fromEntries(CONFIG.carUp.items.map((it) => [it.id, lv]))); };
+export const carTop = () => carStats(Object.fromEntries(CONFIG.carUp.items.map((it) => [it.id, CONFIG.carUp.max])));
 const find = (b, id) => b.units.find((u) => u.alive && u.side === 'ally' && u.defId === id);
 const useOnce = (b, s, id) => { if (!s[id] && b.bossActive()) s[id] = b.useItem(id); };
 // 決めた順に、出せるものを1体出す
@@ -37,14 +41,22 @@ function worth(b, id) {
 }
 
 // ---- 自動で遊ぶ（ふつうの遊び方。ルールは気にしない） ----
-export function autoPlay(b, rng = Math.random) {
+// opts.lantern … 提灯の灯し方: 'normal'=ようすを見ながら少しずつ / 'none'=まったく灯さない / 'first'=最初に灯し切ってから出撃する
+// 同じ仲間を何体でも出せる（追加仕様08）。壁は時間とともに厚くし、霊力がたまったら、出せる仲間から出す
+export function autoPlay(b, rng = Math.random, opts = {}) {
   if (b.choice) b.answerChoice(Math.floor(rng() * b.choice.options.length));
   if (b.canKnock()) b.call();
+  const danger = b.units.some((u) => u.side === 'enemy' && u.x < 480);
+  const how = opts.lantern ?? 'normal';
+  const lc = b.lanternCost();
+  if (lc != null && how !== 'none') {
+    if (how === 'first') { if (b.energy >= lc) b.lightLantern(); if (!danger) return; }
+    else if (!danger && b.energy >= lc + 60 && b.lantern < 1 + Math.floor(b.time / 22)) b.lightLantern();
+  }
   const ids = b.party.map((p) => p.id);
   const wall = ids.filter((id) => b.partyById[id].role === 'wall' && !b.partyById[id].ability.statue).sort((a, c) => b.partyById[a].cost - b.partyById[c].cost)[0];
-  if (wall && b.allyCount(wall) < 2) b.deploy(wall);
-  const danger = b.units.some((u) => u.side === 'enemy' && u.x < 480);
-  if (danger || b.energy >= b.energyCap * 0.5) {
+  if (wall && b.allyCount(wall) < Math.min(5, 2 + Math.floor(b.time / 50))) b.deploy(wall);
+  if (danger || b.energy >= b.energyCap * 0.45) {
     const order = ids.filter((id) => worth(b, id)).sort((a, c) => b.partyById[c].cost * (0.6 + rng() * 0.8) - b.partyById[a].cost * (0.6 + rng() * 0.8));
     for (const id of order) if (b.deploy(id)) break;
   }
