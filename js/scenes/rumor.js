@@ -1,3 +1,4 @@
+import { buyTool, hasYorozu } from '../townLogic.js';
 import { trialStars } from '../state.js';
 import { FULL, W } from '../screen.js';
 // 仲間のうわさの掲示板。
@@ -188,6 +189,24 @@ export class RumorScene {
       text(ctx, z.rules[i] ? rule.text : r.daily ? '？？？（ふだんのうわさで、現場を調べるとわかる）' : '？？？（現場を調べるとわかる）', p.x + 120, yy, { size: 18, bold: false, maxW: p.w - 170 });
     });
 
+    // 開示ずみのルールで使う道具: 持っている数と、積んでいるか。足りなければ「つくる店へ」「よろず屋で買う」
+    if (r.cond !== 'noItems') {
+      const need = [...new Set(TRIALS[r.idkId].rules.filter((rule, i) => z.rules[i] && rule.item).map((rule) => rule.item))];
+      need.slice(0, 2).forEach((id, k) => {
+        const yy = p.y + 262;
+        const x0 = p.x + 40 + k * 420;
+        const own = st.items[id] || 0;
+        const loaded = st.loadout.includes(id);
+        drawItem(ctx, id, x0 + 16, yy, 15);
+        text(ctx, `${ITEM_BY_ID[id].name} ×${own}`, x0 + 40, yy, { size: 16, color: own ? '#f4efe6' : '#ff9a8a' });
+        if (own && loaded) text(ctx, '積んである', x0 + 170, yy, { size: 14, bold: false, color: '#6fd08c' });
+        else if (own) ui.button(ctx, { x: x0 + 166, y: yy - 16, w: 110, h: 32 }, '積みに行く', () => game.go('formation'), { size: 14, fill: '#2b5b78', id: `積む:${id}` });
+        else {
+          ui.button(ctx, { x: x0 + 166, y: yy - 16, w: 110, h: 32 }, 'つくる店へ', () => game.go('produce', { tab: 'tool' }), { size: 14, fill: '#2b5b78', id: `つくる:${id}` });
+          if (hasYorozu(st)) ui.button(ctx, { x: x0 + 282, y: yy - 16, w: 124, h: 32 }, `買う（${CONFIG.town.yorozuPrice}）`, () => { if (buyTool(st, id)) { game.sfx('get'); game.save(); } }, { size: 14, fill: '#6a4a22', enabled: st.orbs >= CONFIG.town.yorozuPrice, id: `よろず屋:${id}` });
+        }
+      });
+    }
     text(ctx, '出撃する仲間', p.x + 40, p.y + 290, { size: 20, color: '#ffd35c' });
     st.party.forEach((id, i) => {
       const d = IDK_BY_ID[id];
