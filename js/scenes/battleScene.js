@@ -76,7 +76,7 @@ export class BattleScene {
       car: carInfo(st),
       mods: daily ? daily.mods : {},
     });
-    this.speed = 1;
+    this.speed = [1, 2, 3].includes(st.settings.battleSpeed) ? st.settings.battleSpeed : 1; // 倍速は覚えておく（次の戦闘も、ゲームを開き直した後も同じ）
     this.paused = false;
     // 手触りの演出の持ちもの
     this.light = st.settings.quality3d === 'light';
@@ -888,7 +888,7 @@ export class BattleScene {
     drawOrb(ctx, ORB_POS.x - 22, ORB_POS.y - pop * 3, 9 + pop * 3);
     text(ctx, `${this.game.state.orbs}`, ORB_POS.x - 8, ORB_POS.y + 1 - pop * 4, { size: 17 + Math.round(pop * 4), color: '#bfeaff', maxW: 58 });
     ui.button(ctx, HOME_BTN, 'ホーム', () => this.retreat(), { size: 18, fill: '#5a4a80' });
-    ui.button(ctx, SPEED_BTN, `速さ×${this.speed}`, () => { this.speed = (this.speed % 3) + 1; }, { size: 18, fill: this.speed === 3 ? '#a04a6a' : this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' }); // 1倍 → 2倍 → 3倍 → 1倍
+    ui.button(ctx, SPEED_BTN, `速さ×${this.speed}`, () => { this.speed = (this.speed % 3) + 1; this.game.state.settings.battleSpeed = this.speed; this.game.save(); }, { size: 18, fill: this.speed === 3 ? '#a04a6a' : this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' }); // 1倍 → 2倍 → 3倍 → 1倍
     ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
     if (this.dailyCond) {
       panel(ctx, { x: 990, y: 62, w: 282, h: 30 }, { fill: 'rgba(60,20,30,0.85)', stroke: '#ff9a8a', radius: 15 });
