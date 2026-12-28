@@ -51,7 +51,7 @@ export function autoPlay(b, rng = Math.random, opts = {}) {
   const lc = b.lanternCost();
   if (lc != null && how !== 'none') {
     if (how === 'first') { if (b.energy >= lc) b.lightLantern(); if (!danger) return; }
-    else if (!danger && b.energy >= lc + 60 && b.lantern < 1 + Math.floor(b.time / 22)) b.lightLantern();
+    else if (!danger && b.energy >= lc + 60 && lc <= b.energyCap * 0.4 && b.lantern < 1 + Math.floor(b.time / 18)) b.lightLantern(); // 上限の4割より高い提灯は、灯さない（途中まで）
   }
   const ids = b.party.map((p) => p.id);
   const wall = ids.filter((id) => b.partyById[id].role === 'wall' && !b.partyById[id].ability.statue).sort((a, c) => b.partyById[a].cost - b.partyById[c].cost)[0];

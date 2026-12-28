@@ -382,7 +382,7 @@ export class Battle {
     // 同じIDKを続けて出すと、再出撃までの時間が延びる（ほかのIDKを出すと元に戻る）
     this.streak = this.lastDeploy === id ? this.streak + 1 : 1;
     this.lastDeploy = id;
-    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * (this.carInfo.redeployMul ?? 1) * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
+    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * (this.carInfo.redeployMul ?? 1) * (1 + R.sameDelay * this.allyCount(id)) * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
     const n = def.ability.spawnCount || 1;
     const squad = def.ability.squad ? this.uid++ : 0;
     for (let i = 0; i < n; i++) {
