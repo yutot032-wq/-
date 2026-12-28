@@ -6,7 +6,7 @@ import { HOWTO } from '../../data/text.js';
 import { unitDef } from '../../js/state.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
   tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog'); const st=g.state; st.battleTip=true;
-  for(const id of ['zashiki','bigfoot','kuchisake','jinmenken','kappa']) st.idk[id]={count:1,level:20,form:2}; st.carLevel=3; st.party=['jinmenken','kappa','bigfoot','kuchisake','zashiki'];
+  for(const id of ['zashiki','bigfoot','kuchisake','jinmenken','kappa']) st.idk[id]={count:1,level:20,form:2}; st.car={regen:6,cap:6,body:6}; /* 朧車（前の作りの3段階にあたる。追加仕様08: 項目ごとの強化） */ st.party=['jinmenken','kappa','bigfoot','kuchisake','zashiki'];
   // 0. データ: ボス以外の敵はみな soul を持ち、ボスは持たない
   const all=[...Object.values(MINIONS),...HUMANS]; const noSoul=all.filter(e=>!e.boss&&!e.soul).map(e=>e.name), bossSoul=all.filter(e=>e.boss&&e.soul).map(e=>e.name);
   log('もらえる量: '+all.filter(e=>e.soul).map(e=>e.name+e.soul).join(' ')); if(noSoul.length||bossSoul.length) throw new Error('soul の抜け: '+noSoul+' / ボス: '+bossSoul);

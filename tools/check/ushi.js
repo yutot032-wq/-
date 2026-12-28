@@ -17,7 +17,11 @@ export default async function({g,ui,frames,tap,at,log}){
   tap('深夜切替'); frames(3); log('丑三つの侵攻が開いた '+(g.scene.ushi===true)); if(!g.scene.ushi) throw new Error('丑三つが開かない'); at('ushi');
   tap('章5'); frames(2); tap('ステージ5-1'); frames(3); at('detail');
   tap('出撃'); frames(20); const b=g.scene.battle; log(`丑三つの戦闘: ${b.stage.name} レベル${b.stage.level} 敵の倍率×${b.stage.powerMul} 同じ仲間は${b.stage.sameMax}体まで`);
-  b.energy=9999; b.deploy('kappa'); const blocked=b.deployBlock('kappa'); b.cooldowns={}; log('同じ仲間の2体目は出せない '+(b.deployBlock('kappa')==='same'));
+  // 追加仕様08 4-1: 丑三つでも、同じ仲間を何体でも出せる。そのかわり、続けて出すと再出撃までの時間が延びる
+  { b.energy=9999; b.deploy('kappa'); const cd1=b.cooldownMax.kappa; if(b.deployBlock('kappa')!=='cooldown') throw new Error('出した直後は、再出撃を待つはず: '+b.deployBlock('kappa'));
+    b.cooldowns={}; const block=b.deployBlock('kappa'); const second=b.deploy('kappa'); const cd2=b.cooldownMax.kappa;
+    log('同じ仲間の2体目も出せる '+(block===null&&second&&b.allyCount('kappa')===2)+' / 続けて出すと再出撃が延びる '+cd1.toFixed(1)+'秒→'+cd2.toFixed(1)+'秒');
+    if(block!==null||!second||b.allyCount('kappa')!==2) throw new Error('丑三つで、同じ仲間の2体目が出せない: '+block); if(!(cd2>cd1)) throw new Error('続けて出しても、再出撃が延びない'); }
   b.finish('win'); for(let i=0;i<40&&!ui.labels().includes('結果を見る');i++) frames(10); tap('結果を見る'); frames(20);
   log('勝つと丑三つの記録に残る '+JSON.stringify(g.state.invasion.ushi)+' 霊玉 '+g.state.orbs);
   if(!g.state.invasion.ushi['5-1']) throw new Error('丑三つの記録が付かない');

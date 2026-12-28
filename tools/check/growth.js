@@ -1,5 +1,6 @@
 // 段階F: レベル、第2・第3形態（全10体）、朧車の強化、図鑑（IDKと人間）
-import { unitDef, zukanPercent, formCheck, carInfo } from '../../js/state.js';
+import { unitDef, zukanPercent, formCheck, carInfo, carCap, carTotal, carUpBlock } from '../../js/state.js';
+import { CONFIG } from '../../data/config.js';
 import { Battle } from '../../js/battle.js';
 import { IDKS } from '../../data/idk.js';
 import { STAGES } from '../../data/stages.js';
@@ -21,7 +22,15 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
   frames(4); at('form3'); log('evidence left '+JSON.stringify(st.evidence));
   for(let i=0;i<20;i++) tap('レベルを上げる'); frames(1); log('max level '+st.idk.nessie.level+' labels has レベルを上げる: '+ui.labels().includes('レベルを上げる'));
   // 朧車の強化
-  tap('朧車の強化'); /* 上のボタンから窓を開く */ for(let i=0;i<5;i++){ if(ui.labels().includes('朧車を強化')) tap('朧車を強化'); } if(st.carLevel<1) throw new Error('朧車を強化できない'); log('car '+JSON.stringify(carInfo(st))+' lv '+st.carLevel); frames(2); at('car'); tap('朧車をとじる');
+  // 朧車の強化（追加仕様08: 「朧車」の画面で、7つの項目を1段階ずつ。第1章のあいだは、どの項目も2段階まで）
+  tap('朧車の強化'); frames(2); if(g.scene.constructor.name!=='CarScene') throw new Error('育成の「朧車の強化」で、朧車の画面が開かない: '+g.scene.constructor.name);
+  { const base=carInfo(st), cap=carCap(1), ids=CONFIG.carUp.items.map(it=>it.id);
+    for(const id of ids){ for(let i=0;i<cap+1;i++){ const r=ui.regions.find(x=>x.label==='強化:'+id); if(r&&r.enabled!==false) tap('強化:'+id); } } // 上限より1回多く押してみる
+    if(ids.some(id=>st.car[id]!==cap)) throw new Error('朧車を強化できない（第1章は'+cap+'段階まで）: '+JSON.stringify(st.car));
+    if(carUpBlock(st,'regen',1)!=='chapter') throw new Error('章の上限で止まらない');
+    const now=carInfo(st); if(!(now.hp>base.hp&&now.cap>base.cap&&now.regen>base.regen&&now.fieldMax>base.fieldMax)) throw new Error('強化しても朧車の数値が伸びない');
+    log('car '+JSON.stringify(now)+' 合計 '+carTotal(st)+' carLevel（前の作り。使わない） '+st.carLevel); }
+  frames(2); at('car'); g.go('training',{focus:'nessie'}); frames(2);
   // 真の姿の能力が戦闘でエラーなく動くか（深夜の侵攻で全員を使う）
   const b=new Battle({mode:'invasion',stage:STAGES[24],party:['kappa','zashiki','ittan','hanako','jinmenken'].map(id=>unitDef(st,id)),car:carInfo(st),headless:true});
   let n=0; while(!b.result && b.time<300){ b.update(1/15); if(n++%3===0) autoPlay(b); } log('form3 battle A '+b.result+' t='+Math.round(b.time)+' cap '+b.energyCap+' regenMul '+b.regenMul);

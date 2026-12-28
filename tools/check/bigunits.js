@@ -5,7 +5,7 @@ import { CONFIG } from '../../data/config.js';
 import { unitDef } from '../../js/state.js';
 export default async function({g,ui,frames,tap,at,log,q,stop}){
   tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog'); const st=g.state; st.battleTip=true;
-  const party=['jinmenken','kappa','bigfoot','kuchisake','zashiki']; for(const id of ['zashiki','ittan','bigfoot','kuchisake','hanako','jinmenken','kappa']) st.idk[id]={count:1,level:32,form:id==='bigfoot'?4:id==='kappa'?3:2}; st.carLevel=3; st.party=party;
+  const party=['jinmenken','kappa','bigfoot','kuchisake','zashiki']; for(const id of ['zashiki','ittan','bigfoot','kuchisake','hanako','jinmenken','kappa']) st.idk[id]={count:1,level:32,form:id==='bigfoot'?4:id==='kappa'?3:2}; st.car={regen:6,cap:6,body:6}; /* 追加仕様08: 朧車は項目ごとの強化 */ st.party=party;
   for(let i=0;i<40;i++){ frames(1); await new Promise(r=>setTimeout(r,10)); }
   if(q.get('trial')) g.go('battle',{mode:'trial',bossId:q.get('trial')}); else g.go('battle',{mode:'invasion',stageId:q.get('stage')||'3-3'});
   const s=g.scene, bb=s.battle; frames(3);

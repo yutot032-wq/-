@@ -1,6 +1,6 @@
 // 段階D: 侵攻。5章25ステージとボス、紙芝居、結末、深夜の侵攻まで通しで遊ぶ。
 import { STAGES } from '../../data/stages.js';
-import { autoPlay } from '../sim.mjs';
+import { autoPlay, carAt } from '../sim.mjs';
 import { IDKS } from '../../data/idk.js';
 import { townSize } from '../../js/townLogic.js';
 import { currentChapter, allCleared } from '../../js/progress.js';
@@ -14,7 +14,7 @@ export default async function({g,ui,frames,tap,at,log,q,stop}){
     // 育てた仲間を用意（その章までに出会える仲間、ステージの目安+4レベル）
     const lv=s.level+4; for(const y of IDKS) if(y.rumorChapter<=s.chapter) st.idk[y.id]={count:1,level:lv,form:lv>=10?2:1};
     st.party=Object.keys(st.idk).sort((a,b)=>IDKS.find(y=>y.id===b).cost-IDKS.find(y=>y.id===a).cost).slice(0,4).concat(['kappa']).filter((v,i,a)=>a.indexOf(v)===i).slice(0,5);
-    st.carLevel=Math.min(4,Math.floor(lv/8)); st.items={camera:9,bone_meat:9,decoy:9}; st.loadout=['camera','bone_meat','decoy'];
+    st.car={...carAt(lv).levels}; /* 朧車は、その章で上げられる段階の半分まで強化してある（追加仕様08: 項目ごとの強化。検証の道具と同じ育ち具合） */ st.items={camera:9,bone_meat:9,decoy:9}; st.loadout=['camera','bone_meat','decoy'];
     if(g.scene.constructor.name!=='MapScene'){ g.go('map'); frames(3); if(g.scene.constructor.name==='StoryScene'){ if(stop==='story-ch'+s.chapter) at('story-ch'+s.chapter); tap('とばす'); frames(2);} }
     tap('章'+s.chapter); tap('ステージ'+s.id); if(s.id==='2-3') at('detail'); tap('出撃'); frames(3);
     let b=auto(g.scene), tries=1;

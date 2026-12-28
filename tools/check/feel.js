@@ -4,7 +4,7 @@ import { autoPlay } from '../sim.mjs';
 export default async function({g,ui,frames,tap,at,log,q}){
   tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog'); const st=g.state; st.battleTip=true;
   for(const id of ['zashiki','ittan','bigfoot','kuchisake','hanako']) st.idk[id]={count:1,level:12,form:2}; st.idk.jinmenken.level=12; st.idk.kappa.level=12;
-  st.party=['jinmenken','kappa','bigfoot','kuchisake','zashiki']; st.carLevel=3;
+  st.party=['jinmenken','kappa','bigfoot','kuchisake','zashiki']; st.car={regen:6,cap:6,body:6}; /* 朧車（前の作りの3段階にあたる。追加仕様08: 項目ごとの強化） */
   const run=(sc,cond,max=4000)=>{ let n=0; while(!cond()&&n<max){ sc.update(1/60); if(n%12===0&&!sc.battle.result) autoPlay(sc.battle); n++; } frames(1); return n<max; };
   // 1. 出撃: ボタンが沈み、縮んでから伸びて飛び出す
   g.go('battle',{mode:'invasion',stageId:'1-3'}); frames(2); let sc=g.scene, b=sc.battle;

@@ -45,7 +45,7 @@ export default async function({g,ui,frames,tap,at,q,log,stop}){
   { const s=g.scene, b=s.battle; b.energy=9999; for(const p of st.party) b.deploy(p); for(const [id,x] of [['heishi',420],['kidotai',440],['robo',470],['murabito',400]]){ const e=b.makeEnemy(ENEMY_BY_ID[id]); e.x=x; e.hp=e.maxHp=e.maxHp*30; b.units.push(e); }
     for(const u of b.units) if(u.side==='ally') u.x=300+Math.random()*60;
     let slow=0,haste=0,crit=0,freeze=0; const rnd=b.rng; let k=0; b.rng=()=>{ const v=rnd(); return (k++%7===0)?0.01:v; }; // 超ダメージが出やすいようにして、印を確かめる
-    for(let i=0;i<360;i++){ s.update(1/60); for(const u of b.units){ if(u.slow>0) slow++; if(u.haste>0) haste++; if(u.stunKind==='freeze') freeze++; } crit+=s.nums.filter(n=>n.crit).length; if(stop==='marks'&&i===200){ frames(1); at('marks'); } }
+    for(let i=0;i<1500&&(i<360||!(slow&&haste&&crit&&freeze));i++){ /* 6秒は必ず見る。超ダメージは確率なので、4つの印がそろうまで最長25秒まで待つ（6秒きっかりだと、6回に1回ほど超ダメージが出ずに落ちていた） */ s.update(1/60); for(const u of b.units){ if(u.slow>0) slow++; if(u.haste>0) haste++; if(u.stunKind==='freeze') freeze++; } crit+=s.nums.filter(n=>n.crit).length; if(stop==='marks'&&i===200){ frames(1); at('marks'); } }
     log('印: 鈍足 '+(slow>0)+' 加速 '+(haste>0)+' 超ダメージの大きな数字 '+(crit>0)+' 凍結 '+(freeze>0)+'（鈍足の強さ '+CONFIG.rules.slow.weak+'/'+CONFIG.rules.slow.strong+' 加速 '+CONFIG.rules.haste.weak+'/'+CONFIG.rules.haste.strong+' 超ダメージ ×'+CONFIG.rules.crit.mul+'・ボスには×'+CONFIG.rules.crit.bossMul+'）');
     if(!slow||!haste||!crit||!freeze) throw new Error('印が出ない'); s.retreat(); frames(3); }
   // 腕試し10件: ルール3つが出て、戦える

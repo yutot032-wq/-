@@ -68,8 +68,13 @@ export default async function({g,ui,frames,tap,at,log,q}){
   for(let ch=1;ch<=5;ch++){
     g.go('battle',{mode:'invasion',stageId:ch+'-5'}); const sc=g.scene,b=sc.battle; const id=b.bossDef.id;
     for(let i=0;i<600&&!b.bossSpawned;i++) sc.update(1/30);
+    // 追加仕様08 5-3: ボスの登場（暗くなり、名前の帯が出て、歩いて入る）のあいだだけ、戦闘が止まる。時間で必ず終わり、タップで飛ばせる。台詞の帯そのものは戦闘を止めない
+    if(!sc.show.intro) throw new Error('ボスの登場の演出が出ない: '+id);
     const t0=b.time; frames(20); if(sc.speech?.text!==BOSS_LINES[id].enter) throw new Error('ボスの登場の台詞が出ない: '+id);
-    if(!(b.time>t0)) throw new Error('台詞のあいだ戦闘が止まっている'); at('boss-enter-'+ch);
+    if(b.time!==t0) throw new Error('ボスの登場のあいだ、戦闘が止まっていない'); if(!ui.labels().includes('登場をとばす')) throw new Error('ボスの登場を飛ばせない'); at('boss-enter-'+ch);
+    if(ch%2){ tap('登場をとばす'); if(sc.show.intro) throw new Error('タップしても登場が終わらない'); } // 奇数の章は飛ばす、偶数の章は終わるまで待つ
+    else { let n=20; while(sc.show.intro&&n<90){ frames(1); n++; } if(sc.show.intro) throw new Error('ボスの登場が3秒たっても終わらない'); if(ch===2) log('ボスの登場の長さ 約'+(n/30).toFixed(1)+'秒（戦闘は止まる）'); }
+    { const t1=b.time; frames(12); if(!(b.time>t1)) throw new Error('登場のあと（台詞のあいだ）戦闘が止まっている'); if(sc.speech&&sc.speech.text!==BOSS_LINES[id].enter) throw new Error('台詞が変わった'); }
     b.boss.hp=0; b.boss.alive=false; frames(20); if(sc.speech?.text!==BOSS_LINES[id].defeat) throw new Error('ボスの敗北の台詞が出ない: '+id); at('boss-defeat-'+ch);
     if(ch===1){ b.finish('lose'); frames(40); at('lose'); }
   }

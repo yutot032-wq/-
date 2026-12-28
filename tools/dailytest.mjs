@@ -59,6 +59,27 @@ BUCKETS.forEach((bucket, bi) => {
   }
 });
 
+// --part=i/k --json=ファイル: 合わせ込みを k 個に分けたうちの i 番目だけ行い、結果（名前→補正）をファイルに書いて終わる（並べて回す用。tools/dailymerge.mjs でまとめる）
+if (args.part) {
+  const [pi, pk] = String(args.part).split('/').map(Number);
+  const res = {};
+  combos.forEach((c, idx) => {
+    if (idx % pk !== pi) return;
+    let lo = 0.05;
+    let hi = 6;
+    if (winrate(c.id, c.cond, c.bucket, lo, 100, 1000) < GOAL[2]) return; // いちばん弱くしても5割勝てない組み合わせは、出さない
+    for (let i = 0; i < 9; i++) { const mid = Math.sqrt(lo * hi); if (winrate(c.id, c.cond, c.bucket, mid, 100, 1000) > GOAL[2]) lo = mid; else hi = mid; }
+    let v = Math.round(Math.sqrt(lo * hi) * 100) / 100;
+    for (let round = 0; round < 4; round++) { // 別の乱数で確かめ、外れたら少し動かす。それでも外れるものは出さない
+      const wr = winrate(c.id, c.cond, c.bucket, v, 300, 50000);
+      if (wr >= 0.54 && wr <= 0.66) { res[c.key] = v; break; }
+      v = Math.round(v * (1 + (wr - GOAL[2]) * 0.8) * 100) / 100;
+    }
+  });
+  fs.writeFileSync(args.json, JSON.stringify(res));
+  console.log(`${Object.keys(res).length}件`);
+  process.exit(0);
+}
 if (args.fit || args.adjust || args.fill) {
   if (args.fit || args.fill) {
   const n = args.fill ? 400 : 120;

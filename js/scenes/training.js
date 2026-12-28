@@ -11,7 +11,7 @@ import { ROLE_ORDER, SORTS, SORT_NAMES, TIDY } from '../../data/tidyText.js';
 import { cycle, favs, listView, sortedOwned, toggleFav } from '../party.js';
 import { ITEM_BY_ID, EVIDENCE_BY_ID } from '../../data/items.js';
 import { SHORT, fill } from '../../data/text.js';
-import { shinyShort, spareKinds, toggleShiny, mark, addEvidence, addItem, buildUnit, carInfo, evolve, formCheck, formDef, nextCar, spareCount, unitDef, idkName } from '../state.js';
+import { shinyShort, spareKinds, toggleShiny, mark, addEvidence, addItem, buildUnit, carInfo, carTotal, evolve, formCheck, formDef, nextCar, spareCount, unitDef, idkName } from '../state.js';
 import { drawBadge, drawBar, drawItem, drawRoleLabel, drawIdk, panel, text, wrapText, tintPanel } from '../draw.js';
 import { ui, drawHeader } from '../ui.js';
 
@@ -443,7 +443,7 @@ export class TrainingScene {
     ctx.fillRect(FULL.x, 0, FULL.w, H);
     drawHeader(ctx, game, '育成');
     // 朧車の強化は、上のボタンから窓を開く
-    ui.button(ctx, { x: 830, y: 9, w: 210, h: 42 }, `朧車の強化（Lv${st.carLevel + 1}）`, () => { if (game.hasScene && game.hasScene('car')) game.go('car'); else this.car = true; }, { size: 17, fill: '#2b5b78', id: '朧車の強化' }); // 朧車の画面があれば、そちらへ（無ければ、この画面の窓）
+    ui.button(ctx, { x: 830, y: 9, w: 210, h: 42 }, (game.hasScene && game.hasScene('car')) ? `朧車の強化（${carTotal(st)}段）` : `朧車の強化（Lv${st.carLevel + 1}）`, () => { if (game.hasScene && game.hasScene('car')) game.go('car'); else this.car = true; }, { size: 17, fill: '#2b5b78', id: '朧車の強化' }); // 朧車の画面があれば、そちらへ（無ければ、この画面の窓）
 
     this.drawStrip(ctx, sortedOwned(st));
 

@@ -1,6 +1,6 @@
 // 腕試しの星（★1〜3）と、結果画面の「もうすこし」の確認。
 // 使い方: tools/check.sh stars.js
-import { SCENARIOS } from '../sim.mjs';
+import { SCENARIOS, carAt, formAt } from '../sim.mjs';
 import { TRIALS } from '../../data/trials.js';
 import { TRIAL_PAR } from '../../data/trialPar.js';
 import { IDKS } from '../../data/idk.js';
@@ -17,6 +17,8 @@ export default async function({g,ui,frames,tap,at,log,stop}){
     while(!b.result && b.time<480){ sc.update(1/30); if(n++%6===0){ if(keep) SCENARIOS[id].play(b,s); } if(n%900===0) frames(1); }
     frames(40); return b; };
   Object.assign(st.items,{candy:9}); st.loadout=['candy'];
+  // 目安の時間（data/trialPar.js）は「適正レベル+2・その章の半分まで強化した朧車」で測ってある（tools/sim.mjs の run）。同じ育ち具合にそろえる（追加仕様08: 強さの合わせ直し・朧車は項目ごとの強化）
+  { const lv=TRIALS.zashiki.level+2; st.party=SCENARIOS.zashiki.ids.filter(id=>st.idk[id]); for(const id of st.party){ st.idk[id].level=lv; st.idk[id].form=formAt(lv); } st.car={...carAt(lv).levels}; log('そろえた育ち具合: Lv'+lv+' 編成 '+st.party.join(',')+' 朧車 '+JSON.stringify(st.car)); }
   ok('はじめは星なし', trialStars(st,'zashiki')===0);
   g.go('battle',{mode:'trial',rumor:rumorOf('zashiki'),bossId:'zashiki'}); frames(3);
   let b=play('zashiki'); tap('結果を見る'); frames(2);
