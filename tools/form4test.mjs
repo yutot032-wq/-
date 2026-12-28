@@ -10,7 +10,7 @@ import { buildUnit } from '../js/state.js';
 import { CONFIG } from '../data/config.js';
 import { IDKS, IDK_BY_ID, COST_BANDS } from '../data/idk.js';
 import { STAGES, nightStage, ushiStage } from '../data/stages.js';
-import { autoPlay, seeded } from './sim.mjs';
+import { autoPlay, carTop, seeded } from './sim.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const N = Number(args.n || 20);
@@ -20,7 +20,7 @@ const LEVEL = Number(args.level || 45);
 const lines = [];
 const out = (s = '') => { lines.push(s); console.log(s); };
 const R = CONFIG.rules;
-const car = CONFIG.car.levels[CONFIG.car.levels.length - 1];
+const car = carTop();
 const unit = (id, form = 4, level = LEVEL) => buildUnit(id, { count: 1, level, form });
 // --mul=bigfoot:0.8,turbo_baba:1.5 … 第4形態の数値の倍率を、その場だけ変えて試す（合わせ込み用）
 for (const kv of String(args.mul || '').split(',').filter(Boolean)) { const [id, v] = kv.split(':'); IDK_BY_ID[id].forms[3].statMul = Number(v); }

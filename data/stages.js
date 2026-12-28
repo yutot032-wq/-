@@ -62,6 +62,13 @@ export const CHAPTERS = [
 // 報酬の霊玉（レベルが上がるほど育成の費用も増えるので、同じ形で増やす）
 const stageOrbs = (level) => Math.round(40 + 16 * level + level * level);
 
+// ---- 追加仕様08: 同じ仲間を何体でも出せるようになった分、どのステージも敵を増やした ----
+// 章ごとの、敵が出る間隔の倍率（小さいほど、たくさん出る）。第1章はやさしいまま、章が進むほど押し寄せる
+const SPAWN_MUL = [0.7, 0.55, 0.48, 0.43, 0.4];
+const SPAWN_MIN_MUL = [0.62, 0.5, 0.44, 0.4, 0.36];
+const ENEMY_MAX = [20, 26, 32, 36, 40]; // 場に同時にいられる敵の数（章ごと）
+const FORT_MUL = 1.8; // 砦の体力の倍率
+
 export const STAGES = [];
 for (const ch of CHAPTERS) {
   ch.stages.forEach(([name, table], i) => {
@@ -70,9 +77,10 @@ for (const ch of CHAPTERS) {
     STAGES.push({
       id: `${ch.n}-${i + 1}`, chapter: ch.n, index: i + 1, name, level,
       bg: ch.bg, fortName: last ? `${ch.fort}（ボス）` : ch.fort,
-      fortHp: 500 + 140 * i,
+      fortHp: Math.round((500 + 140 * i) * FORT_MUL),
       boss: last ? ch.boss : null,
-      spawn: { firstDelay: 4, interval: 6 - 0.3 * i, minInterval: 3.4 - 0.1 * i, accel: 0.97, table },
+      spawn: { firstDelay: 4, interval: (6 - 0.3 * i) * SPAWN_MUL[ch.n - 1], minInterval: (3.4 - 0.1 * i) * SPAWN_MIN_MUL[ch.n - 1], accel: 0.97, table },
+      enemyMax: ENEMY_MAX[ch.n - 1],
       reward: { orbs: stageOrbs(level) },
       evidenceChance: ch.evidenceChance ?? 0.2,
     });
@@ -88,7 +96,7 @@ export const SPECIAL_STAGES = [
     fortName: '荒野の酒場（ボス）', fortHp: 1500, boss: 'boss_mad_happy',
     spawn: { firstDelay: 3, interval: 4.6, minInterval: 2.8, accel: 0.97, table: [e('kage_dash', 3), e('kage_shot', 2), e('kage_mid', 3, 10), e('kage_big', 1, 40)] },
     reward: { orbs: stageOrbs(50) * 2 }, evidenceChance: 0.3,
-    powerMul: WILD_POWER, repeatAdd: 0.5, sameMax: 1, // 深夜・丑三つと同じ決まり（同じ仲間は場に1体まで。続けて出すと再出撃が延びる）
+    powerMul: WILD_POWER, repeatAdd: 0.5, // 深夜・丑三つと同じ決まり（同じ仲間は場に1体まで。続けて出すと再出撃が延びる）
     intro: '色の反転したハッピーが、荒野の酒場に立てこもっている。こっちのハッピーは、あれを「おれじゃない」と言っている。',
   },
 ];
@@ -98,7 +106,7 @@ const NIGHT_POWER = 1.5; // さらに敵の体力と攻撃にかかる倍率
 const NIGHT_EARLY = 3; // 前の章ほど上乗せするレベル（章が1つ手前になるごと）
 const NIGHT_REPEAT = 0.5; // 深夜・丑三つでは、同じIDKを続けて出すたびに再出撃がこの割合ずつ延びる（1種類だけで押し切れないように）
 
-const NIGHT_SAME = 1; // 深夜・丑三つでは、同じIDKを場に出せる数
+const NIGHT_SAME = 99; // 深夜・丑三つでも、同じIDKを何体でも出せる（追加仕様08。続けて出すと再出撃が延びる決まりは残す）
 
 // 深夜・丑三つでは、遠距離の敵がいないステージ（1-1・1-2・2-1・4-1）にも、猟師が見回りに出る。
 // 足止めを重ねた強い編成でも、敵が一度も攻撃できないまま終わらないようにするため（ハメの防止。仕様書7-2）。昼の侵攻は変えない。

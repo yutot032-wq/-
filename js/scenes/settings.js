@@ -5,6 +5,7 @@ import { deleteSave, listBackups, restoreBackup } from '../state.js';
 import { drawBar, panel, text } from '../draw.js';
 import { ui, drawConfirm, drawHeader } from '../ui.js';
 import { stamp } from '../timefmt.js';
+import { FX_MODES } from '../../data/battleFx.js';
 
 const H = CONFIG.screen.h;
 
@@ -57,6 +58,9 @@ export class SettingsScene {
     // 画面の揺れ（戦闘で、大型の攻撃・ボスの登場・砦が落ちる瞬間に小さく揺れる）
     const shake = st.settings.shake !== false;
     ui.button(ctx, { x: 730, y: 9, w: 230, h: 42 }, `画面の揺れ: ${shake ? 'あり' : 'なし'}`, () => { st.settings.shake = !shake; game.save(); game.sfx('ok'); }, { size: 18, fill: shake ? '#5a4a80' : '#3d3552', id: '画面の揺れ' });
+    // 演出（戦闘の見せ場の強さ）: はで ／ ふつう ／ ひかえめ（ひかえめでは、顔の帯と画面の白い光を出さない）。押すたびに切り替わる
+    const fxNow = FX_MODES[st.settings.fx] ? st.settings.fx : 'normal';
+    ui.button(ctx, { x: 968, y: 9, w: 166, h: 42 }, `演出: ${FX_MODES[fxNow].name}`, () => { const order = ['normal', 'rich', 'calm']; st.settings.fx = order[(order.indexOf(fxNow) + 1) % 3]; game.save(); game.sfx('ok'); }, { size: 17, fill: fxNow === 'calm' ? '#3d3552' : fxNow === 'rich' ? '#7a4a8a' : '#5a4a80', id: '演出' });
 
     // 街で、IDKの名前をいつも頭の上に出すか（古いセーブには無い設定なので、true のときだけ「する」）
     const names = st.settings.townNames === true;

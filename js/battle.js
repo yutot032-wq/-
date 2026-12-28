@@ -6,6 +6,7 @@ import { IDK_BY_ID } from '../data/idk.js';
 import { ENEMY_BY_ID } from '../data/enemies.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { FIT } from '../data/fit.js';
+import { carStats } from './state.js';
 import { RULE_TYPES, RULE_KIND_NAMES, initRules } from './rules.js';
 import { SHORT, fill, quote } from '../data/text.js';
 
@@ -17,12 +18,16 @@ export class Battle {
   // party: 出撃できるIDK（state.unitDef の結果）/ items: [{id, count}] / car: { hp, cap, regen }
   // power: 敵の強さの補正（省略すると data/fit.js の値）
   // mods: その戦闘だけの条件（今日のうわさ）。regenMul=霊力の回復の倍率 / roleOnly=この役割しか出せない / fieldMax=場に出せる数 / enrageAfter=敵が強化されるまでの秒数
-  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = CONFIG.car.levels[0], rng = Math.random, power, headless = false, mods = {}, bossShiny = false, night = isNight() }) {
+  constructor({ mode = 'trial', stage, bossId = null, party, items = [], car = carStats(), rng = Math.random, power, headless = false, mods = {}, bossShiny = false, night = isNight() }) {
     this.night = night; // 夜（18時〜6時）か。二宮金次郎像の腕試しは、昼と夜で相手もルールも変わる（stage.night で上書き）
     if (mode === 'trial' && night && stage.night) stage = { ...stage, ...stage.night };
     this.bossShiny = bossShiny; // 腕試しの相手が色違い（見た目だけ。能力は同じ）
     this.mods = mods;
-    this.fieldMax = mods.fieldMax ?? R.fieldMax;
+    this.fieldMax = mods.fieldMax ?? car.fieldMax ?? R.fieldMax; // 場に同時にいられる味方（朧車の強化「乗りこみ」で増える）
+    this.enemyMax = Math.min(40, stage.enemyMax ?? R.enemyMax); // 場に同時にいられる敵
+    this.lantern = Math.min(CONFIG.lantern.max, car.lanterns || 0); // 灯っている提灯の数（その戦闘のあいだだけ）
+    this.lanternLit = 0; // この戦闘で、自分で灯した数（検証用）
+    this.fullTime = 0; // 場の上限に張りついていた秒数（検証用）
     this.enrageAfter = mods.enrageAfter ?? R.enrageAfter;
     this.headless = headless; // 画面なし（検証用）。演出を作らず、速く回す
     this.mode = mode;
@@ -79,8 +84,9 @@ export class Battle {
     this.nestName = this.trial ? stage.nestName : stage.fortName;
     this.car = this.makeBase('ally', L.carX, car.hp);
     this.nest = this.makeBase('enemy', L.nestX, Math.round(this.trial ? stage.nestHp * levelMul(stage.level) : stage.fortHp * this.scale));
+    this.spawnMul = this.trial ? R.trialSpawnMul : 1; // 腕試しは、手下の出る間隔をまとめて縮める
     this.spawnTimer = stage.spawn.firstDelay;
-    this.spawnInterval = stage.spawn.interval;
+    this.spawnInterval = stage.spawn.interval * this.spawnMul;
   }
 
   makeBase(side, x, hp) {
@@ -95,7 +101,7 @@ export class Battle {
       name: src.name, color: src.color, role: src.role, tags: src.tags || [], form: src.form || 1, shiny: !!src.shiny,
       large: (src.tags || []).includes('large'),
       x: side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset,
-      yOff: this.rng() * 18 - 9,
+      row: rowOf(src, extra), yOff: rowY(rowOf(src, extra), extra && extra.defId), // 奥行きの段（見た目だけ。種類ごとに決まった段を歩く）
       hp, maxHp: hp, atk: src.atk * (ab.atkMul || 1), interval: src.interval * (ab.intervalMul || 1),
       rangeKey: src.range,
       range: CONFIG.range[src.range] + this.rng() * 6,
@@ -118,6 +124,15 @@ export class Battle {
       { defId: def.id, isMinion: !def.color, human: !!def.color && !def.idkArt, soul: def.soul || 0, ...extra });
     if (this.enraged) this.enrageUnit(u);
     return u;
+  }
+
+  // ---- 見せ場の合図（追加仕様08 P5）。見た目だけで、画面なし（検証）では何もしない。乱数も、戦闘の数値も使わない ----
+  // 顔の帯: 第3・第4形態の固有能力が出たとき（出すかどうかは、画面の側で決める）
+  cutIn(u, what) { if (!this.headless) this.fx.push({ k: 'cut', what, id: u.defId, form: u.form, side: u.side, shiny: !!u.shiny, x: u.x, r: u.radius }); }
+  // 攻撃の絵: だれが、どこから、どこへ攻撃したか（絵は data/battleFx.js の表で、キャラごとに決まる）
+  atkFx(u, target, more) {
+    if (this.headless) return;
+    this.effects.push({ type: 'atk', by: u.defId, form: u.form, side: u.side, role: u.role, boss: u.isBoss, x: u.hidden ? target.x : u.x, x2: target.x, yo: u.yOff, yo2: target.yOff || 0, r: u.radius, r2: target.radius, fly: u.flying, fly2: !!target.flying, still: !!u.stationary, tails: u.tails, n: (u.fxN = (u.fxN || 0) + 1), step: -1, ...more, t: 0.45, max: 0.45 });
   }
 
   say(text, x = 640, y = L.groundY - 200, big = false) {
@@ -224,6 +239,7 @@ export class Battle {
       if (t.side === 'ally' && u.isBoss && this.trial) this.emit('onAllyAbducted', t);
     }
     if (n) this.say('ふわっ…', u.x, L.groundY - 170);
+    if (n) this.cutIn(u, 'abduct'); // 見た目だけ（P5）
     return n;
   }
   // 溜め技（漆黒ライオンの第4形態）: 前の地面にたたきつける。前方の広い範囲に大きなダメージ
@@ -235,6 +251,7 @@ export class Battle {
     u.ccChain = 0;
     this.effects.push({ type: 'shock', x: u.x + dir * c.radius * 0.5, r: c.radius * 0.55, t: 0.45, max: 0.45 });
     this.say('どごぉん！', u.x + dir * 60, L.groundY - 150);
+    this.cutIn(u, 'slam'); this.atkFx(u, { x: u.x + dir * c.radius * 0.5, radius: u.radius, yOff: u.yOff }, { slam: true, rad: c.radius * 0.55 }); // 見た目だけ（P5）
     for (const t of this.opponents(u)) {
       const gap = (t.x - u.x) * dir - (t.kind === 'base' ? t.radius : 0);
       if (gap < -40 || gap > c.radius) continue;
@@ -262,12 +279,28 @@ export class Battle {
       if (u.ab.energyRegenMul) mul = Math.max(mul, u.ab.energyRegenMul);
       if (u.stationary && u.ab.statue) statue = R.statueRegen;
     }
-    return mul * statue * (this.mods.regenMul ?? 1);
+    return mul * statue * (1 + CONFIG.lantern.regen * this.lantern) * (this.mods.regenMul ?? 1); // 提灯のぶんは足し算
   }
   get energyCap() {
     let add = 0;
     for (const u of this.units) if (u.alive && u.side === 'ally' && u.ab.energyCapAdd) add = Math.max(add, u.ab.energyCapAdd);
-    return this.carInfo.cap + add;
+    return this.carInfo.cap + add + CONFIG.lantern.cap * this.lantern;
+  }
+  // ================= 提灯 =================
+  // 次の1つを灯すのに要る霊力（もう灯せないなら null）
+  lanternCost() {
+    return this.lantern >= CONFIG.lantern.max ? null : CONFIG.lantern.cost[this.lantern];
+  }
+  // 霊力を払って、提灯を1つ灯す。その戦闘のあいだ、霊力の回復と上限が上がる
+  lightLantern() {
+    const cost = this.lanternCost();
+    if (cost == null || this.result || this.choice || this.energy < cost) return false;
+    this.energy -= cost;
+    this.lantern++;
+    this.lanternLit++;
+    this.sounds.push('ok');
+    if (!this.headless) this.say(`提灯 ${this.lantern}つめ`, L.carX + 40, L.groundY - 210);
+    return true;
   }
 
   // ================= ルール（腕試し） =================
@@ -289,6 +322,12 @@ export class Battle {
   }
   bossActive() {
     return !!(this.boss && this.boss.alive);
+  }
+  // 場にいる敵の数（ボスも数える）
+  enemyCount() {
+    let n = 0;
+    for (const u of this.units) if (u.alive && u.side === 'enemy') n++;
+    return n;
   }
   // 場にいる味方の数。組で出るIDK（小さいおじさん）は、1組で1体ぶんと数える
   allyCount(id) {
@@ -330,7 +369,7 @@ export class Battle {
     if (this.result || this.choice) return 'over';
     if ((this.cooldowns[id] || 0) > 0) return 'cooldown';
     const n = def.ability.squad ? 1 : def.ability.spawnCount || 1; // 組で出るIDKは、1組で1体ぶん
-    if (this.allyCount(id) + n > Math.max(Math.min(this.stage.sameMax ?? R.sameMax, def.ability.maxSame ?? 99), n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
+    if (this.allyCount(id) + n > Math.max(Math.min(this.stage.sameMax ?? R.sameMax, def.ability.maxSame ?? (def.ability.hidden ? 1 : 99)), n)) return 'same'; // 一度に3体出るIDKは、場に同じ仲間がいないときだけ出せる
     if (this.mods.roleOnly && def.role !== this.mods.roleOnly) return 'role';
     if (this.allyCount() + n > this.fieldMax) return 'full';
     if (this.energy < def.cost) return 'energy';
@@ -343,7 +382,7 @@ export class Battle {
     // 同じIDKを続けて出すと、再出撃までの時間が延びる（ほかのIDKを出すと元に戻る）
     this.streak = this.lastDeploy === id ? this.streak + 1 : 1;
     this.lastDeploy = id;
-    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
+    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * (this.carInfo.redeployMul ?? 1) * (1 + R.sameDelay * this.allyCount(id)) * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
     const n = def.ability.spawnCount || 1;
     const squad = def.ability.squad ? this.uid++ : 0;
     for (let i = 0; i < n; i++) {
@@ -504,7 +543,7 @@ export class Battle {
       const b = this.stage.boss;
       this.boss = this.makeUnit('enemy',
         { ...b, hp: b.hp * this.scale, atk: b.atk * this.scale, name: d.name + (this.bossShiny ? '★' : ''), shiny: this.bossShiny, color: d.color, role: d.role, tags: d.tags, ability: b.ability || {} },
-        { defId: this.bossId, isBoss: true, yOff: 0, stationary: !!b.stationary });
+        { defId: this.bossId, isBoss: true, stationary: !!b.stationary });
       if (b.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
       this.boss.baseAtk = this.boss.atk;
       this.bosses = [this.boss];
@@ -529,7 +568,7 @@ export class Battle {
         this.bossChoiceFx(this.boss, fx);
       }
     } else {
-      this.boss = this.makeEnemy(d, { isBoss: true, yOff: 0, summonT: d.summon ? d.summon.every * 0.6 : 0, stationary: !!d.stationary, takenMul: d.takenMul || 1, closeWeak: d.closeWeak || 1, baseAtk: d.atk * this.scale, phase: -1 });
+      this.boss = this.makeEnemy(d, { isBoss: true, summonT: d.summon ? d.summon.every * 0.6 : 0, stationary: !!d.stationary, takenMul: d.takenMul || 1, closeWeak: d.closeWeak || 1, baseAtk: d.atk * this.scale, phase: -1 });
       if (d.stationary) this.boss.x = L.nestX - CONFIG.stationaryBossOffset;
     }
     if (!this.trial) this.bosses = [this.boss];
@@ -585,6 +624,7 @@ export class Battle {
     if (this.result || this.choice) return;
 
     this.time += dt;
+    if (this.allyCount() >= this.fieldMax) this.fullTime += dt;
     this.energy = Math.min(this.energyCap, this.energy + this.carInfo.regen * this.regenMul * dt);
     for (const id in this.cooldowns) if (this.cooldowns[id] > 0) this.cooldowns[id] -= dt;
     for (const it of this.items) if (it.cd > 0) it.cd -= dt;
@@ -599,10 +639,11 @@ export class Battle {
     // ボスが喜んでいる間は、手下も出てこない
     if (this.nest.alive && !(this.boss && this.boss.stunKind === 'happy')) {
       this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0 && this.enemyCount() >= this.enemyMax) this.spawnTimer = 0.5; // 敵の側の上限: いっぱいのあいだは、新しい敵は出てこない
       if (this.spawnTimer <= 0) {
         this.spawnEnemy();
         const s = this.stage.spawn;
-        this.spawnInterval = Math.max(s.minInterval, this.spawnInterval * s.accel);
+        this.spawnInterval = Math.max(s.minInterval * this.spawnMul, this.spawnInterval * s.accel);
         this.spawnTimer = this.spawnInterval * (this.enraged ? R.enrageSpawnMul : 1);
       }
     }
@@ -713,6 +754,7 @@ export class Battle {
         u.hp = u.maxHp; // 回復の上限（毎秒3%）の例外。そのぶん素の体力を低くしてある
         u.cd = 0.5;
         this.say('立ち上がった！', u.x, L.groundY - 110);
+        this.cutIn(u, 'revive'); // 見た目だけ（P5）
         this.sounds.push('ok');
       }
       return;
@@ -1003,7 +1045,7 @@ export class Battle {
     }
     if (u.hidden) this.effects.push({ type: 'tentacle', x: target.x, t: 0.7, max: 0.7 }); // クラーケンの触手は、敵の足元から出る
     if (u.ab.remoteHand) this.effects.push({ type: 'hand', x: target.x, t: 0.45, max: 0.45 });
-    if (u.ab.projectile) this.effects.push({ type: 'ball', x: u.x, x2: target.x, t: 0.3, max: 0.3 });
+    if (u.ab.projectile) this.effects.push({ type: 'ball', by: u.defId, x: u.x, x2: target.x, t: 0.3, max: 0.3 });
     // 連続攻撃（妖怪っず）: 4発でひとまわり。1発目=ふつう / 2発目=確率で足止め / 3発目=確率で鈍足 / 4発目=強い攻撃
     const combo = u.ab.combo;
     const step = combo ? u.combo++ % 4 : -1;
@@ -1014,6 +1056,7 @@ export class Battle {
       if (!hits.includes(target)) hits.push(target);
       this.effects.push({ type: 'shock', x: target.x, r: big.radius, t: 0.35, max: 0.35 });
       this.say('ぽいっ', u.x, L.groundY - 110);
+      this.cutIn(u, 'bomb'); // 見た目だけ（P5）
     }
     // 超ダメージ: 確率で出る大きな一撃（first: true なら、連続攻撃の1発目だけ）
     const critOn = u.ab.crit && (!u.ab.crit.first || step === 0) && this.rng() < u.ab.crit.chance;
@@ -1049,7 +1092,7 @@ export class Battle {
       if (u.ab.poison) this.applyPoison(t, u, u.ab.poison);
       if (u.ab.knockback) this.knock(t, u.ab.knockback, dir);
       if (u.ab.stunOnHit) this.stun(t, u.ab.stunOnHit.duration, 'flinch');
-      if (u.ab.lift && u.liftsLeft > 0 && this.stun(t, u.ab.lift, 'lift')) u.liftsLeft--; // 触手が持ち上げる（1回の出撃で各触手1度だけ）
+      if (u.ab.lift && u.liftsLeft > 0 && this.stun(t, u.ab.lift, 'lift')) { u.liftsLeft--; this.cutIn(u, 'lift'); } // 触手が持ち上げる（1回の出撃で各触手1度だけ）
       if (freeze) this.stun(t, freeze.duration, 'freeze');
       if (step === 1 && this.rng() < combo.stunChance) this.stun(t, combo.stun, 'flinch');
       if (step === 2 && this.rng() < combo.slowChance) this.applySlow(t, combo.slow, combo.slowT);
@@ -1061,6 +1104,7 @@ export class Battle {
     if (critOn && u.ab.crit.heal) {
       for (const a of this.units) if (a.alive && a.side === u.side) this.heal(a, a.maxHp * u.ab.crit.heal);
       this.say('ツイてる！', u.x, L.groundY - 130);
+      this.cutIn(u, 'critheal'); // 見た目だけ（P5）
       this.stats.critHeals++;
     }
     // すっぱいの第4形態: ナイフで n 回攻撃するたびに、高速のパンチを hits 回たたき込む
@@ -1068,11 +1112,13 @@ export class Battle {
     if (fl && ++u.atkCount % fl.n === 0) {
       for (let k = 0; k < fl.hits && target.alive; k++) dealt += this.damage(target, u.atk * fl.mul, u);
       this.say('だだだだだっ！', u.x, L.groundY - 110);
+      this.cutIn(u, 'flurry'); // 見た目だけ（P5）
     }
     // まとめて吹き飛ばす（天狗）: 当たった相手のまわりの敵も、吹き飛ばす（ダメージは無い）
     if (u.ab.knockRadius && target.kind === 'unit') for (const t of this.opponents(u)) if (t.kind === 'unit' && t.alive && !hits.includes(t) && Math.abs(t.x - target.x) <= u.ab.knockRadius) this.knock(t, u.ab.knockback, dir);
     if (u.ab.rampUp) u.ramp = Math.min(u.ab.rampUp.max, u.ramp + u.ab.rampUp.per);
     if (u.ab.lifesteal && dealt > 0) this.heal(u, dealt * u.ab.lifesteal);
+    this.atkFx(u, target, { step, alt: alt ? !!spark : null, big: !!big, crit: !!critOn, behind, flurry: !!(fl && u.atkCount % fl.n === 0), full: !!(u.ab.tails && u.ab.tails.fullSplash && u.tails >= u.ab.tails.max), rad: u.ab.splashRadius || (big && big.radius) || u.ab.selfSplash || 0 }); // 見た目だけ（P5）
     this.sounds.push(`attack:${u.defId}:${u.form}`); // 攻撃音はキャラごと（data/audio.js の ATTACK_SE）
   }
 
@@ -1090,6 +1136,7 @@ export class Battle {
     u.atkAnim = 0.28;
     this.effects.push({ type: 'shock', x: near.x, r: d.radius || 50, t: 0.35, max: 0.35 });
     this.say('どーん！', near.x, L.groundY - 130);
+    this.cutIn(u, 'dive'); this.atkFx(u, near, { dive: true, rad: d.radius || 50 }); // 見た目だけ（P5）
     for (const t of hits) {
       if (d.stun && t.kind === 'unit') this.stun(t, d.stun, 'flinch');
       this.damage(t, u.atk * d.mul, u);
@@ -1106,6 +1153,7 @@ export class Battle {
     if (!near) return;
     const ls = u.ab.lastStrike;
     this.effects.push({ type: 'ball', x: u.x, x2: near.x, t: 0.3, max: 0.3 });
+    this.cutIn(u, 'last'); // 見た目だけ（P5）
     if (ls.both) {
       // 両方が出る: いちばん近い敵を足止め、その次に近い敵を吹き飛ばす（別々の敵に1体ずつ。敵が1体だけなら足止めだけ）
       let second = null;
@@ -1251,6 +1299,7 @@ export class Battle {
     if (!near) return;
     this.effects.push({ type: 'beam', x: u.x, x2: near.x, t: 0.4, max: 0.4 });
     this.say('びーっ！', u.x, L.groundY - 150);
+    this.cutIn(u, 'last'); // 見た目だけ（P5）
     this.critNow = true;
     this.damage(near, u.atk * (near.isBoss ? R.crit.bossMul : R.crit.mul), u);
     this.critNow = false;
@@ -1293,12 +1342,14 @@ export class Battle {
         t.x = t.side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset;
         t.stun = 0; t.stunKind = null; t.poisonT = 0; t.poisonDps = 0; t.leapCd = 2;
         this.say('トンネルへ…', t.x, L.groundY - 110);
+        this.cutIn(t, 'tunnel'); // 見た目だけ（P5）
         return dealt;
       }
       if (t.ab.secondWind && !t.windUsed) {
         t.windUsed = true;
         t.hp = Math.max(1, Math.round(t.maxHp * t.ab.secondWind));
         this.say('まだまだ！', t.x, L.groundY - 110);
+        this.cutIn(t, 'wind'); // 見た目だけ（P5）
         if (t.isBoss && this.trial) this.emit('onBossRevive');
         return dealt;
       }
@@ -1328,7 +1379,7 @@ export class Battle {
         this.killed[t.defId] = (this.killed[t.defId] || 0) + 1;
         // 倒した敵のぶんの霊力を、その場でもらう（ボスは対象外。霊力の上限と、1回の戦闘の合計の上限まで。「霊力増加」は掛けない）
         if (t.soul && !t.isBoss) {
-          const gain = Math.max(0, Math.min(t.soul, CONFIG.killEnergy.capPerBattle - this.killEnergy, this.energyCap - this.energy));
+          const gain = Math.max(0, Math.min(t.soul * (this.carInfo.rewardMul ?? 1), CONFIG.killEnergy.capPerBattle - this.killEnergy, this.energyCap - this.energy)); // 朧車の強化「ごほうび」で増える
           if (gain > 0) {
             this.energy += gain;
             this.killEnergy += gain;
@@ -1356,6 +1407,7 @@ export class Battle {
           for (const o of this.units) if (o.alive && o.side !== t.side && o.down <= 0 && Math.abs(o.x - t.x) <= t.ab.deathKnock.radius) this.knock(o, t.ab.deathKnock.knockback, t.side === 'ally' ? 1 : -1);
           this.effects.push({ type: 'shock', x: t.x, r: t.ab.deathKnock.radius, t: 0.35, max: 0.35 });
           this.say('ごごご…', t.x, L.groundY - 130);
+          this.cutIn(t, 'avalanche'); // 見た目だけ（P5）
         }
       }
     }
@@ -1363,6 +1415,19 @@ export class Battle {
   }
 }
 
+// 奥行きの段（0=いちばん奥 … 4=いちばん手前）。見た目だけで、計算には使わない。
+// ボスと大型はいちばん奥（手前のキャラで隠れないように）、遠距離は奥、火力はまんなか、速攻はその手前、壁はいちばん手前。飛ぶものは、段とは別に空に描く
+const ROW_BY_ROLE = { ranged: 1, power: 2, fast: 3, wall: 4 };
+function rowOf(src, extra) {
+  if ((extra && extra.isBoss) || (src.tags || []).includes('large') || src.size === 'huge') return 0;
+  return ROW_BY_ROLE[src.role] ?? 2;
+}
+// 段の中での足元の高さ（-9〜9。画面側が上下に広げて描く）。同じ段の違う種類は、少しだけ上下にずらす（同じ種類は同じ高さ）
+function rowY(row, id = '') {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 7;
+  return -9 + row * 4.5 + (h - 3) * 0.45;
+}
 const NONE = [];
 function clampX(x) {
   return Math.max(L.carX + 20, Math.min(L.nestX - 20, x));

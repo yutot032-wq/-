@@ -711,13 +711,33 @@ export const TINT = {
 };
 
 // 朧車（おぼろぐるま）。顔のついた牛車の妖怪。
-export function drawCar(ctx, x, groundY, t, scale = 1) {
+// up … 朧車の強化の合計（0〜70）。上げるほど、見た目が少しずつ立派になる（屋根の飾り → 提灯が増える → 金の縁と旗）。絵そのものは変えず、上にコードで描き足す
+export function drawCar(ctx, x, groundY, t, scale = 1, up = 0) {
   const img = getImage('assets/car/car.png');
   ctx.save();
   ctx.translate(x, groundY);
   ctx.scale(scale, scale);
   if (img) {
     ctx.drawImage(img, -90, -130, 180, 130);
+    if (up > 0) {
+      const ink = '#1d1826';
+      ctx.save();
+      ctx.translate(4, 24); // 絵の屋根の高さに合わせる
+      ctx.lineWidth = 2; ctx.strokeStyle = ink;
+      // 屋根の飾り（合計10から）と、金の縁（40から）
+      if (up >= 10) { ctx.fillStyle = up >= 40 ? '#ffd35c' : '#c0443a'; ctx.beginPath(); ctx.moveTo(-18, -128); ctx.lineTo(-10, -146); ctx.lineTo(-2, -128); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(-10, -148, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      if (up >= 40) { ctx.strokeStyle = '#ffd35c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-74, -122); ctx.lineTo(54, -122); ctx.stroke(); ctx.strokeStyle = ink; ctx.lineWidth = 2; }
+      // 提灯（合計5ごとに1つ、8つまで。屋根の下に並んで、ゆれる）
+      const n = Math.min(8, Math.floor(up / 5));
+      for (let i = 0; i < n; i++) {
+        const lx = -66 + i * 17, sw = Math.sin(t * 2 + i) * 1.5;
+        ctx.beginPath(); ctx.moveTo(lx, -112); ctx.lineTo(lx + sw, -104); ctx.stroke();
+        ctx.fillStyle = '#ffb84a'; ctx.beginPath(); ctx.ellipse(lx + sw, -97, 5, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      // 旗（合計55から）
+      if (up >= 55) { ctx.beginPath(); ctx.moveTo(50, -124); ctx.lineTo(50, -168); ctx.stroke(); ctx.fillStyle = '#c0443a'; ctx.beginPath(); ctx.moveTo(50, -168); ctx.lineTo(78 + Math.sin(t * 3) * 3, -160); ctx.lineTo(50, -150); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+    }
   } else {
     // 屋形
     ctx.fillStyle = '#3a3048';

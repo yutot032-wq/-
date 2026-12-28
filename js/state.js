@@ -25,7 +25,8 @@ export function newState() {
     humans: {}, // 人間の図鑑 id → 倒した数
     invasion: { cleared: {}, night: {}, ushi: {} }, // 落としたステージ（昼・深夜・丑三つ）
     story: {}, // 見た紙芝居
-    carLevel: 0, // 朧車の強化
+    carLevel: 0, // 前の作りの朧車の強化（0〜4）。いまは使わない（読みこむとき、car へ移す）
+    car: {}, // 朧車の強化 { 項目のid: 段階 }（data/config.js の carUp）
     rumors: null,
     rumorsNew: true,
     town: { nextUid: 1, bought: 0, cells: [] }, // bought = 霊玉で買った土地の回数
@@ -245,6 +246,8 @@ function normalize(data) {
   state.town.bought ??= 0;
   state.items = { ...(data.items || {}) };
   if (!data.toolbox) { state.news = [...(data.news || []), 'shops08']; } // 店の割り当てが変わったお知らせ（一度だけ）
+  // 以前のセーブ: 朧車の強化（1本・0〜4段階）を、新しい項目（霊力のわき・霊力のうつわ・車体）の段階へ移す。前より弱くならないよう、1段階を2段階ぶんにする
+  if (!data.car) { const lv = Math.max(0, Math.min(4, data.carLevel || 0)) * 2; state.car = lv ? { regen: lv, cap: lv, body: lv } : {}; }
   // 以前のセーブ: 人間のidを新しい名前に読み替える
   const HUMAN_IDS = { villager: 'murabito', dog: 'ryoken', hunter: 'ryoshi', riot: 'kidotai', reporter: 'kisha', scientist: 'kagakusha', soldier: 'heishi', robot: 'robo', boss_hunter: 'boss_ryoyukai', boss_police: 'boss_keisatsu', boss_lab: 'boss_kenkyu', boss_general: 'boss_shogun', boss_king: 'boss_ou' };
   state.humans = Object.fromEntries(Object.entries(state.humans || {}).map(([k, v]) => [HUMAN_IDS[k] || k, v]));
@@ -292,12 +295,40 @@ export function importCode(code) {
 }
 
 // ---- 朧車 ----
+// 朧車の強化（data/config.js の carUp）。state.car = { 項目のid: 段階 }。
+// carStats … 段階の組から、戦闘で使う数値をつくる（検証の道具も、これで朧車をつくる）
+export function carStats(car = {}) {
+  const v = {};
+  for (const it of CONFIG.carUp.items) v[it.id] = it.base + it.per * Math.max(0, Math.min(CONFIG.carUp.max, car[it.id] || 0));
+  return { hp: Math.round(v.body), cap: Math.round(v.cap), regen: Math.round(v.regen * 10) / 10, lanterns: Math.floor(v.lantern + 1e-9), fieldMax: Math.round(v.crew), rewardMul: v.reward, redeployMul: v.redeploy, levels: { ...car } };
+}
 export function carInfo(state) {
-  return CONFIG.car.levels[state.carLevel];
+  return carStats(state.car);
 }
-export function nextCar(state) {
-  return CONFIG.car.levels[state.carLevel + 1] || null;
+// その章までに上げられる段階（章ごとの上限）
+export function carCap(chapter) {
+  const c = CONFIG.carUp.chapterCap;
+  return c[Math.max(0, Math.min(c.length, chapter) - 1)];
 }
+// 1段階上げる。上げられない理由: 'max'（上限）/ 'chapter'（章が進むと上げられる）/ 'orbs'（霊玉が足りない）。上げられたら null
+export function carUpBlock(state, id, chapter) {
+  const lv = (state.car && state.car[id]) || 0;
+  if (lv >= CONFIG.carUp.max) return 'max';
+  if (lv >= carCap(chapter)) return 'chapter';
+  if (state.orbs < CONFIG.carUp.cost(lv)) return 'orbs';
+  return null;
+}
+export function carUpgrade(state, id, chapter) {
+  if (carUpBlock(state, id, chapter)) return false;
+  const lv = state.car[id] || 0;
+  state.orbs -= CONFIG.carUp.cost(lv);
+  state.car[id] = lv + 1;
+  return true;
+}
+// 強化の合計（見た目の立派さ・称号に使う）
+export const carTotal = (state) => CONFIG.carUp.items.reduce((s, it) => s + ((state.car && state.car[it.id]) || 0), 0);
+// 前の作りの名残（育成の画面が使っていた）。新しい強化は「朧車」の画面で行う
+export function nextCar() { return null; }
 
 // ---- IDK ----
 export function formDef(def, form) {

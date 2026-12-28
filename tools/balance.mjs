@@ -162,6 +162,21 @@ if (args.probe) {
   }
   process.exit(0);
 }
+// --part=i/k --json=ファイル [--n=120]: ステージと腕試しの補正だけを、k 個に分けたうちの i 番目だけ合わせて、ファイルに書き出して終わる。
+//   1戦が重くなった（敵も味方も増えた）ので、k 個の端末で並べて回し、tools/fitmerge.mjs でまとめる。IDKの強さ（FIT.idk）は変えない
+if (args.part) {
+  const [pi, pk] = String(args.part).split('/').map(Number);
+  const res = { stage: {}, trial: {} };
+  TARGETS.forEach((t, i) => {
+    if (i % pk !== pi) return;
+    const v = fitTarget(t, N);
+    setFit(t, v);
+    res[t.kind === 'trial' ? 'trial' : 'stage'][t.fitKey || t.id] = v;
+    console.log(`${t.name} 補正 ${v} 勝率 ${pct(winrate(t, N))}`);
+  });
+  fs.writeFileSync(args.json, JSON.stringify(res));
+  process.exit(0);
+}
 // --solo: 1体だけで勝てる編成だけを調べて終わる（数値を直すときの手早い確認用）
 if (args.solo) {
   const list = soloList(Number(args.n || 8));

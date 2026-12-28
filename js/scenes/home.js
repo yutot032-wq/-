@@ -4,7 +4,7 @@ import { CONFIG } from '../../data/config.js';
 import { IDK_BY_ID } from '../../data/idk.js';
 import { CHAPTERS } from '../../data/stages.js';
 import { IDK_LINES, SOON, TUTORIAL } from '../../data/text.js';
-import { TIME_NAMES, formCheck, idkName, ownedIds, timeOfDay } from '../state.js';
+import { TIME_NAMES, formCheck, idkName, ownedIds, timeOfDay, carTotal } from '../state.js';
 import { pendingStock, tickTown } from '../townLogic.js';
 import { allCleared, currentChapter, ensureRumors, nextStep } from '../progress.js';
 import { TINT, drawBadge, drawCar, drawIdk, drawSky, panel, text, wrapText } from '../draw.js';
@@ -92,7 +92,7 @@ export class HomeScene {
     // ---- 朧車と、編成の仲間たち（先頭をタップすると話す）----
     const shadow = (x, y, w) => { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.22, 0, 0, Math.PI * 2); ctx.fill(); };
     shadow(230, GROUND + 44, 120);
-    drawCar(ctx, 230, GROUND + 40, t, 1.3);
+    drawCar(ctx, 230, GROUND + 40, t, 1.3, carTotal(this.game.state));
     const party = st.party.filter((id) => id && st.idk[id]);
     const leadId = party[0];
     const lx = 400;
@@ -174,12 +174,13 @@ export class HomeScene {
       ['編成', 'formation', false, '出す仲間'],
       ['育成', 'training', canForm, '強くする'],
       ['図鑑', 'zukan', false, '記録'],
+      ['朧車', 'car', false, '強化する'],
     ];
     small.forEach(([label, scene, badge, sub], i) => {
-      const r = { x: bx + (i % 2) * 215, y: 300 + Math.floor(i / 2) * 94, w: 205, h: 84 };
+      const r = { x: bx + (i % 2) * 215, y: 296 + Math.floor(i / 2) * 82, w: 205, h: 74 };
       this.fancy(ctx, r, label, sub, ['#6a58a0', '#352a5a'], () => game.go(scene, { returnTo: 'home' }), { size: 28, badge, enabled: game.hasScene(scene) });
     });
-    ui.button(ctx, { x: bx + 215, y: 490, w: 205, h: 54 }, '設定', () => game.go('settings'), { size: 22, fill: 'rgba(40,32,62,0.85)' });
+    ui.button(ctx, { x: bx + 215, y: 548, w: 205, h: 50 }, '設定', () => game.go('settings'), { size: 22, fill: 'rgba(40,32,62,0.85)' });
 
     // つぎにやること（1行だけ。タップすると、その画面へ行く）
     const hint = { x: 20, y: 640, w: 790, h: 64 };

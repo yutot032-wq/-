@@ -10,10 +10,14 @@ import { dailyStage } from '../daily.js';
 import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
-import { carInfo, unitDef, zukanEntry } from '../state.js';
+import { carInfo, carTotal, unitDef, zukanEntry } from '../state.js';
 import { ENEMY_BY_ID } from '../../data/enemies.js';
 import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawShadow, getImage, panel, rr, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui } from '../ui.js';
+// 攻撃の動きと演出（追加仕様08 P5）: 攻撃の絵・見せ場は js/battleFx.js、姿勢は js/battleMotion.js。どちらも見た目だけ
+import { Show, beginEffects, drawCritNum, drawEffect, drawTelegraphs } from '../battleFx.js';
+import { pose } from '../battleMotion.js';
+import { SHOW } from '../../data/battleFx.js';
 
 const H = CONFIG.screen.h;
 const L = CONFIG.lane;
@@ -44,7 +48,11 @@ const SLOT = { x: 216, y: 534, w: 204, h: 86, gap: 8 };
 const slotRect = (col, row) => ({ x: SLOT.x + col * (SLOT.w + SLOT.gap), y: SLOT.y + row * (SLOT.h + SLOT.gap), w: SLOT.w, h: SLOT.h });
 const KIND_COLORS = { weak: '#9fe0ff', taboo: '#ff9a8a', manner: '#ffd35c' };
 const STUN_MARKS = { sleep: 'Zzz…', dream: 'Zzz…', happy: '♪', distract: '夢中', flinch: 'ひるみ', wrap: '', freeze: 'カチコチ' };
-const BLOCK_TEXT = { same: `場に${R.sameMax}体まで`, full: '場がいっぱい', role: '今日は出せない' };
+const BLOCK_TEXT = { same: '場に1体まで', full: 'いっぱい', role: '今日は出せない' };
+const WORLD_W = L.worldW; // 戦場ぜんたいの横幅（画面には、このうちの一部が映る。左右に動かせて、拡大縮小もできる）
+const ZOOM_MAX = 1.3;
+const CAM_BTN = { x: 1096, y: 62, w: 176, h: 34 };
+const LANTERN_BTN = { x: 8, y: 640, w: 196, h: 72 };
 // 背景の色（画像 assets/bg/{id}.png が無いとき）: [空の上, 空の下, 地面]
 const BG = {
   trial: ['#1b1530', '#b0604f', '#2f2a3d'],
@@ -81,6 +89,8 @@ export class BattleScene {
     // 手触りの演出の持ちもの
     this.light = st.settings.quality3d === 'light';
     this.shakeOn = st.settings.shake !== false; // 設定の「画面の揺れ」
+    this.show = new Show({ mode: st.settings.fx, light: this.light }); // 見せ場（P5）: 白い光・顔の帯・ボスの登場・まとめて倒した。設定の「演出」で強さが変わる
+    this.poseOpt = { sway: false, cheer: -1, air: false, light: this.light }; // 姿勢を決めるときの指定（使い回す）
     this.parts = []; // 粒（霊玉・かけら）
     this.nums = []; // 飛ぶ数字
     this.freeze = 0; // 動きを止めている残り秒数
@@ -97,6 +107,10 @@ export class BattleScene {
     this.tip = st.battleTip ? null : 0; // 最初の戦闘だけ、出撃ボタンと霊力の説明を出す（その間は止まる）
     this.t = 0;
     this.resultDelay = 0;
+    // 戦場のカメラ: cx=画面のまんなかに映る戦場の位置 / zoom=拡大率 / mode: front=前線を自動で追う・all=全体を見る・free=自分で動かした（しばらく触らないと、前線を追うのに戻る）
+    this.draggable = true;
+    this.cam = { cx: 0, zoom: 1, mode: 'front', idle: 0 };
+    this.clampCam();
     // 台詞の帯（画面の上のほうに短く出る。戦闘は止めない）: 腕試しの相手の「登場」、問いかけへの返事、人間のボスの登場・敗北
     this.speech = null; // { id, name, color, human, text, t }
     this.bossSeen = false;
@@ -133,10 +147,41 @@ export class BattleScene {
     }
   }
 
+  // ---- カメラ ----
+  minZoom() { return Math.min(1, FULL.w / WORLD_W); }
+  clampCam() {
+    const c = this.cam;
+    c.zoom = Math.max(this.minZoom(), Math.min(ZOOM_MAX, c.zoom));
+    const half = FULL.w / 2 / c.zoom;
+    const off = (W / 2 - (FULL.x + FULL.w / 2)) / c.zoom; // 中身のまんなかと、画面のまんなかのずれ（横に広い画面）
+    c.cx = half * 2 >= WORLD_W ? WORLD_W / 2 + off : Math.max(half + off, Math.min(WORLD_W - half + off, c.cx));
+  }
+  sx(x) { return W / 2 + (x - this.cam.cx) * this.cam.zoom; } // 戦場の位置 → 画面の位置
+  // 前線（いちばん前の仲間と、いちばん手前の敵のあいだ）を追う
+  followCam(dt) {
+    const c = this.cam;
+    const b = this.battle;
+    if (this.show.intro && b.boss) { c.zoom += (1 - c.zoom) * Math.min(1, dt * 6); c.cx += (b.boss.x - 160 - c.cx) * Math.min(1, dt * 6); this.clampCam(); return; } // ボスの登場（P5）: そのあいだは、ボスを映す
+    if (c.mode === 'free' && (c.idle += dt) > 6) c.mode = 'front';
+    if (c.mode === 'all') { c.zoom += (this.minZoom() - c.zoom) * Math.min(1, dt * 6); this.clampCam(); return; }
+    if (c.mode !== 'front') return;
+    let ally = b.car.x, foe = b.nest.x;
+    for (const u of b.units) { if (!u.alive || u.hidden) continue; if (u.side === 'ally') { if (u.x > ally) ally = u.x; } else if (u.x < foe) foe = u.x; }
+    const want = Math.min(ally + 260, Math.max(ally, foe - 200)); // 仲間の先頭と、その先の敵が入る所
+    c.zoom += (1 - c.zoom) * Math.min(1, dt * 6);
+    c.cx += (want - c.cx) * Math.min(1, dt * 2.2);
+    this.clampCam();
+  }
+  onDrag(dx) { const c = this.cam; if (this.battle.result) return; c.cx -= dx / c.zoom; c.mode = 'free'; c.idle = 0; this.clampCam(); }
+  onZoom(f, x) { const c = this.cam; if (this.battle.result) return; const wx = c.cx + (x - W / 2) / c.zoom; c.zoom *= f; this.clampCam(); c.cx = wx - (x - W / 2) / c.zoom; c.mode = 'free'; c.idle = 0; this.clampCam(); }
   update(dt) {
     this.t += dt;
+    this.followCam(dt);
     if (this.paused || this.tip != null) return;
     const b = this.battle;
+    // 見せ場（P5）の時計を進める。ボスの登場のあいだは、戦闘を止める（時間で必ず終わる。倍速なら短い。タップで飛ばせる）
+    this.show.update(dt, this.speed);
+    if (this.show.blocking()) return;
     // 強い一撃・撃破の直後は、ごく短く全体の動きを止める
     if (this.freeze > 0) { this.freeze -= dt; return; }
     if (this.freezeGap > 0) this.freezeGap -= dt;
@@ -154,6 +199,7 @@ export class BattleScene {
     if (!this.bossSeen && b.bossSpawned) {
       this.bossSeen = true;
       if (b.time > 0.5) this.shake = Math.max(this.shake, 7); // ボスの登場で、小さく揺れる
+      if (b.time > 0.5 && !b.trial && b.boss && !b.result) this.show.startIntro(b.bossDef, true); // ボスの登場（P5）: 暗くなり、名前の帯が出て、歩いて入ってくる
       if (!b.trial) this.speak(b.bossDef, BOSS_LINES[b.bossDef.id]?.enter, true);
     }
     if (this.bossSeen && !this.bossGone && b.boss && !b.boss.alive) {
@@ -174,13 +220,17 @@ export class BattleScene {
     const maxParts = this.light ? FEEL.partsLight : FEEL.parts;
     const maxNums = this.light ? FEEL.numsLight : FEEL.nums;
     let stop = false;
-    for (const e of b.fx.splice(0)) {
-      const er = e.r * (e.base ? BS : VS); // 見た目の大きさ
+    let multiN = 0, multiX = 0, multiY = 0; // まとめて倒した数（P5）
+    const part0 = this.parts.length;
+    for (const e0 of b.fx.splice(0)) {
+      if (e0.k === 'cut') { this.show.cut(e0); continue; } // 顔の帯（P5）
+      const e = { ...e0, x: this.sx(e0.x) }; // 粒と数字は、画面の位置で動かす（カメラの外で描く）
+      const er = e.r * (e.base ? BS : VS) * this.cam.zoom; // 見た目の大きさ
       const top = L.groundY - er * 2 - 10;
       if (e.k === 'dmg') {
         if (this.nums.length >= maxNums) this.nums.shift();
         this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: e.crit ? 1.0 : 0.6, big: e.strong || e.heavy, crit: e.crit, ally: e.side === 'ally', poison: e.poison });
-        if (e.crit) { stop = true; this.shake = Math.max(this.shake, 4); } // 超ダメージ: 大きな数字と、小さな揺れ
+        if (e.crit) { stop = true; this.shake = Math.max(this.shake, 4); if (this.show.crit()) this.game.sfx(SHOW.critSe); } // 超ダメージ: 大きな数字と、小さな揺れ。画面が一瞬白くなり、音も変わる（P5）
         if (e.strong) stop = true;
         if (e.heavy) this.shake = Math.max(this.shake, e.base ? 4 : 5); // 大型の攻撃で、小さく揺れる
       } else if (e.k === 'soul') {
@@ -195,6 +245,7 @@ export class BattleScene {
         }
       } else if (e.k === 'kill') {
         if (!e.base) stop = true;
+        if (e.side === 'enemy' && !e.base) { multiN++; multiX += e.x; multiY = Math.min(multiY || top, top); }
         // はじけるかけら
         const bits = this.light ? 4 : 8;
         for (let i = 0; i < bits && this.parts.length < maxParts; i++) {
@@ -212,6 +263,12 @@ export class BattleScene {
           }
         }
       }
+    }
+    // まとめて倒した（P5）: 小さく「3体まとめて！」と出し、もらえる霊力の粒を、ひとかたまりにして飛ばす
+    if (multiN >= SHOW.multi) {
+      const mx = multiX / multiN;
+      this.show.multiKill(multiN, Math.max(FULL.x + 120, Math.min(FULL.x + FULL.w - 120, mx)), Math.max(150, multiY - 34));
+      for (let i = part0; i < this.parts.length; i++) { const p = this.parts[i]; if (p.soul) { p.hold = 0.34; p.vx = (mx - p.x) * 3; p.vy = -150; p.r += 1; } }
     }
     if (stop && this.freezeGap <= 0) {
       this.freeze = FEEL.hitStop / this.speed;
@@ -255,14 +312,14 @@ export class BattleScene {
   collapse() {
     const b = this.battle;
     const win = b.result === 'win';
-    const x = win ? b.nest.x : b.car.x;
+    const x = this.sx(win ? b.nest.x : b.car.x);
     if (b.retreated) return;
     this.shake = Math.max(this.shake, 11);
-    const n = this.light ? 10 : 22;
+    const n = this.light ? 12 : this.show.mode === 'rich' ? 44 : 34; // 破片が飛ぶ（P5 で増やした）
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
       const v = 160 + Math.random() * 260;
-      this.parts.push({ kind: 'bit', x: x + (Math.random() - 0.5) * 80, y: L.groundY - 40 - Math.random() * 90, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.9, max: 0.9, r: 4 + Math.random() * 6, color: win ? '#8a8494' : '#7a5a48' });
+      this.parts.push({ kind: 'bit', x: x + (Math.random() - 0.5) * 80, y: L.groundY - 40 - Math.random() * 90, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.9, max: 0.9, r: 4 + Math.random() * (i % 3 ? 6 : 14), color: win ? (i % 4 ? '#8a8494' : '#5a5560') : (i % 4 ? '#7a5a48' : '#e8c23a') });
     }
   }
 
@@ -302,18 +359,27 @@ export class BattleScene {
     const sh = this.shakeOn && this.shake > 0.4 ? this.shake : 0;
     ctx.save();
     if (sh) ctx.translate((Math.random() - 0.5) * 2 * sh, (Math.random() - 0.5) * 2 * sh);
+    // 戦場はカメラごしに描く（地面の高さを軸に拡大縮小する）
+    ctx.beginPath(); ctx.rect(FULL.x, 0, FULL.w, PANEL_Y); ctx.clip();
+    ctx.translate(W / 2, L.groundY);
+    ctx.scale(this.cam.zoom, this.cam.zoom);
+    ctx.translate(-this.cam.cx, -L.groundY);
     this.drawBackground(ctx);
     this.drawBases(ctx);
     if (b.order === 'hold') this.drawHoldLine(ctx);
+    drawTelegraphs(ctx, b, this.t); // 範囲攻撃の前ぶれ（P5）: 当たる直前に、地面に範囲を薄く示す
     this.drawUnits(ctx);
     this.drawEffects(ctx);
     ctx.restore();
+    this.show.drawFlash(ctx, PANEL_Y); // 超ダメージの白い光（P5）
     this.drawTopBar(ctx);
     this.drawFeel(ctx);
     if (b.trial) this.drawRules(ctx);
     this.drawPanel(ctx);
     if (this.speech && !b.choice && this.tip == null) this.drawSpeech(ctx);
     this.drawOverlay(ctx);
+    // 見せ場（P5）: 「3体まとめて！」・顔の帯・ボスの登場。説明や一時停止が出ているあいだは出さない
+    if (this.tip == null && !this.paused && !b.choice) this.show.drawHud(ctx, { bossX: b.boss ? this.sx(b.boss.x) : null, bossY: L.groundY - 70 * this.cam.zoom, ui, h: PANEL_Y });
   }
 
   // 粒と、飛ぶ数字（戦場とボタンの上に重ねる。霊玉の粒は、上の帯の所持数まで飛ぶ）
@@ -334,7 +400,7 @@ export class BattleScene {
     for (const n of this.nums) {
       if (n.soul) { text(ctx, `＋${n.n}`, n.x, n.y, { size: 13, align: 'center', color: '#b9a8ff', outline: true, alpha: Math.min(1, n.t / 0.3) }); continue; } // 倒してもらった霊力（小さく）
       const a = Math.min(1, n.t / 0.25);
-      if (n.crit) { const cp = n.t > 0.8 ? 1 + (n.t - 0.8) * 3 : 1; text(ctx, `${n.n}!`, n.x, n.y - 8, { size: Math.round(34 * cp), align: 'center', color: '#ff7a3a', outline: true, alpha: a }); continue; } // 超ダメージは、大きな数字
+      if (n.crit) { drawCritNum(ctx, n); continue; } // 超ダメージは、大きな数字と「！」（P5: js/battleFx.js）
       const pop = n.t > 0.5 ? 1 + (n.t - 0.5) * 4 : 1; // 出た瞬間だけ少し大きい
       text(ctx, `${n.n}`, n.x, n.y, { size: Math.round((n.big ? 20 : 14) * pop), align: 'center', color: n.poison ? '#c08af0' : n.ally ? '#ff9a8a' : n.big ? '#ffd35c' : '#fff6d8', outline: true, alpha: a }); // 毒のダメージは紫
     }
@@ -357,15 +423,13 @@ export class BattleScene {
     const key = this.mode === 'trial' ? this.bossId : this.stage.bg;
     const bg = getImage(`assets/bg/${key}.png`);
     if (bg) {
-      ctx.drawImage(bg, 0, 0, W, PANEL_Y);
-      // 横に広い画面では、戦場は中央のまま、背景だけを左右へ延ばす（絵を裏返してつなぐと、つなぎ目が目立たない）
-      const pad = -FULL.x;
-      if (pad > 0) {
-        const sw = Math.min(bg.width, (pad / W) * bg.width);
+      // 戦場は画面より横に長いので、絵を裏返しながら横につなぐ（つなぎ目が目立たない）
+      const bw = 1280;
+      const from = this.cam.cx - (W / 2 - FULL.x) / this.cam.zoom, to = from + FULL.w / this.cam.zoom;
+      for (let k = Math.floor(from / bw); k * bw < to; k++) {
         ctx.save();
-        ctx.scale(-1, 1);
-        ctx.drawImage(bg, 0, 0, sw, bg.height, 0, 0, pad, PANEL_Y); // 左側（左端を裏返す）
-        ctx.drawImage(bg, bg.width - sw, 0, sw, bg.height, -W - pad, 0, pad, PANEL_Y); // 右側（右端を裏返す）
+        if (k % 2) { ctx.translate((k + 1) * bw, 0); ctx.scale(-1, 1); } else ctx.translate(k * bw, 0);
+        ctx.drawImage(bg, 0, 0, bw + 1, PANEL_Y);
         ctx.restore();
       }
       return;
@@ -375,7 +439,7 @@ export class BattleScene {
     g.addColorStop(0, c[0]);
     g.addColorStop(1, c[1]);
     ctx.fillStyle = g;
-    ctx.fillRect(FULL.x, 0, FULL.w, L.groundY);
+    ctx.fillRect(-WORLD_W, 0, WORLD_W * 3, L.groundY);
     ctx.fillStyle = '#f4efe6';
     for (const s of this.stars) {
       ctx.globalAlpha = 0.3 + 0.25 * Math.sin(this.t * 1.5 + s.x);
@@ -410,7 +474,7 @@ export class BattleScene {
     ctx.translate(car.x, cy); ctx.scale(BS, BS); ctx.translate(-car.x, -cy); // 朧車を、キャラとつり合う大きさに（足元は地面のまま）
     ctx.save();
     if (carDown) { ctx.translate(car.x, cy); ctx.rotate(-fall * 0.22); ctx.translate(-car.x, -cy + fall * 26); ctx.globalAlpha = 1 - fall * 0.5; }
-    drawCar(ctx, car.x + (car.hitFlash > 0 || (carDown && !fall) ? Math.sin(this.t * 90) * 3 : 0), cy, this.t);
+    drawCar(ctx, car.x + (car.hitFlash > 0 || (carDown && !fall) ? Math.sin(this.t * 90) * 3 : 0), cy, this.t, 1, carTotal(this.game.state));
     ctx.restore();
     drawBar(ctx, car.x - 70, cy - 172, 140, 10, car.hp / car.maxHp, '#6fd08c');
     text(ctx, `朧車 ${Math.ceil(car.hp)}`, car.x, cy - 186, { size: 16, align: 'center', outline: true });
@@ -522,17 +586,64 @@ export class BattleScene {
 
   drawUnits(ctx) {
     const b = this.battle;
-    // 足元の高さの順に描く（手前＝下にいるものを、後から描く）
-    const units = [...b.units].sort((a, b2) => a.yOff - b2.yOff);
     for (const w of b.webs) this.drawWeb(ctx, w);
-    for (const u of units) {
+    // 前線の位置（体力の棒は、前線の近くにいるものだけに出す）
+    let allyFront = b.car.x, foeFront = b.nest.x;
+    for (const u of b.units) { if (!u.alive || u.hidden) continue; if (u.side === 'ally') { if (u.x > allyFront) allyFront = u.x; } else if (u.x < foeFront) foeFront = u.x; }
+    // 同じ種類が同じ場所に重なったら、まとめて1体に描いて「×6」と数を出す
+    const groups = [];
+    const seen = new Map();
+    for (const u of b.units) {
+      if (!u.alive) continue;
+      const lone = u.isBoss || u.hidden || u.crowd || u.down > 0 || u.charging || u.stun > 0; // ボス・組・倒れている・止められているものは、まとめない
+      const key = lone ? null : `${u.side}:${u.defId}:${u.form}:${u.mimic ? u.mimic.id : ''}:${u.flying ? 1 : 0}:${Math.round(u.x / 16)}`;
+      const g = key && seen.get(key);
+      if (g) { g.n++; if (u.hp / u.maxHp < g.u.hp / g.u.maxHp) g.u = u; continue; } // 体力の棒は、いちばん減っているものを出す
+      const ng = { u, n: 1, alpha: 1, faces: null };
+      if (key) seen.set(key, ng);
+      groups.push(ng);
+    }
+    // 奥の段から描く（手前＝下にいるものを、後から描く）
+    groups.sort((a, c) => a.u.yOff - c.u.yOff);
+    // 違う種類が重なって隠れるとき: 手前のキャラを少し透かし、隠れている種類の小さな顔を、その場所の上に並べる
+    for (let i = 0; i < groups.length; i++) {
+      const a = groups[i].u;
+      if (a.hidden || a.flying) continue;
+      for (let j = i + 1; j < groups.length; j++) {
+        const f = groups[j].u;
+        if (f.hidden || f.flying || f.yOff - a.yOff < 2) continue;
+        const dx = Math.abs(f.x - a.x);
+        const reach = (f.radius * (f.isBoss ? 1.25 : 1) + a.radius * 0.4) * VS * 0.8;
+        if (dx > reach) continue;
+        groups[j].alpha = Math.min(groups[j].alpha, 0.62);
+        if (dx < reach * 0.45 && a.radius <= f.radius && !a.isBoss) (groups[j].faces ||= []).push(a);
+      }
+    }
+    for (const g of groups) {
+      const u = g.u;
+      u._bar = u.isBoss || (u.side === 'ally' ? u.x > allyFront - 240 : u.x < foeFront + 240);
+      const vs = VS * (0.92 + 0.04 * (u.row ?? 2)); // 手前の段ほど、少し大きく描く
       // 見た目だけ大きくする: 足元（地面の上の点）を軸に、まるごと拡大する。計算上の位置や大きさ（u.x・u.radius）は変えない
       ctx.save();
+      if (g.alpha < 1) ctx.globalAlpha = g.alpha;
       ctx.translate(u.x, L.groundY + rowOf(u));
-      ctx.scale(VS, VS);
+      ctx.scale(vs, vs);
       ctx.translate(-u.x, -(L.groundY + u.yOff));
       this.drawUnit(ctx, b, u);
       ctx.restore();
+      const topY = L.groundY + rowOf(u) - u.radius * 2 * vs * (u.isBoss ? 1.25 : 1) - (u.flying ? CONFIG.flyHeight * vs : 0) - 26;
+      if (g.n > 1) text(ctx, `×${g.n}`, u.x + u.radius * 0.6, topY + 6, { size: 17, align: 'center', color: u.side === 'ally' ? '#fff6d8' : '#ffd0c8', outline: true });
+      if (g.faces) {
+        const uniq = [...new Map(g.faces.map((f) => [f.side + f.defId, f])).values()].slice(0, 4);
+        uniq.forEach((f, k) => {
+          const fx = u.x - (uniq.length - 1) * 11 + k * 22, fy = topY - 14;
+          ctx.fillStyle = f.side === 'ally' ? 'rgba(20,40,60,0.85)' : 'rgba(60,20,30,0.85)'; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(fx, fy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          if (f.human) drawHuman(ctx, { id: f.defId, name: f.name, color: f.color, x: fx, y: fy - 9, r: 8, facing: -1 });
+          else if (!f.isMinion) drawIdk(ctx, { id: f.mimic ? f.mimic.id : f.defId, form: f.form, shiny: f.shiny, name: f.name, color: f.color, x: fx, y: fy, r: 8, facing: f.side === 'ally' ? 1 : -1 });
+          else { ctx.fillStyle = '#2b2438'; ctx.beginPath(); ctx.arc(fx, fy, 6, 0, Math.PI * 2); ctx.fill(); }
+        });
+      }
     }
   }
   // 土蜘蛛の巣（地面に張った糸。コードで描く）
@@ -568,8 +679,12 @@ export class BattleScene {
       const sway = !!(fdef && fdef.sway); // 逆立ちで歩く天邪鬼（第3・第4形態）は、歩くときの揺れが左右
       let y = L.groundY + u.yOff - u.radius;
       if (u.flying) y -= CONFIG.flyHeight + Math.sin(this.t * 3 + u.uid) * 6;
-      else if (!u.human && IDK_BY_ID[u.defId]?.float && !(u.down > 0)) y -= Math.sin(this.t * 3 + u.uid) * 4; // 浮いているIDKは、ふわふわ上下する
-      else if (u.moving && !sway) y -= Math.abs(Math.sin(u.age * 9)) * 4; // 歩行時の上下の揺れ
+      // 歩くときの揺れ・攻撃の動き・のけぞり・喜ぶ動きは、姿勢としてまとめて決める（P5: js/battleMotion.js。歩き方は種類ごと）
+      const po = this.poseOpt;
+      po.sway = sway; po.air = !!u.flying; po.cheer = b.result === 'win' && u.side === 'ally' && this.endT > FEEL.endSlow ? this.endT - FEEL.endSlow : -1;
+      const ps = pose(u, this.t, facing, po);
+      const psRot = ps.rot, psSpin = ps.spin, psDx = ps.dx + (u.isBoss && u === b.boss ? this.show.introShift() : 0); // ボスの登場のあいだは、歩いて入ってくる
+      y += ps.dy;
       // 第4形態（存在進化）: 足元に金色の輪を1つ
       if (u.form >= 4 && u.side === 'ally') {
         const gy = L.groundY + u.yOff;
@@ -590,8 +705,8 @@ export class BattleScene {
       const atkP = Math.max(0, u.atkAnim) / 0.28;
       if (u.ab.hop && atkP > 0) y -= Math.sin(atkP * Math.PI) * 46;
       // 手触り: つぶれ・伸び（足もとを軸に）と、位置のずれ。どれも見た目だけ
-      let sx = 1;
-      let sy = 1;
+      let sx = ps.sx;
+      let sy = ps.sy;
       let ox = sway && u.moving ? Math.sin(u.age * 9) * 5 : 0;
       if (u.crowd) ox -= (u.crowd[0] - (u.crowd[1] - 1) / 2) * 9 * facing; // 小さいおじさんは、同じ所に重ならないよう少しずつずらして描く
       const hit = Math.max(0, u.hitFlash) / 0.2; // 命中: 少しつぶれて戻る
@@ -608,8 +723,7 @@ export class BattleScene {
         if (p > 0.3) { sx *= 1.22; sy *= 0.82; y -= Math.sin(((1 - p) / 0.7) * Math.PI) * 18; }
         else { sy *= 1 - 0.24 * (p / 0.3); sx *= 1 + 0.18 * (p / 0.3); }
       }
-      // 勝利: 仲間が全員、小さく跳ねる
-      if (b.result === 'win' && u.side === 'ally' && this.endT > FEEL.endSlow) y -= Math.abs(Math.sin((this.endT - FEEL.endSlow) * 7 + u.uid)) * 14;
+      // 勝利: 仲間が全員、跳ねて喜ぶ（姿勢の中で決めている）
 
       if (u.state === 'submerged') {
         ctx.strokeStyle = 'rgba(160,220,255,0.8)';
@@ -698,9 +812,10 @@ export class BattleScene {
       }
 
       ctx.save();
-      ctx.translate(u.x + ox + facing * atkP * 8, y);
-      ctx.rotate(facing * atkP * 0.28); // 攻撃時の前傾
-      if (sx !== 1 || sy !== 1) { ctx.translate(0, u.radius); ctx.scale(sx, sy); ctx.translate(0, -u.radius); }
+      ctx.translate(u.x + ox + psDx, y);
+      // 姿勢（P5）: 足もとを軸に、傾いて伸び縮みする（ため → 一気に出る → 当たる → もどる）。転がる歩き方は、体のまんなかを軸に回る
+      if (psRot || sx !== 1 || sy !== 1) { ctx.translate(0, u.radius); if (psRot) ctx.rotate(psRot); ctx.scale(sx, sy); ctx.translate(0, -u.radius); }
+      if (psSpin) ctx.rotate(psSpin);
       const flash = hit * 0.85; // 命中の一瞬、白く光る
       if (u.stunKind === 'sleep' || u.stunKind === 'dream') ctx.scale(1 + Math.sin(this.t * 2) * 0.04, 1 - Math.sin(this.t * 2) * 0.04); // 睡眠時の伸縮
       if (u.dashing && u.moving) {
@@ -742,7 +857,7 @@ export class BattleScene {
       const top = y - u.radius * big - 12;
       // 役割のしるし（色とアイコン）
       if (u.role) drawRole(ctx, u.role, u.x - u.radius - 2, top + 2, 6);
-      if (u.hp < u.maxHp || u.isBoss) {
+      if ((u.hp < u.maxHp || u.isBoss) && u._bar !== false) { // 体力の棒は、前線にいるものだけ
         drawBar(ctx, u.x - u.radius + 8, top, u.radius * 2 - 8, 5, u.hp / u.maxHp, u.side === 'ally' ? '#6fd08c' : '#e0607e');
       }
       if (u.ramp > 0) text(ctx, `炎+${Math.round(u.ramp * 100)}%`, u.x + u.radius, top - 6, { size: 13, align: 'center', color: '#9dff6a', outline: true });
@@ -767,7 +882,9 @@ export class BattleScene {
 
   drawEffects(ctx) {
     const b = this.battle;
+    beginEffects(b.effects, this.show.env); // 攻撃の絵が多すぎるときは、古いものから省く（P5）
     for (const e of b.effects) {
+      if (drawEffect(ctx, e, this.show.env)) continue; // 攻撃の絵（P5）: キャラごとの絵・範囲攻撃の大きな絵は js/battleFx.js が描く
       const p = 1 - e.t / e.max; // 0→1
       const grow = e.type === 'hit' || e.type === 'fall' || e.type === 'poof'; // キャラに付く演出は、キャラと同じ倍率で描く
       if (grow) { ctx.save(); ctx.translate(e.x, L.groundY); ctx.scale(VS, VS); ctx.translate(-e.x, -L.groundY); }
@@ -890,6 +1007,14 @@ export class BattleScene {
     ui.button(ctx, HOME_BTN, 'ホーム', () => this.retreat(), { size: 18, fill: '#5a4a80' });
     ui.button(ctx, SPEED_BTN, `速さ×${this.speed}`, () => { this.speed = (this.speed % 3) + 1; this.game.state.settings.battleSpeed = this.speed; this.game.save(); }, { size: 18, fill: this.speed === 3 ? '#a04a6a' : this.speed === 2 ? '#7a4a8a' : '#3d3552', id: '速さ' }); // 1倍 → 2倍 → 3倍 → 1倍
     ui.button(ctx, PAUSE_BTN, '一時停止', () => { this.paused = true; }, { size: 18 });
+    // 戦場の見方: 前線を追う ／ 全体を見る（ドラッグで左右に動かせる。ピンチ・ホイールで拡大縮小）
+    if (!this.dailyCond) {
+      const half = (CAM_BTN.w - 6) / 2;
+      const m = this.cam.mode;
+      ui.button(ctx, { x: CAM_BTN.x, y: CAM_BTN.y, w: half, h: CAM_BTN.h }, '前線', () => { this.cam.mode = 'front'; }, { size: 15, fill: m === 'front' ? '#2b5b78' : '#3d3552', id: '前線を見る' });
+      ui.button(ctx, { x: CAM_BTN.x + half + 6, y: CAM_BTN.y, w: half, h: CAM_BTN.h }, '全体', () => { this.cam.mode = m === 'all' ? 'front' : 'all'; }, { size: 15, fill: m === 'all' ? '#2b5b78' : '#3d3552', id: '全体を見る' });
+    }
+    this.drawAllyStrip(ctx);
     if (this.dailyCond) {
       panel(ctx, { x: 990, y: 62, w: 282, h: 30 }, { fill: 'rgba(60,20,30,0.85)', stroke: '#ff9a8a', radius: 15 });
       text(ctx, `今日の条件: ${this.dailyCond.name}`, 1131, 78, { size: 15, align: 'center', color: '#ffd0c8', maxW: 262 });
@@ -897,6 +1022,32 @@ export class BattleScene {
     if (b.bossActive()) {
       drawBar(ctx, 480, 66, 500, 12, b.boss.hp / b.boss.maxHp, '#e0607e');
       text(ctx, `${b.boss.name}  ${Math.ceil(b.boss.hp)} / ${b.boss.maxHp}`, 730, 92, { size: 16, align: 'center', outline: true });
+    }
+  }
+
+  // 場にいる味方を、種類ごとに「顔＋数」で並べた帯。左端に「いま 14／20」
+  drawAllyStrip(ctx) {
+    const b = this.battle;
+    const n = b.allyCount();
+    const x0 = b.trial ? 480 : 16;
+    const y = b.bossActive() ? 116 : 78;
+    const full = n >= b.fieldMax;
+    panel(ctx, { x: x0, y: y - 15, w: 112, h: 30 }, { fill: full ? 'rgba(90,30,30,0.85)' : 'rgba(15,10,25,0.7)', stroke: full ? '#ff9a8a' : 'rgba(255,255,255,0.3)', radius: 15 });
+    text(ctx, `いま ${n}／${b.fieldMax}`, x0 + 56, y + 1, { size: 16, align: 'center', color: full ? '#ffb0a8' : '#f4efe6' });
+    const kinds = new Map(); // 種類 → { def, n }
+    const squads = new Set();
+    for (const u of b.units) {
+      if (!u.alive || u.side !== 'ally') continue;
+      if (u.squad) { if (squads.has(u.squad)) continue; squads.add(u.squad); }
+      const k = kinds.get(u.defId); if (k) k.n++; else kinds.set(u.defId, { u, n: 1 });
+    }
+    let x = x0 + 124;
+    for (const [id, k] of kinds) {
+      if (x > (b.trial ? 1040 : 1060)) break;
+      ctx.fillStyle = 'rgba(15,10,25,0.7)'; ctx.beginPath(); ctx.arc(x + 14, y, 15, 0, Math.PI * 2); ctx.fill();
+      drawIdk(ctx, { id: k.u.mimic ? 'doppel' : id, form: k.u.form, shiny: k.u.shiny, name: k.u.name, color: k.u.color, x: x + 14, y, r: 11, facing: 1 });
+      text(ctx, `×${k.n}`, x + 30, y + 1, { size: 15, color: '#f4efe6', outline: true });
+      x += 30 + 12 + String(k.n).length * 10;
     }
   }
 
@@ -960,9 +1111,21 @@ export class BattleScene {
     // 倒してもらった霊力の合計（1回の戦闘の上限に届いたら、色を変えて知らせる）
     if (b.killEnergy > 0) { const done = b.killEnergy >= CONFIG.killEnergy.capPerBattle; text(ctx, done ? `倒して +${Math.round(b.killEnergy)}（上限）` : `倒して +${Math.round(b.killEnergy)}`, 202, 612, { size: 13, bold: false, align: 'right', color: done ? '#ff9a8a' : '#b9a8ff' }); }
     drawBar(ctx, 16, 626, 186, 8, b.energy / cap, '#6fc3e8');
-    const n = b.allyCount();
-    text(ctx, `場の仲間 ${n} / ${b.fieldMax}`, 16, 660, { size: 17, color: n >= b.fieldMax ? '#ff9a8a' : '#f4efe6' });
-    text(ctx, `同じIDKは${this.battle.stage.sameMax ?? R.sameMax}体まで`, 16, 686, { size: 13, bold: false, color: '#b8b0c8' });
+    // 提灯: 霊力を払うと1つ灯り、この戦闘のあいだ、霊力の回復と上限が上がる（8つまで）
+    {
+      const lc = b.lanternCost();
+      const can = lc != null && b.energy >= lc && !b.result;
+      const r = LANTERN_BTN;
+      panel(ctx, r, { fill: can ? '#6a4a22' : '#2a2438', stroke: can ? '#ffd35c' : 'rgba(255,255,255,0.2)', radius: 10 });
+      for (let i = 0; i < CONFIG.lantern.max; i++) { // 灯っている数だけ、小さな提灯が光る
+        const lx = r.x + 16 + i * 23, ly = r.y + 18, on = i < b.lantern;
+        ctx.fillStyle = on ? '#ffb84a' : '#4a4258'; ctx.strokeStyle = on ? '#fff0b8' : '#6a6480'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(lx, ly, 7, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      text(ctx, lc == null ? '提灯は、ぜんぶ灯った' : `提灯を灯す　霊力 ${lc}`, r.x + r.w / 2, r.y + 44, { size: 16, align: 'center', color: can ? '#fff6d8' : lc == null ? '#ffd35c' : '#9a92aa' });
+      text(ctx, '霊力の回復と上限が上がる', r.x + r.w / 2, r.y + 62, { size: 11, align: 'center', bold: false, color: '#c9c0da' });
+      ui.hit(r, () => { if (b.lightLantern()) this.energyPop = 0.22; }, '提灯');
+    }
 
     // 出撃ボタン（役割の色で縁取る）
     b.party.forEach((def, i) => {
