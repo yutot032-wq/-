@@ -12,6 +12,10 @@ export default async function({g,ui,frames,tap,at,q,log}){
   ok('強化0の朧車: 場の上限20・提灯0', carInfo(st).fieldMax===20 && carInfo(st).lanterns===0);
   ok('第1章のあいだは2段階まで', carUpgrade(st,'crew',1) && carUpgrade(st,'crew',1) && carUpBlock(st,'crew',1)==='chapter' && carInfo(st).fieldMax===24);
   { const old=JSON.parse(JSON.stringify(st)); delete old.car; old.carLevel=3; saveState(old); const s2=loadState(); ok('古いセーブの朧車は、新しい項目へ移る（弱くならない）', s2.car.regen===6 && s2.car.cap===6 && s2.car.body===6 && carInfo(s2).hp>=1700 && carInfo(s2).cap>=900); saveState(st); }
+  // 朧車の画面: ホームから開けて、強化できる
+  g.go('home'); frames(3); tap('朧車'); frames(3); ok('ホームから朧車の画面へ', g.scene.constructor.name==='CarScene');
+  const r0=st.car.regen||0; tap('強化:regen'); ok('霊玉を払って1段階上がる', (st.car.regen||0)===r0+1);
+  st.car=Object.fromEntries(CONFIG.carUp.items.map(it=>[it.id,7])); frames(3); at('car');
   for(const y of IDKS) st.idk[y.id]={count:1,level:30,form:3};
   st.car=Object.fromEntries(CONFIG.carUp.items.map(it=>[it.id,10]));
   ok('強化を上げ切ると、場の上限40・提灯4', carInfo(st).fieldMax===40 && carInfo(st).lanterns===4);

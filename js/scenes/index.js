@@ -16,6 +16,7 @@ import { StoryScene } from './story.js';
 import { MapScene } from './map.js';
 import { HowtoScene } from './howto.js';
 import { AwayScene } from './away.js';
+import { CarScene } from './car.js';
 
 export const SCENES = {
   title: TitleScene,
@@ -35,4 +36,5 @@ export const SCENES = {
   map: MapScene,
   howto: HowtoScene,
   away: AwayScene,
+  car: CarScene,
 };

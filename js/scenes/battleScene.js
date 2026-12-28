@@ -10,7 +10,7 @@ import { dailyStage } from '../daily.js';
 import { Battle } from '../battle.js';
 import { RULE_KIND_NAMES, ruleDetail } from '../rules.js';
 import { applyInvasionResult, applyTrialResult } from '../progress.js';
-import { carInfo, unitDef, zukanEntry } from '../state.js';
+import { carInfo, carTotal, unitDef, zukanEntry } from '../state.js';
 import { ENEMY_BY_ID } from '../../data/enemies.js';
 import { drawOrb, drawBar, drawCar, drawHuman, drawIdk, drawItem, drawRole, drawShadow, getImage, panel, rr, text, wrapText, tintPanel, drawRoleBadge } from '../draw.js';
 import { ui } from '../ui.js';
@@ -449,7 +449,7 @@ export class BattleScene {
     ctx.translate(car.x, cy); ctx.scale(BS, BS); ctx.translate(-car.x, -cy); // 朧車を、キャラとつり合う大きさに（足元は地面のまま）
     ctx.save();
     if (carDown) { ctx.translate(car.x, cy); ctx.rotate(-fall * 0.22); ctx.translate(-car.x, -cy + fall * 26); ctx.globalAlpha = 1 - fall * 0.5; }
-    drawCar(ctx, car.x + (car.hitFlash > 0 || (carDown && !fall) ? Math.sin(this.t * 90) * 3 : 0), cy, this.t);
+    drawCar(ctx, car.x + (car.hitFlash > 0 || (carDown && !fall) ? Math.sin(this.t * 90) * 3 : 0), cy, this.t, 1, carTotal(this.game.state));
     ctx.restore();
     drawBar(ctx, car.x - 70, cy - 172, 140, 10, car.hp / car.maxHp, '#6fd08c');
     text(ctx, `朧車 ${Math.ceil(car.hp)}`, car.x, cy - 186, { size: 16, align: 'center', outline: true });
