@@ -282,6 +282,28 @@ tools/perf.sh lagperf.js      # 携帯で重くなる原因の計測（第4形�
 - 確認: `node tools/new07test.mjs`（「特に確かめること」5つ）、`tools/check.sh new07.js`。結果は `docs/バランス検証_追加仕様07.md`。
 - いっしょに入れた直し: 昼の二宮金次郎像は、街でも昼は石像として外に立つ（`js/scenes/town.js` の `statue`）。特別ステージ「狂った荒野」に、専用の背景（`assets/bg/wild.png`。`tools/art/backgrounds.mjs` の `wild`）。
 
+## 大型アップデート（追加仕様08）
+
+仕様は `追加仕様_08_大型アップデート.md`、結果は `REPORT_BIG.md`。始める前の状態は、タグ `before-big-update`。
+
+- **戦闘**（`js/battle.js`、`js/scenes/battleScene.js`）
+  - 同じ仲間を何体でも出せる。場の上限は `rules.fieldMax`（20）＋朧車の「乗りこみ」。敵の側は `rules.enemyMax` と、ステージの `enemyMax`。
+  - 場に同じ仲間が多いほど、その仲間の再出撃が延びる（`rules.sameDelay`。1種類だけを出し続けて勝てないように）。
+  - 提灯: `data/config.js` の `lantern`（値段・効き目）。`battle.lightLantern()`。
+  - 戦場の長さは `lane.nestX`・`lane.worldW`。画面側はカメラ（`scene.cam`。`sx()` で戦場の位置を画面の位置に直す）。
+  - 奥行きの段は `js/battle.js` の末尾の `rowOf`・`rowY`（見た目だけ）。同じ種類のまとめ表示と、隠れた種類の顔は `drawUnits`。
+  - 攻撃の動きは `js/battleMotion.js`、攻撃の絵と見せ場は `js/battleFx.js`、キャラごとの割り当ては `data/battleFx.js`。計算には一切使わない（`headless` のときは作らない）。
+- **朧車の強化**: `data/config.js` の `carUp`（7項目・各10段階・章ごとの上限）。セーブは `state.car`。数値は `js/state.js` の `carStats`。画面は `js/scenes/car.js`。
+- **生産**: 店と品物は `data/buildings.js` の `products`（道具は1店1品、好物の店は3種類まで）。店員なしの速さ・開店時の在庫・よろず屋の値段・道具箱は `data/config.js` の `town`。一覧は `js/scenes/produce.js`（`js/townLogic.js` の `productionList`）。新しい店の絵は `tools/art/buildings2.mjs`、模型は `data/models3d/d.js`。
+- **仲間集め**: 噂の少しずつの解放とおすすめは `js/progress.js`（`revealRumors`・`recommendRumor`）。一言は `data/hints.js`。なかま手帳は `js/scenes/zukan.js`。並べ替え・お気に入り・おすすめ編成・編成の保存は `js/party.js`。
+- **街の見やすさ**: `data/townView.js`（IDKの倍率1.4など）。
+- **検証の道具**
+  - `node tools/balance.mjs --part=i/k --json=ファイル` を k 個ならべて回し、`node tools/fitmerge.mjs` でまとめる（1戦が重くなったため）。
+  - `node tools/bigtest.mjs [--chapter=n]` … 戦闘の長さ、場の上限に張りついた時間、提灯の灯し方、1種類だけの編成、放置。
+  - `node tools/dailytest.mjs --part=i/k --json=ファイル` と `node tools/dailymerge.mjs` … 今日のうわさの合わせ込みを並べて回す。
+  - 検証の自動の遊び方（`tools/sim.mjs` の `autoPlay`）は、何体でも出す戦い方と提灯（`opts.lantern`）に対応。朧車は「その章までに上げられる段階の半分」（`carAt`）。
+  - ブラウザの確認: `speedkeep.js`（倍速）、`bigtrain.js`（育成）、`townview.js`・`townprod.js`（街）、`produce.js`（生産）、`tidy.js`（手帳・編成）、`bigbattle.js`（戦闘）、`fxshow.js`（演出）、`comfort.js`（快適さ）、`oldsave08.js`（古いセーブ）。
+
 ## 携帯での軽さ（重くなるのを防ぐ決まり）
 
 - 毎コマの `shadowBlur`（ぼかし）は使わない。携帯ではとても重い。光は、作り置きの絵に焼きこむ（`js/draw.js` の `outlined` の `glow`）か、うすい線を重ねて出す。
