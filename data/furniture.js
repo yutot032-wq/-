@@ -202,6 +202,32 @@ export const FURNITURE = [
   f('wanted_poster', '手配書', 'wall', 'basic', 50, 66, '#efe6d2', 30),
   f('bean_can_tower', '積んだ豆の缶', 'floor', 'basic', 70, 60, '#b8483e', 40),
   f('horseshoe_wall', '蹄鉄の飾り', 'wall', 'machine', 50, 50, '#b9c0c6', 50),
+  // ---- 追加仕様07（5体ぶん・25個） ----
+  // （漆黒ライオンのつめとぎ柱は、前からある scratch_post を使う。ここで足すのは24個）
+  f('sewing_box', '裁縫箱', 'floor', 'wood', 56, 50, '#a87c55', 50),
+  f('carrot_pillow', 'にんじんの抱きまくら', 'floor', 'cloth', 90, 36, '#d98a45', 50),
+  f('patch_basket', 'つぎはぎ布のかご', 'floor', 'cloth', 60, 50, '#d6bf72', 40),
+  f('tunnel_photo', 'トンネルの写真', 'wall', 'basic', 60, 50, '#7a5638', 40),
+  f('kigurumi_hanger', '着ぐるみ掛け', 'floor', 'wood', 60, 110, '#f2efe6', 80),
+  f('sasa_pot', '笹の鉢', 'floor', 'basic', 50, 90, '#6f9a62', 40),
+  f('mushroom_chair', 'キノコの椅子', 'floor', 'wood', 56, 60, '#8672a0', 60),
+  f('nap_hammock', '昼寝のハンモック', 'wall', 'cloth', 120, 60, '#6f9a62', 80),
+  f('bubble_jar', 'あぶくの瓶', 'floor', 'basic', 40, 60, '#8672a0', 40),
+  f('purple_zabuton', '紫の座ぶとん', 'floor', 'cloth', 60, 24, '#8672a0', 40),
+  f('shell_bed', '貝がらのベッド', 'floor', 'basic', 140, 70, '#e8b8b0', 100),
+  f('skull_lamp', 'どくろのランプ', 'floor', 'basic', 40, 70, '#f2efe6', 50),
+  f('dice_table', 'サイコロの卓', 'floor', 'wood', 80, 60, '#c9a070', 70),
+  f('pearl_mirror', '真珠の鏡', 'wall', 'machine', 56, 70, '#a9cddc', 80),
+  f('bone_spear_rack', '骨のやり掛け', 'wall', 'wood', 100, 50, '#efe6d2', 60),
+  f('ufo_bed', '円盤の形のベッド', 'floor', 'machine', 140, 60, '#b9c0c6', 110),
+  f('telescope', '望遠鏡', 'floor', 'machine', 70, 90, '#3f4f80', 100),
+  f('star_map', '星図', 'wall', 'basic', 90, 60, '#3f4f80', 50),
+  f('specimen_capsule', '標本のカプセル', 'floor', 'machine', 50, 90, '#b9c0c6', 100),
+  f('dish_antenna', 'パラボラアンテナ', 'floor', 'machine', 70, 80, '#9aa0a8', 90),
+  f('black_fireplace', '黒い炎の暖炉', 'floor', 'basic', 100, 80, '#b4b8bc', 100),
+  f('lion_throne', '王座', 'floor', 'wood', 70, 110, '#e2c263', 110),
+  f('crown_cushion', '王冠の座ぶとん', 'floor', 'cloth', 60, 50, '#b8483e', 60),
+  f('sunny_rug', '日なたの敷物', 'floor', 'cloth', 120, 24, '#d6bf72', 50),
 ];
 export const FURNITURE_BY_ID = Object.fromEntries(FURNITURE.map((x) => [x.id, x]));
 export const FLOOR_SLOTS = 8; // 部屋の床に置ける数（好みの家具＋贈り物）

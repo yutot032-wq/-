@@ -1,6 +1,6 @@
 // 音。効果音（短い電子音は音源で作る。攻撃・レベルアップ・仲間化は音声ファイル）と音楽。
 // 設定は data/audio.js。音量は state.settings の sfx / music（0〜1）と、それぞれの消音。
-import { ATTACK_SE, BGM, BGM_FADE, SE, SE_RULES } from '../data/audio.js';
+import { ATTACK_SE, ATTACK_SE_FORM, BGM, BGM_FADE, SE, SE_RULES } from '../data/audio.js';
 
 let ac = null;
 const last = {};
@@ -135,7 +135,7 @@ export function sfxUnlock() {
 // 効果音を鳴らす。name は TONES の名前、SE の名前、または「attack:キャラのid」
 export function playSfx(name, volume) {
   if (!ac || volume <= 0) return;
-  if (name.startsWith('attack:')) name = ATTACK_SE[name.slice(7)] || 'melee_hit';
+  if (name.startsWith('attack:')) { const [id, form] = name.slice(7).split(':'); name = ATTACK_SE_FORM[id]?.[form] || ATTACK_SE[id] || 'melee_hit'; } // 「attack:id:形態」。形態で音が変わるIDKもいる
   if (SE[name]) { playSample(name, volume); return; }
   const tone = TONES[name];
   if (!tone) return;

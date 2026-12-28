@@ -1,4 +1,4 @@
-// 戦闘の背景15件を作る。使い方: node tools/art/backgrounds.mjs [id ...]（id を省くと全部）
+// 戦闘の背景（15件＋特別ステージ「狂った荒野」）を作る。使い方: node tools/art/backgrounds.mjs [id ...]（id を省くと全部）
 // 出力: art_src/bg/{id}.svg と assets/bg/{id}.png（1280×528）。
 // 戦闘画面では 1280×528 がそのままの大きさで出る。キャラの足もとは y=440 前後（data/config.js の groundY）なので、
 // 地面の上端を GY=404 にして、その下を歩く帯にしている。白いIDKと暗い灰色の人間が沈まないよう、全体を中間の明るさにする。
@@ -515,6 +515,30 @@ const SCENES = {
     s += rock(near, 560, GY + 8, 0.8, '#8f9590') + rock(near, 1250, GY + 8, 0.7, '#8f9590');
     s += near.f('#8a7358', R(700, GY - 60, 8, 64)) + near.f('#c9bfa0', R(672, GY - 64, 64, 34, 3)) + near.f('#5f7a80', PA(`M684 ${GY - 42}q10 -10 20 0t20 0`).replace('/>', ' fill="none"/>'));
     s += pebbles(near, 154, '#85816f', 18) + tufts(near, 155, '#6f8058', 492, 522, 14);
+    return s;
+  },
+  // ---------------- 特別ステージ 狂った荒野 ----------------
+  // 夕焼けの荒野。岩山（メサ）、サボテン、枯れ木、風に転がる草。空の色が少しおかしい（狂ったハッピーの場所）
+  wild() {
+    const sky = '#c98a6a', { far, mid, near } = pens(sky);
+    let s = full(sky) + band('#d8a070', 150, 120) + band('#e0b878', 250, 160);
+    s += far.f('#f0d8a0', C(930, 250, 74)) + far.f('#f6e6b8', C(930, 250, 54)); // 大きな夕日
+    s += cloud(far, 220, 96, 1.2, '#b07a8a') + cloud(far, 700, 70, 0.9, '#b07a8a') + cloud(far, 1150, 120, 1.0, '#a8708a');
+    // 遠くの岩山（上が平らなメサ）
+    const mesa = (P, x, w, h, fill) => P.f(fill, PG(x, GY, x + w * 0.1, GY - h, x + w * 0.9, GY - h, x + w, GY)) + P.t(0.5, LN(x + w * 0.14, GY - h * 0.62, x + w * 0.86, GY - h * 0.62)) + P.t(0.4, LN(x + w * 0.1, GY - h * 0.3, x + w * 0.9, GY - h * 0.3));
+    s += mesa(far, 40, 300, 150, '#a86a5a') + mesa(far, 420, 190, 100, '#b07462') + mesa(far, 1010, 280, 170, '#a0645a');
+    s += far.f('#b88468', hills(W, 372, 14, 21, GY));
+    // 中: 岩の塔、枯れ木、看板
+    s += mid.f('#9a6250', PG(640, GY, 652, GY - 120, 668, GY - 136, 690, GY - 118, 700, GY)) + mid.t(0.5, LN(650, GY - 70, 694, GY - 70));
+    s += mid.f('#6a4a40', PA(`M250 ${GY}L256 ${GY - 96}L232 ${GY - 132}M256 ${GY - 96}L286 ${GY - 140}M254 ${GY - 60}L282 ${GY - 84}`).replace('/>', ' fill="none" stroke-width="7"/>'));
+    const cactus = (P, x, y, k, fill = '#6a8a5a') => P.f(fill, R(x - 9 * k, y - 78 * k, 18 * k, 78 * k, 9 * k)) + P.f(fill, PA(`M${x - 9 * k} ${y - 36 * k}h${-16 * k}v${-24 * k}h${9 * k}v${15 * k}h${7 * k}Z`)) + P.f(fill, PA(`M${x + 9 * k} ${y - 46 * k}h${18 * k}v${-26 * k}h${-9 * k}v${17 * k}h${-9 * k}Z`));
+    s += cactus(mid, 470, GY, 1.1) + cactus(mid, 880, GY, 0.9, '#5f8058') + cactus(mid, 1180, GY, 1.2);
+    s += mid.f('#8a6a50', R(1056, GY - 70, 8, 70)) + mid.f('#c9b088', PG(1020, GY - 96, 1104, GY - 104, 1106, GY - 70, 1022, GY - 62)); // かたむいた看板
+    // 手前: 赤土の地面、岩、転がる草
+    s += ground(near, '#b8805a', '#a87050', '#c8946a');
+    s += rock(near, 150, GY + 8, 0.9, '#9a6a58') + rock(near, 760, GY + 8, 0.7, '#9a6a58') + rock(near, 1240, GY + 10, 0.8, '#8f6052');
+    s += near.f('#b89a60', C(380, GY + 30, 16)) + near.t(0.6, PA(`M368 ${GY + 30}q12 -14 24 0M370 ${GY + 36}q10 8 20 0M380 ${GY + 16}v28`).replace('/>', ' fill="none"/>')); // 転がる草
+    s += pebbles(near, 171, '#946650', 18) + tufts(near, 172, '#a89058', 492, 522, 10);
     return s;
   },
 };

@@ -322,7 +322,7 @@ export class Town3DScene extends TownScene {
     // ---- 街の上に重ねるもの（吹き出し・Zzz・たまった品物）。どれも常にこちらを向く ----
     for (const w of Object.values(this.walkers)) {
       if (w.inside && !w.moving) continue;
-      const zzz = w.act === 'sleep' && !w.moving;
+      const zzz = w.act === 'sleep' && !w.moving && !w.statue; // 昼の二宮金次郎像は、立っているだけ
       if (w.sayT <= 0 && !zzz) continue;
       const p = proj(v, w.x - n / 2, 0.78, w.y - n / 2);
       if (!p || p.y < 70) continue;

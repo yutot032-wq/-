@@ -34,6 +34,11 @@ export const CHAR_COLOR = {
   kinjiro: '#8f9aa8', // 手: 石の灰色だけ。少し青みのある石の色
   suppai: '#ba8b59', // 木の茶色
   tsuchigumo: '#d5bc5a', // 足の縞の黄土色
+  bunnyman: '#c0443a', // 手: 白と灰色の着ぐるみ。斧の赤
+  ponda: '#5a48b0', // 黒いところの紫
+  ningyo: '#2f8a5a', // 髪の深い緑（明るくした）
+  alien: '#8fcf7a', // 肌の黄緑
+  lion: '#6a5a8a', // 手: 体はまっ黒。黒い炎のうす紫
   kyubi: '#fb8831', // 耳と尾の橙
   gashadokuro: '#6ad0e0', // 手: ほぼ白。目の青い火（拾った色 #b7f2f6 を、濃くした）
   kraken: '#4f9aa8', // 手: 触手の青緑（あざやかさが低く、拾えなかった）

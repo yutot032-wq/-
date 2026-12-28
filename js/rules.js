@@ -205,7 +205,47 @@ export const RULE_TYPES = {
     onBossDefeated(r, b) { if (b.boss.state === r.state) setOk(r); else setBroken(r); },
     detail: (r, b) => (b.boss && b.boss.state === r.state ? `あと${Math.max(0, Math.ceil(b.boss.stateTimer))}秒` : ''),
   },
+  // ---- 追加仕様07 ----
+  // 近接の仲間を、同時に max 体より多く出さない（ポンダ: まとめて毒にかかる）。組（小さいおじさん）は1体と数える
+  maxNearOnField: {
+    init: 'ok',
+    onDeploy(r, b) { if (nearCount(b) > r.max) setBroken(r); },
+    detail: (r, b) => `近接 いま${nearCount(b)}体`,
+  },
+  // ボスの毒にかかった仲間が、合計 max 体になると失敗
+  maxPoisoned: {
+    init: 'ok',
+    onAllyPoisoned(r) { r.count = (r.count || 0) + 1; if (r.count >= r.max) setBroken(r); },
+    detail: (r) => `${r.count || 0}体`,
+  },
+  // ボスの超ダメージで仲間を倒されると失敗（クリティカル人魚）
+  noCritKill: {
+    init: 'ok',
+    onAllyDeath(r, b, victim, attacker, crit) { if (crit && attacker && attacker.isBoss) setBroken(r); },
+  },
+  // 連れ去られた仲間が、合計 max 体になると失敗（宇宙人）
+  maxAbducted: {
+    init: 'ok',
+    onAllyAbducted(r) { r.count = (r.count || 0) + 1; if (r.count >= r.max) setBroken(r); },
+    detail: (r) => `${r.count || 0}体`,
+  },
+  // ボスの溜めを、足止めか吹き飛ばしで1回以上止めると達成（漆黒ライオン）
+  chargeBreak: {
+    init: 'pending',
+    onBossChargeBreak(r) { setOk(r); },
+    detail: (r, b) => (r.status === 'ok' ? '' : b.boss && b.boss.charging ? '溜めている！' : ''),
+  },
 };
+function nearCount(b) {
+  let n = 0;
+  const squads = new Set();
+  for (const u of b.units) {
+    if (!u.alive || u.side !== 'ally' || u.rangeKey !== 'near') continue;
+    if (u.squad) { if (squads.has(u.squad)) continue; squads.add(u.squad); }
+    n++;
+  }
+  return n;
+}
 function hasPair(b, count = 2) {
   const n = {};
   const squads = new Set(); // 組（小さいおじさん）は、1組で1体と数える

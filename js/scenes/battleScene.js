@@ -179,7 +179,7 @@ export class BattleScene {
       const top = L.groundY - er * 2 - 10;
       if (e.k === 'dmg') {
         if (this.nums.length >= maxNums) this.nums.shift();
-        this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: e.crit ? 1.0 : 0.6, big: e.strong || e.heavy, crit: e.crit, ally: e.side === 'ally' });
+        this.nums.push({ x: e.x + (Math.random() - 0.5) * e.r, y: top, n: Math.max(1, Math.round(e.n)), t: e.crit ? 1.0 : 0.6, big: e.strong || e.heavy, crit: e.crit, ally: e.side === 'ally', poison: e.poison });
         if (e.crit) { stop = true; this.shake = Math.max(this.shake, 4); } // 超ダメージ: 大きな数字と、小さな揺れ
         if (e.strong) stop = true;
         if (e.heavy) this.shake = Math.max(this.shake, e.base ? 4 : 5); // 大型の攻撃で、小さく揺れる
@@ -336,7 +336,7 @@ export class BattleScene {
       const a = Math.min(1, n.t / 0.25);
       if (n.crit) { const cp = n.t > 0.8 ? 1 + (n.t - 0.8) * 3 : 1; text(ctx, `${n.n}!`, n.x, n.y - 8, { size: Math.round(34 * cp), align: 'center', color: '#ff7a3a', outline: true, alpha: a }); continue; } // 超ダメージは、大きな数字
       const pop = n.t > 0.5 ? 1 + (n.t - 0.5) * 4 : 1; // 出た瞬間だけ少し大きい
-      text(ctx, `${n.n}`, n.x, n.y, { size: Math.round((n.big ? 20 : 14) * pop), align: 'center', color: n.ally ? '#ff9a8a' : n.big ? '#ffd35c' : '#fff6d8', outline: true, alpha: a });
+      text(ctx, `${n.n}`, n.x, n.y, { size: Math.round((n.big ? 20 : 14) * pop), align: 'center', color: n.poison ? '#c08af0' : n.ally ? '#ff9a8a' : n.big ? '#ffd35c' : '#fff6d8', outline: true, alpha: a }); // 毒のダメージは紫
     }
   }
 
@@ -562,7 +562,7 @@ export class BattleScene {
   drawUnit(ctx, b, u) {
     if (u.hidden) { this.drawHole(ctx, u); return; }
     {
-      const facing = u.side === 'ally' ? 1 : -1;
+      const facing = u.ab.leap && !u.moving && u.face ? u.face : u.side === 'ally' ? 1 : -1; // 背後に降りたバニーマンは、ふり向いて攻撃する
       const big = (u.isBoss ? 1.25 : 1) * (u.grown ? Math.min(1.6, 1 + u.grown * 0.03) : 1); // がしゃどくろは、大きくなった分だけ大きく描く（当たり判定は変えない）
       const fdef = !u.human && IDK_BY_ID[u.defId] ? IDK_BY_ID[u.defId].forms[Math.min(u.form, 4) - 1] : null;
       const sway = !!(fdef && fdef.sway); // 逆立ちで歩く天邪鬼（第3・第4形態）は、歩くときの揺れが左右
@@ -663,6 +663,40 @@ export class BattleScene {
         ctx.globalAlpha = 1;
       }
 
+      // 毒沼（ポンダの第4形態）: 毒がとどく範囲を、足もとの輪で見せる
+      if (u.ab.poison && u.ab.poison.swamp && !u.isBoss) {
+        const gy = L.groundY + u.yOff + 4, rw = u.ab.poison.swamp;
+        ctx.save();
+        ctx.globalAlpha = 0.3 + Math.sin(this.t * 2 + u.uid) * 0.06;
+        ctx.fillStyle = '#8a5ac8';
+        ctx.beginPath(); ctx.ellipse(u.x, gy, rw, rw * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = '#b48af0'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(u.x, gy, rw, rw * 0.16, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      // 毒を受けている印: 頭の上に、紫の泡がのぼる
+      if (u.poisonT > 0) {
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          const ph = (this.t * 0.9 + i / 3 + u.uid * 0.37) % 1;
+          ctx.globalAlpha = 0.85 * (1 - ph);
+          ctx.fillStyle = '#b07ae8'; ctx.strokeStyle = '#3a2458'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(u.x + (i - 1) * 9 + Math.sin(this.t * 3 + i) * 2, y - u.radius * 1.25 - ph * 20, 3.5 + i, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // 溜めている黒い炎（漆黒ライオン）: 頭の上で、だんだん大きくなる
+      if (u.charging && u.ab.charge) {
+        const k = 1 - Math.max(0, u.charge) / u.ab.charge.time;
+        const cy = y - u.radius * 2.1, cr = 8 + k * 26;
+        ctx.save();
+        ctx.fillStyle = 'rgba(160,110,230,0.35)'; ctx.beginPath(); ctx.arc(u.x, cy, cr + 7 + Math.sin(this.t * 20) * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1a1424'; ctx.strokeStyle = '#b48af0'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(u.x, cy, cr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(u.x + ox + facing * atkP * 8, y);
       ctx.rotate(facing * atkP * 0.28); // 攻撃時の前傾
@@ -686,7 +720,13 @@ export class BattleScene {
       else if (ENEMY_BY_ID[u.defId]?.idkArt) { const a = ENEMY_BY_ID[u.defId].idkArt; drawIdk(ctx, { id: a.id, form: a.form, invert: a.invert, name: u.name, color: u.color, x: 0, y: -u.radius * 0.5 - Math.sin(this.t * 3) * 5, r: u.radius * 0.9, facing, flash, wide: true }); } // 特別ステージのボス（IDKの絵を借りる）
       else if (u.mimic) drawIdk(ctx, { id: u.mimic.id, form: u.mimic.form, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash, air: true, wide: true, dark: true }); // ドッペルゲンガーが化けている間は、相手の絵を黒っぽく
       else if (u.crowd) drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big, facing, flash, crowd: u.crowd }); // 小さいおじさんは、絵を1人ずつに切り分けて描く
-      else drawIdk(ctx, { id: u.defId, form: u.form, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: 0, r: u.radius * big * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash, air: !u.flying, wide: true, night: !u.stationary && !!IDK_BY_ID[u.defId]?.base }); // 第3形態は一回り大きく見せる（当たり判定は変えない）
+      else {
+        const fd = IDK_BY_ID[u.defId]?.forms?.[u.form - 1];
+        // 溜めている間だけ、その形態の絵（両手を上げた姿）。歩いている間は、1つ前の形態の絵（漆黒ライオンの第4形態。金の輪は足もとに出る）
+        const artForm = fd && fd.chargeArt && !u.charging ? u.form - 1 : u.form;
+        const as = (fd && fd.artScale) || 1; // 絵に大きな飾り（満月）が入っている形態は、体の大きさがそろうように大きく描く
+        drawIdk(ctx, { id: u.defId, form: artForm, shiny: u.shiny, name: u.name, color: u.color, x: 0, y: -u.radius * big * (as - 1) * 1.3, r: u.radius * big * as * (u.form >= 3 ? CONFIG.growth.form3Scale : 1), facing, flash, air: !u.flying, wide: true, night: !u.stationary && !!IDK_BY_ID[u.defId]?.base });
+      } // 第3形態は一回り大きく見せる（当たり判定は変えない）
       if (u.stun > 0) {
         // 足止め中のしるし
         ctx.strokeStyle = '#f4efe6';
@@ -772,6 +812,17 @@ export class BattleScene {
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-16, -h * 0.5, 22, -h * 0.8, 12 + up * 10, -h); ctx.stroke();
         ctx.fillStyle = '#d8ecec';
         for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(-2 + i * 3, -h * i * 0.24, 2.6, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      } else if (e.type === 'abduct') {
+        // 連れ去り（宇宙人）: 吸い上げる光の柱が、元いた所と、戻された所に立つ
+        ctx.save();
+        for (const [bx, al] of [[e.x, 1 - p], [e.x2, Math.min(1, p * 2) * (1 - p)]]) {
+          const g = ctx.createLinearGradient(0, 70, 0, L.groundY);
+          g.addColorStop(0, `rgba(200,255,190,${0.75 * al})`);
+          g.addColorStop(1, `rgba(200,255,190,${0.12 * al})`);
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(bx - 10, 70); ctx.lineTo(bx + 10, 70); ctx.lineTo(bx + 34, L.groundY); ctx.lineTo(bx - 34, L.groundY); ctx.closePath(); ctx.fill();
+        }
         ctx.restore();
       } else if (e.type === 'beam') {
         // 小人の光線銃

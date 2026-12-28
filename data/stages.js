@@ -84,7 +84,7 @@ for (const ch of CHAPTERS) {
 const WILD_POWER = 0.74; // 敵の体力と攻撃の倍率（tools/wildtest.mjs で、第3形態までの編成で15〜25%、第4形態を含む編成で40〜55%になるよう合わせる）
 export const SPECIAL_STAGES = [
   {
-    id: 'wild', special: true, chapter: 5, index: 0, name: '狂った荒野', level: 50, bg: CHAPTERS[4].bg,
+    id: 'wild', special: true, chapter: 5, index: 0, name: '狂った荒野', level: 50, bg: 'wild',
     fortName: '荒野の酒場（ボス）', fortHp: 1500, boss: 'boss_mad_happy',
     spawn: { firstDelay: 3, interval: 4.6, minInterval: 2.8, accel: 0.97, table: [e('kage_dash', 3), e('kage_shot', 2), e('kage_mid', 3, 10), e('kage_big', 1, 40)] },
     reward: { orbs: stageOrbs(50) * 2 }, evidenceChance: 0.3,

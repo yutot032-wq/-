@@ -71,7 +71,7 @@ export class Battle {
     this.bossSpawned = false;
     this.bossSpawnTime = 0;
     this.uid = 1;
-    this.stats = { enemyAttacks: 0 }; // 検証用（敵が一度も攻撃できない＝ハメの検出）
+    this.stats = { enemyAttacks: 0, poison: 0, bossDmg: 0, bossPoison: 0, critHeals: 0 }; // 検証用（毒のダメージ、ボスへのダメージ、人魚の回復の回数） // 検証用（敵が一度も攻撃できない＝ハメの検出）
     this.frontX = L.carX + (L.nestX - L.carX) * CONFIG.holdLineRatio;
     this.escort = !!stage.special?.escort;
     this.choice = stage.special?.openingChoice || null; // 答えるまで戦闘は始まらない
@@ -96,7 +96,7 @@ export class Battle {
       large: (src.tags || []).includes('large'),
       x: side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset,
       yOff: this.rng() * 18 - 9,
-      hp, maxHp: hp, atk: src.atk, interval: src.interval * (ab.intervalMul || 1),
+      hp, maxHp: hp, atk: src.atk * (ab.atkMul || 1), interval: src.interval * (ab.intervalMul || 1),
       rangeKey: src.range,
       range: CONFIG.range[src.range] + this.rng() * 6,
       speed: CONFIG.speed[src.speed] * (ab.speedMul || 1),
@@ -104,6 +104,7 @@ export class Battle {
       ab, flying: !!ab.flying, dashing: !!ab.dash,
       cd: 0.3, wrapCd: 0, sleepCd: ab.sleep ? (side === 'ally' ? 2 : ab.sleep.cooldown) : 0, ramp: 0, shot: 0, down: 0, windUsed: false, revived: false, stun: 0, stunKind: null, ccImmune: 0, healPool: hp * R.healCapPerSec,
       squad: 0, tails: 0, grown: 0, webCd: 1.5, stepCd: 0, contraryWeak: 0, hidden: false, mimic: null, // 追加仕様06: 組・尾の数・大きくなった回数・巣を張る間隔・像の一歩・あべこべの弱り・穴の中・化けている相手
+      poisonT: 0, poisonDps: 0, poisonTick: 0, poisonBy: null, leapCd: 0, leapGuard: 0, tunnelUsed: false, abductCd: ab.abduct ? ab.abduct.first ?? 3 : 0, abductedAt: -99, charging: false, charge: 0, swampT: 0, ccChain: 0, // 追加仕様07: 毒・跳びこえ・トンネル・連れ去り・溜め・毒沼・続けて止められた回数
       slow: 0, slowT: 0, haste: 0, hasteT: 0, hasteGap: 0, combo: 0, atkCount: 0, freezeCd: 0, diving: !!ab.dive, // 鈍足・加速・連続攻撃の番号・凍らせる間隔・急降下の前か
       age: 0, dry: false, struck: false,
       alive: true, moving: true, hitFlash: 0, atkAnim: 0,
@@ -148,7 +149,8 @@ export class Battle {
     if (target.isBoss || target.large) duration *= R.ccBigMul;
     target.stun = duration;
     target.stunKind = kind;
-    target.ccImmune = duration + R.ccImmune;
+    target.ccImmune = duration + R.ccImmune + this.ccChain(target);
+    this.breakCharge(target);
     if (target.isBoss && this.trial) this.emit('onBossStun', kind);
     return true;
   }
@@ -157,9 +159,88 @@ export class Battle {
     if (!target.alive || target.kind !== 'unit' || target.ccImmune > 0 || target.stationary || target.down > 0 || target.hidden) return false;
     if (target.isBoss || target.large) dist *= R.ccBigMul;
     target.x = clampX(target.x + dir * dist);
-    target.ccImmune = R.ccImmune;
+    target.ccImmune = R.ccImmune + this.ccChain(target);
     target.knockT = 0.4; // 見た目用（伸びて、着地でつぶれる）
+    this.breakCharge(target);
     return true;
+  }
+  // ハメを0にする決まり: 足止め・吹き飛ばし・連れ去りを、一度も攻撃できないまま続けて受けると、そのたびに「受けない時間」が延びる（攻撃できたら元に戻る）。
+  // 腕試しのボスは、弱点の道具の効き方が変わってしまうので、この決まりの外
+  ccChain(t) {
+    if (t.isBoss && this.trial) return 0;
+    const n = t.ccChain++;
+    return Math.min(R.ccChain.max, R.ccChain.add * n);
+  }
+  // 溜めている途中に足止め・吹き飛ばしを受けると、溜めはやり直し（漆黒ライオン）
+  breakCharge(t) {
+    if (!t.charging) return;
+    t.charging = false;
+    t.charge = 0;
+    t.cd = 0.3;
+    this.say('炎が消えた', t.x, L.groundY - t.radius * 2 - 40);
+    if (t.isBoss && this.trial) this.emit('onBossChargeBreak');
+  }
+  // 毒: しばらくの間、じわじわダメージ。同じ相手には常に1つだけ（かけ直すと時間が元に戻るだけで、重ならない。強さは強い方）。ボスと大型は半分
+  applyPoison(t, by, p) {
+    if (!t.alive || t.kind !== 'unit' || t.down > 0 || t.hidden) return false;
+    let dps = by.atk * p.rate;
+    if (t.isBoss || t.large) dps *= R.poison.bigMul;
+    const fresh = !(t.poisonT > 0);
+    t.poisonDps = fresh ? dps : Math.max(t.poisonDps, dps);
+    t.poisonT = p.duration;
+    t.poisonBy = by;
+    if (fresh) t.poisonTick = R.poison.tick;
+    if (t.side === 'ally' && by.isBoss && this.trial && !t.wasPoisoned) { t.wasPoisoned = true; this.emit('onAllyPoisoned', t); }
+    return true;
+  }
+  // 連れ去り（宇宙人）: いちばん前の相手を count 体、相手の拠点の前まで戻す。吹き飛ばしの大きいものとして扱う（耐性中は効かない。受けたあと5秒は足止めも吹き飛ばしも受けない。
+  // 30秒以内に続けて受けると、戻す距離は半分）。ボス・大型・動かない相手は、少し押し返すだけ。ダメージは無い
+  abduct(u, count) {
+    const dir = u.side === 'ally' ? 1 : -1;
+    const home = u.side === 'ally' ? this.nest : this.car;
+    const list = [];
+    for (const t of this.units) {
+      if (!t.alive || t.side === u.side || t.down > 0 || t.hidden || t.ccImmune > 0 || t.stunKind === 'happy') continue;
+      if ((home.x - t.x) * dir < R.abduct.minGap) continue; // もう拠点の近くにいる相手は、連れ去っても意味がない
+      if (t.abducted && !(t.isBoss && this.trial)) continue; // 一度連れ去られた相手は、攻撃できるまで、もう連れ去られない（ハメを0にする決まり）
+      list.push(t);
+    }
+    list.sort((a, b) => (a.x - b.x) * dir);
+    let n = 0;
+    for (const t of list) {
+      if (n >= count) break;
+      if (t.isBoss || t.large || t.stationary) { if (this.knock(t, R.abduct.push, dir)) n++; continue; }
+      let dist = (home.x - dir * (home.radius + t.radius + R.abduct.back) - t.x) * dir;
+      if (this.time - t.abductedAt < R.abduct.repeatWindow) dist *= R.abduct.repeatMul;
+      if (dist <= 0) continue;
+      this.effects.push({ type: 'abduct', x: t.x, x2: clampX(t.x + dir * dist), t: 0.6, max: 0.6 });
+      t.x = clampX(t.x + dir * dist);
+      t.ccImmune = R.ccImmune + this.ccChain(t);
+      t.abductedAt = this.time;
+      t.abducted = true;
+      t.knockT = 0.4;
+      this.breakCharge(t);
+      n++;
+      if (t.side === 'ally' && u.isBoss && this.trial) this.emit('onAllyAbducted', t);
+    }
+    if (n) this.say('ふわっ…', u.x, L.groundY - 170);
+    return n;
+  }
+  // 溜め技（漆黒ライオンの第4形態）: 前の地面にたたきつける。前方の広い範囲に大きなダメージ
+  slam(u) {
+    const c = u.ab.charge;
+    const dir = u.side === 'ally' ? 1 : -1;
+    u.atkAnim = 0.28;
+    if (u.side === 'enemy') this.stats.enemyAttacks++;
+    u.ccChain = 0;
+    this.effects.push({ type: 'shock', x: u.x + dir * c.radius * 0.5, r: c.radius * 0.55, t: 0.45, max: 0.45 });
+    this.say('どごぉん！', u.x + dir * 60, L.groundY - 150);
+    for (const t of this.opponents(u)) {
+      const gap = (t.x - u.x) * dir - (t.kind === 'base' ? t.radius : 0);
+      if (gap < -40 || gap > c.radius) continue;
+      this.damage(t, u.atk * c.mul * (1 - R.damageSpread + this.rng() * R.damageSpread * 2), u);
+    }
+    this.sounds.push(`attack:${u.defId}:${u.form}`);
   }
   // 回復。1体につき毎秒「最大体力の3%」まで。ボスは半分。
   heal(u, amount) {
@@ -364,9 +445,15 @@ export class Battle {
     if (!this.choice) return;
     const correct = index === this.choice.correct;
     this.choiceFx = this.choice.effects ? this.choice.effects[index] : null; // 答えごとの効果（data/trials.js。ボスが出るときにかかる）
-    if (this.choiceFx && this.boss) { const b = this.boss; const fx = this.choiceFx; if (fx.atkMul) b.atk *= fx.atkMul; if (fx.freezeMul) b.freezeMul = fx.freezeMul; if (fx.ease) { b.easeMul = fx.ease.mul; b.easeUntil = this.time + fx.ease.seconds; } }
+    if (this.choiceFx && this.boss) { const b = this.boss; const fx = this.choiceFx; if (fx.atkMul) b.atk *= fx.atkMul; if (fx.freezeMul) b.freezeMul = fx.freezeMul; if (fx.ease) { b.easeMul = fx.ease.mul; b.easeUntil = this.time + fx.ease.seconds; } this.bossChoiceFx(b, fx); }
     this.choice = null;
     this.emit('onChoice', correct);
+  }
+  // 問いかけの答えの効果（バニーマン）: speedMul=怒って速くなる / rush=朧車へまっすぐ跳んでくる / pause=しばらく立ち止まる
+  bossChoiceFx(b, fx) {
+    if (fx.speedMul) { b.speed *= fx.speedMul; b.interval /= fx.speedMul; }
+    if (fx.rush) b.x = clampX(L.carX + CONFIG.baseRadius + b.radius + fx.rush);
+    if (fx.pause) { b.stun = fx.pause; b.stunKind = 'pause'; }
   }
   canKnock() {
     if (!this.stage.special?.knock || this.bossSpawned || !this.nest.alive || this.result) return false;
@@ -439,6 +526,7 @@ export class Battle {
         if (fx.atkMul) this.boss.atk *= fx.atkMul;
         if (fx.freezeMul) this.boss.freezeMul = fx.freezeMul;
         if (fx.ease) { this.boss.easeMul = fx.ease.mul; this.boss.easeUntil = this.time + fx.ease.seconds; }
+        this.bossChoiceFx(this.boss, fx);
       }
     } else {
       this.boss = this.makeEnemy(d, { isBoss: true, yOff: 0, summonT: d.summon ? d.summon.every * 0.6 : 0, stationary: !!d.stationary, takenMul: d.takenMul || 1, closeWeak: d.closeWeak || 1, baseAtk: d.atk * this.scale, phase: -1 });
@@ -642,6 +730,20 @@ export class Battle {
     // 足止めの間も進む時間（止めても、まねが解けている時間や、あべこべの弱りは延びない）
     if (u.contraryWeak > 0) u.contraryWeak -= dt;
     if (u.isBoss && u.ab.mimicBoss) this.updateMimicBoss(u, dt);
+    // 毒: 足止めの間も進む
+    if (u.poisonT > 0) {
+      u.poisonT -= dt;
+      if ((u.poisonTick -= dt) <= 0) {
+        u.poisonTick += R.poison.tick;
+        let amount = u.poisonDps * R.poison.tick;
+        if (R.poison.noKill) amount = Math.min(amount, u.hp - 1); // 毒だけでは倒れない（設定で切り替え）
+        if (amount > 0) this.damage(u, amount, u.poisonBy, true);
+        if (!u.alive || u.down > 0) return;
+      }
+      if (u.poisonT <= 0) { u.poisonT = 0; u.poisonDps = 0; }
+    }
+    if (u.leapGuard > 0) u.leapGuard -= dt;
+    if (u.leapCd > 0) u.leapCd -= dt;
     if (u.stun > 0) {
       u.stun -= dt;
       u.moving = false;
@@ -654,6 +756,19 @@ export class Battle {
     if (u.side === 'ally' && this.pairOn[u.defId]) rate *= this.pairOn[u.defId];
     if (u.ab.contrary) rate *= 1 + (this.contraryMul(u) - 1) * R.contraryWeak.speedShare; // 天邪鬼: 体力が減るほど攻撃が速い
     u.cd -= dt * rate;
+    // 溜めている間は動かない。溜め終わったら、たたきつける
+    if (u.charging) {
+      u.moving = false;
+      if ((u.charge -= dt * rate) <= 0) { u.charging = false; this.slam(u); u.cd = u.interval; }
+      return;
+    }
+    // 毒沼（ポンダの第4形態）: まわりの敵全員に、毒を与え続ける
+    if (u.ab.poison && u.ab.poison.swamp && (u.swampT -= dt) <= 0) {
+      u.swampT = 0.5;
+      for (const t of this.units) if (t.alive && t.side !== u.side && Math.abs(t.x - u.x) <= u.ab.poison.swamp + t.radius) this.applyPoison(t, u, u.ab.poison);
+    }
+    // 連れ去り（宇宙人）
+    if (u.ab.abduct && (u.abductCd -= dt) <= 0) u.abductCd = this.abduct(u, u.ab.abduct.targets) ? u.ab.abduct.cooldown : 1;
     // クラーケン: 出撃から一定時間で穴に帰る（倒されたわけではないので、倒れた数には数えない）
     if (u.hidden && (u.life -= dt) <= 0) {
       u.alive = false;
@@ -737,6 +852,22 @@ export class Battle {
       this.diveStrike(u);
       return;
     }
+    // 跳びこえ（バニーマン）: いちばん前の相手が近づいたら、飛び越えて背後に降りる（着地からしばらくは、受けるダメージが半分）
+    if (u.ab.leap && u.leapCd <= 0) {
+      let front = null;
+      for (const t of this.units) if (t.alive && t.side !== u.side && t.down <= 0 && !t.hidden && (t.x - u.x) * dir > 0 && (!front || (t.x - front.x) * dir < 0)) front = t;
+      if (front && (front.x - u.x) * dir - front.radius - u.radius <= R.leapRange) {
+        const lp = u.ab.leap;
+        this.effects.push({ type: 'poof', x: u.x, y: L.groundY - u.radius, r: u.radius * 0.7, t: 0.3, max: 0.3 });
+        u.x = clampX(front.x + dir * (front.radius + u.radius + 4));
+        u.leapCd = lp.cooldown;
+        u.leapGuard = lp.guard || 0;
+        u.leapT = 0.35; // 見た目用（跳ねる）
+        u.cd = Math.min(u.cd, 0.2);
+        u.dashing = false;
+        this.say('ぴょん', u.x, L.groundY - 120);
+      }
+    }
     let targets = this.findTargets(u, u.ab.multiTarget || 1);
     // すり抜け（スカイフィッシュ）: いちばん前の敵を pierce 体すり抜けて、その後ろの敵を攻撃する
     let passed = NONE;
@@ -760,6 +891,7 @@ export class Battle {
           this.say('ぐるぐる巻き！', target.x, L.groundY - 100);
         }
       }
+      if (u.cd <= 0 && u.atk > 0 && u.ab.charge) { u.charging = true; u.charge = u.ab.charge.time; this.say('ごごご…', u.x, L.groundY - u.radius * 2 - 40); return; } // 溜めはじめる（漆黒ライオンの第4形態）
       if (u.cd <= 0 && u.atk > 0) {
         for (const t of targets) this.attack(u, t);
         if (u.ab.pierceAll) for (const t of passed) if (t.alive) this.damage(t, u.atk, u); // すり抜けた敵にも当たる
@@ -841,7 +973,23 @@ export class Battle {
     const dir = u.side === 'ally' ? 1 : -1;
     const first = !u.struck;
     u.struck = true;
+    u.ccChain = 0; // 攻撃できたら、「続けて止められた回数」は元に戻る
+    u.abducted = false;
+    u.face = target.x >= u.x ? 1 : -1; // 見た目用（背後に降りたバニーマンは、ふり向いて攻撃する）
+    const behind = !!u.ab.leap && target.kind === 'unit' && (u.x - target.x) * dir > 0; // 相手の背後から攻撃している
     let hits = [target];
+    // 自分のまわりの広い範囲（漆黒ライオンの第3形態）
+    if (u.ab.selfSplash) {
+      hits = this.opponents(u).filter((t) => Math.abs(t.x - u.x) - (t.kind === 'base' ? t.radius : 0) <= u.ab.selfSplash);
+      if (!hits.includes(target)) hits.push(target);
+      this.effects.push({ type: 'shock', x: u.x, r: u.ab.selfSplash, t: 0.35, max: 0.35 });
+    }
+    // 背後からの攻撃が、小さな範囲攻撃になる（バニーマンの第4形態）
+    if (behind && u.ab.leap.splash) {
+      hits = this.opponents(u).filter((t) => Math.abs(t.x - target.x) - (t.kind === 'base' ? t.radius : 0) <= u.ab.leap.splash);
+      if (!hits.includes(target)) hits.push(target);
+      this.effects.push({ type: 'shock', x: target.x, r: u.ab.leap.splash, t: 0.35, max: 0.35 });
+    }
     if (u.ab.splashRadius) {
       hits = this.opponents(u).filter((t) => Math.abs(t.x - target.x) - (t.kind === 'base' ? t.radius : 0) <= u.ab.splashRadius);
       if (!hits.includes(target)) hits.push(target);
@@ -882,6 +1030,7 @@ export class Battle {
       if (u.ramp) amount *= 1 + u.ramp; // 攻撃するたびに上がった分
       if (u.tails) amount *= 1 + u.ab.tails.per * u.tails; // 尾の数だけ強い
       if (u.ab.contrary) amount *= this.contraryMul(u); // あべこべ: 体力が減るほど強い
+      if (behind) amount *= u.ab.leap.mul; // 背後からの攻撃
       if (alt) amount *= spark ? alt.sparkMul : alt.fireMul;
       if (u.ab.sleepBonus && t.stunKind === 'dream') amount *= u.ab.sleepBonus; // 眠っている相手の夢を食べる
       if (u.ab.freezeBonus && t.stunKind === 'freeze') amount *= u.ab.freezeBonus; // 凍っている相手への攻撃
@@ -897,6 +1046,7 @@ export class Battle {
       if (spark && t.alive && t.kind === 'unit') this.stun(t, alt.stun, 'flinch');
       this.effects.push({ type: 'hit', x: t.x - dir * Math.min(t.radius, 30), y: L.groundY - t.radius, t: 0.18, max: 0.18 });
       if (!t.alive || t.kind !== 'unit') continue;
+      if (u.ab.poison) this.applyPoison(t, u, u.ab.poison);
       if (u.ab.knockback) this.knock(t, u.ab.knockback, dir);
       if (u.ab.stunOnHit) this.stun(t, u.ab.stunOnHit.duration, 'flinch');
       if (u.ab.lift && u.liftsLeft > 0 && this.stun(t, u.ab.lift, 'lift')) u.liftsLeft--; // 触手が持ち上げる（1回の出撃で各触手1度だけ）
@@ -907,6 +1057,12 @@ export class Battle {
       if (u.ab.dashStun && first && this.stun(t, u.ab.dashStun, 'flinch')) this.say('ずばっ！', t.x, L.groundY - 110);
     }
     if (freeze) u.freezeCd = freeze.cooldown * (u.freezeMul || 1);
+    // クリティカル人魚の第4形態: 自分の超ダメージが出たとき、場の味方全員を少し回復する（毎秒の上限は heal が守る）
+    if (critOn && u.ab.crit.heal) {
+      for (const a of this.units) if (a.alive && a.side === u.side) this.heal(a, a.maxHp * u.ab.crit.heal);
+      this.say('ツイてる！', u.x, L.groundY - 130);
+      this.stats.critHeals++;
+    }
     // すっぱいの第4形態: ナイフで n 回攻撃するたびに、高速のパンチを hits 回たたき込む
     const fl = u.ab.flurry;
     if (fl && ++u.atkCount % fl.n === 0) {
@@ -917,7 +1073,7 @@ export class Battle {
     if (u.ab.knockRadius && target.kind === 'unit') for (const t of this.opponents(u)) if (t.kind === 'unit' && t.alive && !hits.includes(t) && Math.abs(t.x - target.x) <= u.ab.knockRadius) this.knock(t, u.ab.knockback, dir);
     if (u.ab.rampUp) u.ramp = Math.min(u.ab.rampUp.max, u.ramp + u.ab.rampUp.per);
     if (u.ab.lifesteal && dealt > 0) this.heal(u, dealt * u.ab.lifesteal);
-    this.sounds.push(`attack:${u.defId}`); // 攻撃音はキャラごと（data/audio.js の ATTACK_SE）
+    this.sounds.push(`attack:${u.defId}:${u.form}`); // 攻撃音はキャラごと（data/audio.js の ATTACK_SE）
   }
 
   // 急降下の一撃: 降りた所でいちばん近い相手に、攻撃の mul 倍。radius があれば範囲。stun があれば、先ににらんで足止め
@@ -938,7 +1094,7 @@ export class Battle {
       if (d.stun && t.kind === 'unit') this.stun(t, d.stun, 'flinch');
       this.damage(t, u.atk * d.mul, u);
     }
-    this.sounds.push(`attack:${u.defId}`);
+    this.sounds.push(`attack:${u.defId}:${u.form}`);
   }
 
   // 倒されるときの最後の一撃: いちばん近い敵に、半々で「足止め」か「少し吹き飛ばしてダメージ」。足止め・吹き飛ばしの決まり（耐性5秒など）はそのまま
@@ -1035,7 +1191,7 @@ export class Battle {
     const m = u.ab.mimic;
     const sa = src.ability || {};
     u.maxHp = u.hp = Math.round(src.hp * m.ratio);
-    u.atk = src.atk * m.ratio;
+    u.atk = src.atk * m.ratio; // 攻撃力の倍率（atkMul）や形の変わる能力は、まねない
     u.interval = src.interval * (sa.intervalMul || 1);
     u.rangeKey = src.range;
     u.range = CONFIG.range[src.range] + this.rng() * 6;
@@ -1100,16 +1256,20 @@ export class Battle {
     this.critNow = false;
   }
 
-  damage(t, amount, attacker) {
+  // poison=true は毒のダメージ（ルールの「攻撃が当たった」には数えない。近づかれると弱い、などの補正もかからない）
+  damage(t, amount, attacker, poison = false) {
     if (!t.alive || this.result || t.down > 0 || t.hidden) return 0;
+    if (t.leapGuard > 0) amount *= 0.5; // 跳びこえた直後（バニーマン）
     if (t.dry) amount *= t.ab.dryDamageMul;
     if (t.takenMul) amount *= t.takenMul; // 硬いボス
     if (t.ab) {
       if (t.ab.takenMul) amount *= t.ab.takenMul; // 防弾チョッキなど
       if (t.ab.harden && t.hp < t.maxHp * t.ab.harden.below) amount *= t.ab.harden.mul; // 体力が減ると硬くなる
     }
-    if (t.closeWeak && attacker.rangeKey === 'near') amount *= t.closeWeak; // 近づかれると弱いボス
-    if (t.isBoss && this.trial && attacker.side === 'ally') {
+    if (t.closeWeak && attacker.rangeKey === 'near' && !poison) amount *= t.closeWeak; // 近づかれると弱いボス
+    // 自分を攻撃した近接の相手にも、毒を与える（ポンダの第3形態から）
+    if (!poison && t.ab && t.ab.poison && t.ab.poison.thorns && attacker.kind === 'unit' && attacker.alive && attacker.side !== t.side && attacker.rangeKey === 'near') this.applyPoison(attacker, t, t.ab.poison);
+    if (t.isBoss && this.trial && attacker.side === 'ally' && !poison) {
       if (t.state === 'submerged' || t.state === 'flying') amount *= this.stage.boss.submerge.damageMul ?? 1; // 潜っている間は、ほとんど効かない
       this.hitMul = 1;
       this.emit('onBossHit', attacker);
@@ -1120,10 +1280,21 @@ export class Battle {
     if (t === this.car) this.emit('onCarHit', attacker);
     const dealt = Math.min(t.hp, amount);
     t.hp -= amount;
+    if (this.headless) { if (poison) this.stats.poison += dealt; if (t.isBoss) { this.stats.bossDmg += dealt; if (poison) this.stats.bossPoison += dealt; } if (attacker && attacker.kind === 'unit') attacker.dealt = (attacker.dealt || 0) + dealt; } // 検証用の記録
     t.hitFlash = 0.2;
-    if (!this.headless) this.fx.push({ k: 'dmg', x: t.x, r: t.radius, n: amount, side: t.side, base: t.kind === 'base', heavy: !!(attacker && (attacker.large || attacker.isBoss)), crit: !!this.critNow, strong: t.kind === 'unit' && amount >= t.maxHp * 0.3 });
+    if (!this.headless && !(poison && amount < 1)) this.fx.push({ k: 'dmg', poison, x: t.x, r: t.radius, n: amount, side: t.side, base: t.kind === 'base', heavy: !!(attacker && (attacker.large || attacker.isBoss)), crit: !!this.critNow, strong: t.kind === 'unit' && amount >= t.maxHp * 0.3 });
     if (t.hp <= 0 && t.kind === 'unit') {
       // 踏みとどまる: 1回の出撃につき一度だけ、体力の一部で立ち続ける
+      // トンネルの影に消えて、朧車の前に戻る（バニーマンの第3形態から。1回の出撃で1度だけ）
+      if (t.ab.tunnel && !t.tunnelUsed) {
+        t.tunnelUsed = true;
+        t.hp = Math.max(1, Math.round(t.maxHp * t.ab.tunnel));
+        this.effects.push({ type: 'poof', x: t.x, y: L.groundY - t.radius, r: t.radius, t: 0.4, max: 0.4 });
+        t.x = t.side === 'ally' ? L.carX + L.spawnOffset : L.nestX - L.spawnOffset;
+        t.stun = 0; t.stunKind = null; t.poisonT = 0; t.poisonDps = 0; t.leapCd = 2;
+        this.say('トンネルへ…', t.x, L.groundY - 110);
+        return dealt;
+      }
       if (t.ab.secondWind && !t.windUsed) {
         t.windUsed = true;
         t.hp = Math.max(1, Math.round(t.maxHp * t.ab.secondWind));
@@ -1176,7 +1347,7 @@ export class Battle {
         // 組で出るIDK（小さいおじさん）は、全員が倒れて1体と数える
         if (!this.squadAlive(t)) {
           this.allyDeaths++;
-          this.emit('onAllyDeath', t, attacker);
+          this.emit('onAllyDeath', t, attacker, !!this.critNow);
           this.growOthers(t);
         }
         if (t.ab.lastStrike) this.lastStrike(t);

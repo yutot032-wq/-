@@ -48,6 +48,9 @@
 //   killInState      … 相手が state（unmasked など）のあいだに倒すと達成
 //   maxSlept         … ボスに眠らされた仲間が合計 max 体になると失敗
 //   killAfterItem    … item を使ってから seconds 秒以内に倒すと達成
+//   maxNearOnField   … 近接の仲間を同時に max 体より多く出すと失敗 ／ maxPoisoned … ボスの毒にかかった仲間が合計 max 体で失敗
+//   noCritKill       … ボスの超ダメージで仲間を倒されると失敗 ／ maxAbducted … 連れ去られた仲間が合計 max 体で失敗
+//   chargeBreak      … ボスの溜めを、足止めか吹き飛ばしで1回以上止めると達成
 //
 // spawn（手下の出現）: firstDelay 秒後から interval 秒ごと。1体出るたび accel 倍して minInterval まで縮む。
 //   table の weight は出やすさ、from は開戦から何秒後に解禁か。
@@ -788,6 +791,112 @@ export const TRIALS = {
       { kind: 'manner', type: 'openingChoice',
         text: '開戦時の早撃ち勝負に勝つ（合図が出てから1秒以内に画面をタップ）',
         trace: '水おけのそばに、砂時計。「みっつ かぞえる まえに うて」。合図の前に撃つのは、負けだそうだ。' },
+    ],
+  },
+  // ================= 追加仕様07（5体） =================
+  bunnyman: {
+    level: 11, danger: 3, reward: { orbs: 420 },
+    rumor: '町はずれの橋の下で、うさぎの着ぐるみが、じっとこちらを見ていたらしい。',
+    site: { name: '町はずれの橋', spots: ['橋のたもと', 'トンネルの入口', '線路わき', '古い看板', '草むら'] },
+    nestName: 'トンネル', nestHp: 760,
+    bossTrigger: { type: 'time', seconds: 25 },
+    special: {
+      // 問い・選択肢・返事の文は data/text.js の OPENING_CHOICE。正解は「いっしょに渡ろう」
+      // effects … 答えごとの効果: 通る=怒って速くなる / 通らない=朧車へまっすぐ跳んでくる / いっしょに渡ろう=しばらく立ち止まる
+      openingChoice: { ...OPENING_CHOICE.bunnyman, correct: 2, effects: [{ speedMul: 1.25 }, { rush: 150 }, { pause: 8 }] },
+    },
+    boss: { hp: 3600, atk: 42, interval: 0.9, range: 'near', speed: 'fastish', size: 'normal', ability: { leap: { mul: 1.3, cooldown: 9, guard: 1 } } },
+    spawn: { firstDelay: 5, interval: 7, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 40), BIG(1, 150)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'flashlight', effect: { kind: 'stun', stunKind: 'flinch', duration: 9 },
+        text: '懐中電灯で照らすと立ち止まる',
+        trace: 'トンネルの入口に、電池の切れた懐中電灯が3つ。照らされると、着ぐるみは動かなくなるそうだ。' },
+      { kind: 'taboo', type: 'carHits', max: 2,
+        text: '朧車に2回触れさせない（背後を取らせない）',
+        trace: '線路わきの車に、斧のあとが1つ。前にいた者を飛び越えて、後ろから来たらしい。2つ目は、つけさせたくない。' },
+      { kind: 'manner', type: 'openingChoice',
+        text: '開戦時の問いかけに正しく答える',
+        trace: OPENING_CHOICE.bunnyman.trace },
+    ],
+  },
+  ponda: {
+    level: 17, danger: 3, reward: { orbs: 700 },
+    rumor: '竹やぶの奥で、白と紫のパンダが、あぶくを吹きながら寝ていたらしい。',
+    site: { name: '竹やぶの奥', spots: ['竹やぶの入口', '倒れた竹', '紫のキノコ', '小さな沼', '寝ころんだあと'] },
+    nestName: '竹やぶ', nestHp: 1000,
+    bossTrigger: { type: 'time', seconds: 30 },
+    boss: { hp: 6200, atk: 26, interval: 1.6, range: 'near', speed: 'slow', size: 'large', ability: { poison: { rate: 0.45, duration: 5, thorns: true } } },
+    spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 25), BIG(1, 110)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'sasa_dango', effect: { kind: 'stun', stunKind: 'distract', duration: 10 },
+        text: '笹だんごを食べるのに夢中になる',
+        trace: '倒れた竹のそばに、笹の葉だけが、きれいにたたんである。中身のだんごは、ひとつも残っていない。' },
+      { kind: 'taboo', type: 'maxNearOnField', max: 2,
+        text: '近接の仲間を同時に3体以上出さない（まとめて毒にかかる）',
+        trace: '紫のキノコのまわりに、足あとが3組。3組とも、同じ所でふらついている。近くで囲むと、まとめてやられる。' },
+      { kind: 'manner', type: 'maxPoisoned', max: 5,
+        text: '毒にかかった仲間が合計5体になる前に倒す',
+        trace: '小さな沼のふちに、石が4つ並べてある。「5つめは おかないでね〜」と、やわらかい字で書いてある。' },
+    ],
+  },
+  ningyo: {
+    level: 18, danger: 4, reward: { orbs: 760 },
+    rumor: '入り江の岩の上で、緑の髪の人魚が、貝がらを投げて運だめしをしていたらしい。',
+    site: { name: '入り江の岩場', spots: ['波うちぎわ', '割れた貝がら', '岩の上', '流れついた骨', '潮だまり'] },
+    nestName: '岩場', nestHp: 1000,
+    bossTrigger: { type: 'time', seconds: 30 },
+    boss: { hp: 4400, atk: 30, interval: 1.5, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, crit: { chance: 0.18 } } },
+    spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 25), BIG(1, 110)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'sonic', effect: { kind: 'stun', stunKind: 'flinch', duration: 9 },
+        text: '音波装置で歌がかき消され、怯む',
+        trace: '岩の上で、歌が聞こえた。船の汽笛が鳴ると、ぴたりと止まった。大きな音で、歌をかき消されるのが苦手らしい。' },
+      { kind: 'taboo', type: 'banDeploy', tag: 'water',
+        text: '水に関わる仲間を出さない（仲間だと思って油断しない）',
+        trace: '潮だまりに、落書き。「みずのこは みかた」。水の仲間を見ると、勝負をやめてしまうらしい。それでは認めてもらえない。' },
+      { kind: 'manner', type: 'noCritKill',
+        text: '超ダメージで仲間を倒されないうちに倒す',
+        trace: '割れた貝がらが、ひとつだけ深く岩にささっている。あの一発で倒された者は、「ツイてない」と言われて、追い返される。' },
+    ],
+  },
+  alien: {
+    level: 24, danger: 4, reward: { orbs: 1100 },
+    rumor: '夜の牧場の上に光る円盤が止まり、牛が1頭、ゆっくり浮かんでいったらしい。',
+    site: { name: '夜の牧場', spots: ['牧場の柵', '丸くたおれた草', '光のあと', '牛の水のみ場', '納屋の屋根'] },
+    nestName: '円盤', nestHp: 1150,
+    bossTrigger: { type: 'time', seconds: 30 },
+    boss: { hp: 3400, atk: 34, interval: 1.3, range: 'far', speed: 'slow', size: 'normal', ability: { projectile: true, abduct: { cooldown: 26, targets: 1, first: 8 } } },
+    spawn: { firstDelay: 5, interval: 6.5, minInterval: 4, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(3), MID(2, 25), BIG(1, 110)] },
+    rules: [
+      { kind: 'weak', type: 'useItem', item: 'camera', effect: { kind: 'stun', stunKind: 'flinch', duration: 9 },
+        text: 'カメラを向けると、円盤に隠れて攻撃が止まる',
+        trace: '納屋の屋根に、貼り紙。「撮影ハ ゴ遠慮クダサイ」。カメラを向けられると、円盤に隠れてしまうらしい。' },
+      { kind: 'taboo', type: 'maxAbducted', max: 2,
+        text: '仲間を2体以上連れ去られない',
+        trace: '丸くたおれた草のまんなかに、靴が片方。ひとりまでは「観光」、ふたりめからは「移住」になるそうだ。' },
+      { kind: 'manner', type: 'timeLimit', seconds: 90,
+        text: '90秒以内に倒す（母船が迎えに来る前に）',
+        trace: '光のあとに、焦げた数字が残っている。「90」。それを過ぎると、母船が迎えに来て、勝負はおあずけになる。' },
+    ],
+  },
+  lion: {
+    level: 31, danger: 5, reward: { orbs: 1750 },
+    rumor: '古い城あとで、黒い炎のたてがみのライオンが、石の上で昼寝をしていたらしい。',
+    site: { name: '古い城あと', spots: ['くずれた門', '焦げた石だたみ', '石の玉座', 'つめのあと', '日なたの石'] },
+    nestName: '玉座', nestHp: 1450,
+    bossTrigger: { type: 'time', seconds: 30 },
+    boss: { hp: 8800, atk: 34, interval: 3.2, range: 'near', speed: 'slowish', size: 'large', ability: { selfSplash: 100, charge: { time: 2.4, radius: 180, mul: 2.6 } } },
+    spawn: { firstDelay: 5, interval: 6, minInterval: 3.8, accel: 0.97, table: [DASH(1, 15), SHOT(1, 30), SMALL(2), MID(3, 15), BIG(1, 90)] },
+    rules: [
+      { kind: 'weak', type: 'hitBy', tag: 'water', damageMul: 1.25,
+        text: '水に関わる仲間の攻撃で炎が弱まる',
+        trace: '焦げた石だたみのうち、雨どいの下だけ、焦げていない。水がかかると、黒い炎は弱まるらしい。' },
+      { kind: 'taboo', type: 'banDeploy', tag: 'fire',
+        text: '火を持つ仲間を出さない（炎が大きくなる）',
+        trace: 'くずれた門に、古い立て札。「火気厳禁。王の炎が、よろこぶ」。火を持つ者が来ると、たてがみが大きくなる。' },
+      { kind: 'manner', type: 'chargeBreak',
+        text: '黒い炎を溜めている間に、足止めか吹き飛ばしで1回以上止めてから倒す',
+        trace: '石の玉座の前に、つめのあと。両手を上げて炎を溜めているところを止めた者だけを、王は「見どころがある」と言う。' },
     ],
   },
 };

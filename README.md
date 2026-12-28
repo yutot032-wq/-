@@ -268,6 +268,20 @@ tools/perf.sh lagperf.js      # 携帯で重くなる原因の計測（第4形�
 - 街: ドッペルゲンガーは同じ家の住人1体と同じ時間割・同じ好物になる（`copyLife`。`js/townLogic.js` の `lifeOf`・`foodOf`）。
 - 確認: `node tools/new06test.mjs`（10体の仕組み）、`node tools/new06test.mjs --special`（仕様書「特に確かめること」6つ）、`node tools/wildtest.mjs`（特別ステージの難しさ）、`tools/check.sh new06.js`（画面。`&h=22` で夜）。
 
+## 毒と新しい5体（追加仕様07）
+
+- 5体: バニーマン（速攻）・ポンダ（壁）・クリティカル人魚（遠距離）・宇宙人（遠距離）・漆黒ライオン（火力）。全部で40体。仕様は `追加仕様_07_新キャラ5体_第4弾.md`。
+- 毒（8つ目の特殊効果）: 受けた相手が、しばらくの間じわじわダメージを受ける。同じ相手には常に1つだけ（かけ直すと時間が元に戻るだけ。強さは強い方）。ボスと大型は半分。決まりの数値は `data/config.js` の `rules.poison`、かけるのは `js/battle.js` の `applyPoison`。戦闘中は、頭の上に紫の泡が出る。
+- 新しい能力（`data/idk.js` の先頭に説明）: `poison`（毒。`thorns`＝殴ってきた近接の相手にも、`swamp`＝まわり全員に）／`leap`（跳びこえて背後から攻撃）／`tunnel`（一度だけ朧車の前に戻る）／`abduct`（連れ去り。吹き飛ばしの大きいもの）／`selfSplash`・`atkMul`／`charge`（溜めてからたたきつける。足止め・吹き飛ばしでやり直し）／`crit.heal`（自分の超ダメージで、味方全員を少し回復）。
+- ハメを0にする決まり（`rules.ccChain`、`js/battle.js` の `ccChain`）: 足止め・吹き飛ばし・連れ去りを、一度も攻撃できないまま続けて受けると、「受けない時間」が4秒ずつ延びる（20秒まで。攻撃できたら元に戻る）。一度連れ去られた相手は、攻撃できるまで、もう連れ去られない。腕試しのボスは、この決まりの外（弱点の道具の効き方を変えないため）。
+- 腕試しの新しいルール（`js/rules.js`）: `maxNearOnField`・`maxPoisoned`・`noCritKill`・`maxAbducted`・`chargeBreak`。問いかけの答えの効果に `speedMul`・`rush`・`pause` を足した（バニーマン）。
+- 表示: 漆黒ライオンは外側に明るい光（`glow`）。第4形態は、溜めている間だけ第4形態の絵、歩いている間は第3形態の絵＋金の輪（`forms[3].chargeArt`）。バニーマンの第4形態は、満月のぶん大きく描く（`artScale`）。ポンダの第4形態は、足もとに毒沼の輪。ポンダの色違いは、紫の所だけ色を変える（`data/shiny.js` の `only`）。攻撃音は形態で変えられる（`data/audio.js` の `ATTACK_SE_FORM`）。
+- 新しい道具「笹だんご」（八百屋。ポンダの好物も兼ねる）と、好物4つ。絵は `tools/art/items4.mjs`・`tools/art/furniture5.mjs`（家具24個。漆黒ライオンの「つめとぎ柱」は、筋肉ネコと同じ家具を使う）。
+- なかよし（`friend`）は、並びで2体まで書ける（人魚＝ネッシー・クラーケン、宇宙人＝チュパカブラ・モスマン）。
+- 40体になったので、図鑑は10列×4段、編成は14列×3段。
+- 確認: `node tools/new07test.mjs`（「特に確かめること」5つ）、`tools/check.sh new07.js`。結果は `docs/バランス検証_追加仕様07.md`。
+- いっしょに入れた直し: 昼の二宮金次郎像は、街でも昼は石像として外に立つ（`js/scenes/town.js` の `statue`）。特別ステージ「狂った荒野」に、専用の背景（`assets/bg/wild.png`。`tools/art/backgrounds.mjs` の `wild`）。
+
 ## 携帯での軽さ（重くなるのを防ぐ決まり）
 
 - 毎コマの `shadowBlur`（ぼかし）は使わない。携帯ではとても重い。光は、作り置きの絵に焼きこむ（`js/draw.js` の `outlined` の `glow`）か、うすい線を重ねて出す。

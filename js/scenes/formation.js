@@ -65,7 +65,7 @@ export class FormationScene {
     IDKS.forEach((d, i) => {
       const many = IDKS.length > 16; // 25体は 9列×3段（16体までは 8列×2段）
       const lots = IDKS.length > 27; // 35体は 12列×3段（枠を細くする。役割は印だけ）
-      const r = lots ? { x: 30 + (i % 12) * 63.5, y: 278 + Math.floor(i / 12) * 90, w: 60, h: 86 } : many ? { x: 30 + (i % 9) * 84, y: 278 + Math.floor(i / 9) * 90, w: 80, h: 86 } : { x: 30 + (i % 8) * 95, y: 282 + Math.floor(i / 8) * 130, w: 89, h: 120 };
+      const r = IDKS.length > 36 ? { x: 30 + (i % 14) * 54.4, y: 278 + Math.floor(i / 14) * 90, w: 51.4, h: 86 } /* 40体は 14列×3段 */ : lots ? { x: 30 + (i % 12) * 63.5, y: 278 + Math.floor(i / 12) * 90, w: 60, h: 86 } : many ? { x: 30 + (i % 9) * 84, y: 278 + Math.floor(i / 9) * 90, w: 80, h: 86 } : { x: 30 + (i % 8) * 95, y: 282 + Math.floor(i / 8) * 130, w: 89, h: 120 };
       const owned = st.idk[d.id];
       const inParty = st.party.includes(d.id);
       // 仲間の枠は、形態に応じてキャラクターの色で染める。出撃に入っている仲間は、ふちを緑にする（えらんでいる仲間は黄色、第4形態は白）

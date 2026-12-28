@@ -6,4 +6,5 @@ export const TRIAL_PAR = {
   turbo_baba: 110, suit_gaikotsu: 95, kinniku_neko: 100, nekoinu: 90, yumeotoko: 105, akachibi: 85, sky_fish: 80, yokaiz: 60, yukionna: 60,
   hand: 125, doll: 85, yeti: 125, tengu: 120, mothman: 120, mega: 185, ojisan: 60, amanojaku: 55, kinjiro: 140, suppai: 90, tsuchigumo: 85,
   kyubi: 85, gashadokuro: 115, kraken: 105, doppel: 115, happy: 120,
+  bunnyman: 80, ponda: 100, ningyo: 85, alien: 105, lion: 100,
 };

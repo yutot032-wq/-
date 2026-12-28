@@ -234,7 +234,11 @@ const allowed = new Set(['entryStun', 'splashEcho', 'killHeal', 'warp', 'echoCou
   'rampUp', 'echoHit', 'altShot', 'sleepBonus', 'lastStrike', 'secondWind', 'revive', 'sleep',
   'lifesteal', 'regen', 'auraHeal', 'wrap', 'dashStun', 'stunOnHit', 'knockback', 'energyRegenMul', 'energyCapAdd',
   // 追加仕様05: 鈍足・加速・超ダメージと、新しい攻撃の形
-  'slowAura', 'slowOnHit', 'hasteAura', 'crit', 'combo', 'pierce', 'pierceAll', 'harden', 'takenMul', 'intervalMul', 'speedMul', 'everyN', 'dive', 'freeze', 'freezeBonus', 'knockRadius', 'deathKnock']);
+  'slowAura', 'slowOnHit', 'hasteAura', 'crit', 'combo', 'pierce', 'pierceAll', 'harden', 'takenMul', 'intervalMul', 'speedMul', 'everyN', 'dive', 'freeze', 'freezeBonus', 'knockRadius', 'deathKnock',
+  // 追加仕様06: 戦い方そのものが違う10体（効果は今までの7種類の範囲内）
+  'squad', 'contrary', 'statue', 'maxSame', 'statueStep', 'flurry', 'web', 'tails', 'grow', 'hidden', 'lift', 'mimic', 'lastShot',
+  // 追加仕様07: 毒と、新しい攻撃の形
+  'poison', 'leap', 'tunnel', 'abduct', 'selfSplash', 'atkMul', 'charge']);
 for (const y of [...IDKS, ...HUMANS]) {
   for (const ab of [y.ability, ...(y.forms || []).map((f) => f.ability)]) {
     for (const k of Object.keys(ab || {})) if (!allowed.has(k)) problems.push(`${y.name}: 決まりに無い能力 ${k}`);

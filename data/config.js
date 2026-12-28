@@ -60,6 +60,14 @@ export const CONFIG = {
     pairs: [{ ids: ['suppai', 'doll'], rate: 1.1 }], // いっしょに場にいると、攻撃が少し速くなる組（加速とは別枠。重ならない）
     mimicShape: ['projectile', 'remoteHand', 'splashRadius', 'multiTarget'], // ドッペルゲンガーがまねる「攻撃の形」
     mimicNumeric: ['rampUp', 'echoHit', 'echoCount', 'splashEcho', 'bonusVsRole', 'fullHpHaste', 'pierce', 'pierceAll', 'takenMul', 'harden', 'everyN', 'dash'], // 第4形態がまねる、数値だけの固有能力（特殊効果を含まないもの）
+    // ---- 追加仕様07 ----
+    // 毒: 受けた敵が、しばらくの間じわじわダメージを受け続ける（時間と強さは能力ごと。data/idk.js の poison）。同じ敵には常に1つだけ。ボスと大型は半分
+    // noKill … true にすると、毒だけでは体力を1より下に減らさない（検証で比べて、false にした。docs/バランス検証_追加仕様07.md）
+    poison: { bigMul: 0.5, tick: 0.5, noKill: !!Number(globalThis.process?.env?.POISON_NOKILL || 0) },
+    abduct: { push: 90, back: 70, minGap: 260, repeatWindow: 30, repeatMul: 0.5 }, // 連れ去り（宇宙人）: push=ボス・大型を押す距離 / back=拠点の前のどこへ戻すか / minGap=拠点にこれより近い相手は連れ去らない / 30秒以内に続けて受けると半分
+    leapRange: 70, // バニーマンが、いちばん前の相手を飛び越える距離（相手との隙間）
+    // ハメを0にする決まり: 足止め・吹き飛ばし・連れ去りを、一度も攻撃できないまま続けて受けると、「受けない時間」が add 秒ずつ延びる（max まで。攻撃できたら元に戻る）
+    ccChain: { add: Number(globalThis.process?.env?.CCCHAIN ?? 4), max: 20 },
     itemCooldown: 10, // 道具は種類ごとに、使ったあとこの秒数は使えない
     itemCarry: 3, // 1回の戦闘で使える、道具1種類あたりの個数
     enrageAfter: 300, // この秒数を過ぎると敵が大幅に強化される
@@ -192,6 +200,7 @@ export const BUDGET = {
   redeploy: 20, // 再出撃が早いほど加点（この値 ÷ 再出撃秒）
   // 固有能力の点（コスト1あたり）
   ability: {
+    poison: 0.35, leap: 0.15, tunnel: 0.1, abduct: 0.3, selfSplash: 0.35, charge: 0.3, // 追加仕様07（毒は強さの予算に入れ、そのぶん素の数値を下げる）
     energyRegenMul: 0.5, energyCapAdd: 0.1, wrap: 0.4, knockback: 0.2, lifesteal: 0.2, splashRadius: 0.35, regen: 0.2,
     flying: 0.1, dash: 0.05, dryAfter: -0.1, stunOnHit: 0.25, dashStun: 0.15, auraHeal: 0.25, multiTarget: 0.4, spawnCount: 0.5, fullHpHaste: 0.1,
     echoHit: 0.15, rampUp: 0.25, altShot: 0.2, lastStrike: 0.15, sleep: 0.35, sleepBonus: 0.15, secondWind: 0.15, revive: 0.5,

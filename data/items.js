@@ -49,6 +49,12 @@ export const ITEMS = [
   { id: 'bin_gyunyu', name: 'びんの牛乳', food: true, time: 600, color: '#f4f1ea', desc: 'がしゃどくろの好物。骨にいい。' },
   { id: 'konbu', name: '昆布', food: true, time: 720, color: '#3f5a3a', desc: 'クラーケンの好物。' },
   { id: 'bean_can', name: '豆の缶詰', food: true, time: 720, color: '#c86a3a', desc: 'ハッピーの好物。缶ごと温める。' },
+  // 追加仕様07の好物（5つ）。笹だんごは、ポンダの腕試しの道具でもある
+  { id: 'carrot_cake', name: 'にんじんケーキ', food: true, time: 720, color: '#e8964a', desc: 'バニーマンの好物。にんじんの所から食べる。' },
+  { id: 'sasa_dango', name: '笹だんご', tool: true, invasion: { ids: ['kagakusha'], duration: 5, text: '科学者が笹だんごを調べている' }, food: true, time: 600, color: '#6aa85a', desc: 'ポンダが食べるのに夢中になる。ポンダの好物でもある。' },
+  { id: 'pearl_candy', name: '真珠のあめ', food: true, time: 720, color: '#e8e4f0', desc: 'クリティカル人魚の好物。当たりが入っているかは、運しだい。' },
+  { id: 'glow_jelly', name: '光るゼリー', food: true, time: 720, color: '#b8f08a', desc: '宇宙人の好物。暗い所で、ぼんやり光る。' },
+  { id: 'pepper_meat', name: '黒こしょうの肉', food: true, time: 840, color: '#6a4a3a', desc: '漆黒ライオンの好物。王の食事、らしい。' },
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 

@@ -21,7 +21,7 @@ export default async function({g,ui,frames,tap,at,q,log,stop}){
   tap('はじめる'); frames(2); tap('とばす'); for(let i=0;i<7;i++) tap('dialog');
   const st=g.state; st.orbs=99999; st.battleTip=true; st.requests={day:'',made:0,orbs:0,nextAt:Infinity,list:[]};
   const form=Number(q.get('form')||1);
-  if(IDKS.length!==35) throw new Error('35体でない: '+IDKS.length);
+  if(IDKS.length<35) throw new Error('35体より少ない: '+IDKS.length);
   for(const y of IDKS){ const n=NEW.includes(y.id); st.idk[y.id]={count:1,level:form>=4?42:form>=3?34:form>=2?12:8,form:n?form:Math.min(form,3)}; st.zukan[y.id]={seen:true,rules:[true,true,true],wins:1,befriended:1}; }
   for(const id of ['candy','flashlight','pomade','sonic','camera','decoy','aburaage']) st.items[id]=9;
   // データのつながり: 好物・作る店・家具5つ・腕試し・台詞・言い伝え・色違い・相性

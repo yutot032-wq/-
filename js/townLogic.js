@@ -344,7 +344,7 @@ export function hangoutOf(state, id, facts = townFacts(state), date = new Date()
 
 // 相性の良い仲間。自分が選んだ相手と、自分を選んでいる相手の両方（組み合わせは、おたがいさま）
 const FRIENDS = {};
-for (const y of IDKS) { (FRIENDS[y.id] ||= new Set()).add(y.friend); (FRIENDS[y.friend] ||= new Set()).add(y.id); }
+for (const y of IDKS) for (const f of [].concat(y.friend)) { (FRIENDS[y.id] ||= new Set()).add(f); (FRIENDS[f] ||= new Set()).add(y.id); } // friend は、1体でも並びでもよい
 export const friendsOf = (id) => [...(FRIENDS[id] || [])];
 export const isFriend = (a, b) => !!FRIENDS[a] && FRIENDS[a].has(b);
 const friendNames = (id) => friendsOf(id).map((f) => IDK_BY_ID[f].name).join('か');

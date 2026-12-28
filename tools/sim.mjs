@@ -335,6 +335,37 @@ export const SCENARIOS = {
     brute(b);
     if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.time - b.bossSpawnTime > 3) b.useItem('decoy');
   } },
+  // ---- 追加仕様07 ----
+  // 「いっしょに渡ろう」と答える。待ての線で受けて、飛び越えてきたら後ろの仲間でたたく。朧車に近づいたら懐中電灯
+  bunnyman: { ids: ['jinmenken', 'kappa', 'zashiki', 'hanako', 'ittan'], items: ['flashlight'], play(b) {
+    if (b.choice) b.answerChoice(2);
+    b.order = 'hold';
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 520) b.useItem('flashlight');
+  } },
+  // 近接はビッグフットだけ（2体まで）。あとは遠くから撃つ。毒にかかる仲間を増やさないよう、笹だんごで止めている間にけずる
+  ponda: { ids: ['bigfoot', 'zashiki', 'hanako', 'doll', 'yukionna'], items: ['sasa_dango'], play(b) {
+    b.order = 'hold';
+    if (!b.allyCount('zashiki')) b.deploy('zashiki');
+    if (!b.allyCount('bigfoot')) b.deploy('bigfoot');
+    if (b.energy > 300 || b.bossActive()) pick(b, ['doll', 'hanako', 'yukionna']);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.boss.x < 760) b.useItem('sasa_dango');
+  } },
+  // 水に関わる仲間は連れていかない。硬い壁で超ダメージを受け、音波装置で歌を止めている間に倒す
+  ningyo: { ids: ['bigfoot', 'zashiki', 'hanako', 'kuchisake', 'chupacabra'], items: ['sonic'], play(b) {
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.time - b.bossSpawnTime > 2) b.useItem('sonic');
+  } },
+  // 90秒以内。カメラで円盤に隠れさせて、連れ去りを遅らせる
+  alien: { ids: ['bigfoot', 'zashiki', 'hanako', 'nekoinu', 'kuchisake'], items: ['camera'], play(b) {
+    brute(b);
+    if (b.bossActive() && b.boss.stun <= 0 && b.boss.ccImmune <= 0 && b.time - b.bossSpawnTime > 4) b.useItem('camera');
+  } },
+  // 火を持つ仲間は連れていかない。河童とクリティカル人魚（水に関わる仲間）の攻撃で炎を弱め、ビッグフットと天狗の吹き飛ばしで溜めを止める
+  lion: { ids: ['bigfoot', 'kappa', 'ningyo', 'zashiki', 'tengu'], items: [], play(b) {
+    if (b.bossActive() && !b.allyCount('ningyo')) b.deploy('ningyo'); // 相手が出てきたら、人魚を後ろに置いて撃たせる
+    brute(b);
+  } },
 };
 
 export function run(id, { levelAdd = 2, seed = 1, ids } = {}) {

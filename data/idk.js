@@ -32,6 +32,16 @@
 //   [吹き飛ばし] knockback … 攻撃した敵を後ろへ飛ばす距離(px) ／ knockbackSplash … その範囲
 //   [霊力増加]  energyRegenMul … 場にいる間、霊力の回復が何倍か（同時に1体分だけ有効）／ energyCapAdd … 上限の上乗せ
 //
+//   ---- 追加仕様07で足した効果「毒」（強さの決まりは data/config.js の rules.poison）と、新しい攻撃の形 ----
+//   [毒]        poison {rate, duration, thorns, swamp} … 攻撃した相手に毒（duration 秒のあいだ、毎秒 攻撃力の rate 倍）。同じ相手には常に1つだけ。
+//               thorns … 自分を攻撃した近接の敵にも毒 ／ swamp … この半径の敵全員に毒を与え続ける
+//   [超ダメージ] crit.heal … 自分の超ダメージが出たとき、場の味方全員を最大体力のこの割合だけ回復（回復の毎秒上限は守る）
+//   [吹き飛ばし] abduct {cooldown, targets} … cooldown 秒ごとに、いちばん前の敵を targets 体、相手の拠点の前まで戻す（ダメージは無い。ボスと大型は少し押すだけ）
+//   [数値・形]  leap {mul, cooldown, guard, splash} … いちばん前の敵を飛び越えて背後に降りる。背後からの攻撃は mul 倍。着地から guard 秒は受けるダメージ半分。splash があれば背後からの攻撃が範囲攻撃
+//               tunnel … 倒されそうになると、一度だけ、最大体力のこの割合を残して朧車の前に戻る
+//               selfSplash … 自分のまわりのこの半径の敵すべてに当たる ／ atkMul … 攻撃力の倍率
+//               charge {time, radius, mul} … 攻撃の前に time 秒溜めてから、前の地面にたたきつける（radius の範囲に mul 倍）。溜め中に足止め・吹き飛ばしを受けると、やり直し
+//
 //   ---- 追加仕様05で足した3つの効果（鈍足・加速・超ダメージ。強さは data/config.js の rules.slow / haste / crit）と、新しい攻撃の形 ----
 //   [鈍足]      slowAura {radius, power} … まわりの敵を遅くする（power は 'weak' か 'strong'）／ slowOnHit {chance, power, duration} … 攻撃が当たると、確率で遅くする
 //   [加速]      hasteAura {radius, power} … まわりの味方を一時的に速くする（かけ直しまでに間がある）
@@ -816,6 +826,113 @@ export const IDKS = [
         evolveBy: { stage: 'wild' } },
     ],
   },
+  // ================= 追加仕様07（5体・第4弾）。新しい特殊効果「毒」が入る =================
+  {
+    id: 'bunnyman', name: 'バニーマン', lineage: '都市伝説', role: 'fast',
+    cost: 180, hp: 120, atk: 26, interval: 0.9, range: 'near', speed: 'fast', redeploy: 14,
+    size: 'normal', color: '#d8d0c8', tags: ['blade'],
+    abilityText: '跳ねて、いちばん前の敵を飛び越え、背後に降りて攻撃する。背後からの攻撃は1.5倍',
+    ability: { leap: { mul: 1.5, cooldown: 8, guard: 2 } },
+    description: 'うさぎの着ぐるみを着た男。橋とトンネルにあらわれる。中にだれがいるのかは、だれも聞かない。',
+    active: 'night', food: 'carrot_cake', shop: 'craft', rumorChapter: 2, hangout: { tiles: ['rail', 'pond'], text: '線路ぞい、踏切、池のふち' }, dislike: 'butcher', friend: 'hanako',
+    life: { wake: 19, work: [[21, 4]], sleep: 8, holidays: [0] },
+    wish: { type: 'near', tile: 'pond', dist: 2, diag: true, count: 1, text: '池のふち（橋のかわり）' },
+    likes: ['sewing_box', 'carrot_pillow', 'patch_basket', 'tunnel_photo', 'kigurumi_hanger'],
+    attracts: ['hanako', 'kuchisake'],
+    forms: [
+      { name: 'バニーマン', look: 'つぎはぎの、うさぎの着ぐるみ。小さな手斧' },
+      { name: '斧のバニーマン', look: '大きな斧をかつぐ', abilityText: '背後からの攻撃は1.5倍。足が速くなる', ability: { leap: { mul: 1.5, cooldown: 8, guard: 2 }, speedMul: 1.15 } },
+      { name: 'トンネルの主', look: '黒い着ぐるみ。赤い目。背後にトンネルの影', abilityText: '背後からの攻撃は1.5倍。倒されそうになると、一度だけトンネルの影に消えて朧車の前に戻る',
+        ability: { leap: { mul: 1.5, cooldown: 8, guard: 2 }, speedMul: 1.15, tunnel: 0.2 }, statMul: 1.1, require: need('photo', 'footprint') },
+      { name: '月のうさぎ', look: '金のつぎはぎ。杵を持つ。背後に満月', abilityText: '杵でたたく。背後からの攻撃が、小さな範囲攻撃になる。一度だけ朧車の前に戻る', artScale: 1.15, // artScale … 絵に大きな飾り（満月）が入っているので、戦闘ではこの倍率で大きく描いて、体の大きさをそろえる
+        ability: { leap: { mul: 1.5, cooldown: 8, guard: 2, splash: 55 }, speedMul: 1.15, tunnel: 0.2 }, statMul: 1.04 },
+    ],
+  },
+  {
+    id: 'ponda', name: 'ポンダ', lineage: 'オリジナル', role: 'wall',
+    cost: 260, hp: 760, atk: 14, interval: 1.6, range: 'near', speed: 'slow', redeploy: 24,
+    size: 'large', color: '#6a4aa8', tags: [],
+    abilityText: '体力が高い。攻撃した相手に毒を与える（5秒間、じわじわダメージ）',
+    ability: { poison: { rate: 0.35, duration: 5 } },
+    description: 'パンダの黒いところが、紫。さわると、あぶない。本人は、あまり気にしていない。よく寝る。',
+    active: 'day', food: 'sasa_dango', shop: 'greengrocer', rumorChapter: 3, hangout: { tiles: ['forest', 'grass'], text: '森、草むら' }, dislike: 'diner', friend: 'tsuchigumo',
+    life: { wake: 10, work: [[11, 15]], nap: [[15, 18]], sleep: 20, holidays: [1, 3, 5] },
+    wish: { type: 'near', tile: 'forest', dist: 2, diag: true, count: 1, text: '森のそば' },
+    likes: ['sasa_pot', 'mushroom_chair', 'nap_hammock', 'bubble_jar', 'purple_zabuton'],
+    attracts: ['tsuchigumo', 'bigfoot'],
+    forms: [
+      { name: 'ポンダ', look: '黒いところが紫のパンダ。口から、あぶく' },
+      { name: '毒の笹のポンダ', look: '紫の笹をくわえる', abilityText: '体力が高い。毒のダメージが上がる', ability: { poison: { rate: 0.45, duration: 5 } } },
+      { name: '毒キノコのポンダ', look: '背中と頭に毒キノコ', abilityText: '毒が8秒つづく。自分を攻撃した近接の敵にも、毒を与える',
+        ability: { poison: { rate: 0.45, duration: 8, thorns: true } }, statMul: 1.1, require: need('hair', 'footprint') },
+      { name: '毒沼の主', look: 'キノコの冠。足もとに毒沼。金の後光', abilityText: '足もとに毒沼が広がり、まわりの敵全員に毒を与え続ける。自分を攻撃した近接の敵にも毒',
+        ability: { poison: { rate: 0.45, duration: 8, thorns: true, swamp: 120 } }, statMul: 1.06 },
+    ],
+  },
+  {
+    id: 'ningyo', name: 'クリティカル人魚', lineage: 'オリジナル', role: 'ranged', float: 0.25,
+    cost: 250, hp: 125, atk: 30, interval: 1.5, range: 'far', speed: 'slow', redeploy: 13,
+    size: 'normal', color: '#2f6a4a', tags: ['water'],
+    abilityText: '貝がらを投げる。5%で超ダメージ',
+    ability: { projectile: true, crit: { chance: 0.05 } },
+    description: '髪は深い緑。尾の先に、どくろ。当たるか外れるかは運しだい、と本人は言う。だいたい当たる。',
+    active: 'evening_night', food: 'pearl_candy', shop: 'fish_shop', rumorChapter: 3, hangout: { tiles: ['pond', 'bathhouse'], text: '大きな池、銭湯' }, dislike: 'sawmill', friend: ['nessie', 'kraken'],
+    life: { wake: 13, work: [[17, 23]], sleep: 3, holidays: [2] },
+    wish: { type: 'bigPond', size: 4, text: '大きな池（4マス以上つながった池）' },
+    likes: ['shell_bed', 'skull_lamp', 'dice_table', 'pearl_mirror', 'bone_spear_rack'],
+    attracts: ['nessie', 'kraken'],
+    forms: [
+      { name: 'クリティカル人魚', look: '緑の髪。貝がらを持つ。尾の先にどくろ' },
+      { name: '髪かざりの人魚', look: 'どくろの髪かざり。うろこが濃くなる', abilityText: '貝がらを投げる。8%で超ダメージ', ability: { projectile: true, crit: { chance: 0.08 } } },
+      { name: '骨やりの人魚', look: '骨のやり。青緑の尾', abilityText: '骨のやりを投げる。10%で超ダメージ',
+        ability: { projectile: true, crit: { chance: 0.1 } }, statMul: 1.1, require: need('hair', 'recording') },
+      { name: '海の女王', look: '骨の冠。金の後光', abilityText: '10%で超ダメージ。超ダメージが出ると、場の味方全員を少し回復する',
+        ability: { projectile: true, crit: { chance: 0.1, heal: 0.04 } }, statMul: 1.29 },
+    ],
+  },
+  {
+    id: 'alien', name: '宇宙人', lineage: '未確認生物', role: 'ranged',
+    cost: 320, hp: 150, atk: 17, interval: 1.3, range: 'far', speed: 'slow', redeploy: 16,
+    size: 'normal', color: '#8fcf7a', tags: [],
+    abilityText: '光線で、遠くから攻撃する',
+    ability: { projectile: true },
+    description: '観光で来た、と言っている。写真はきらい。牧場のそばに、よく立っている。牛を見ている。',
+    active: 'night', food: 'glow_jelly', shop: 'factory', rumorChapter: 4, hangout: { tiles: ['pasture', 'factory'], text: '牧場のそば、高い建物の屋上' }, dislike: 'kimono', friend: ['chupacabra', 'mothman'],
+    life: { wake: 18, work: [[20, 3]], sleep: 7, holidays: [4] },
+    wish: { type: 'near', tile: 'pasture', dist: 3, diag: true, count: 1, text: '牧場のそば' },
+    likes: ['ufo_bed', 'telescope', 'star_map', 'specimen_capsule', 'dish_antenna'],
+    attracts: ['chupacabra', 'mothman'],
+    forms: [
+      { name: '宇宙人', look: '灰色の服。手をふっている' },
+      { name: '光線銃の宇宙人', look: '触角が生え、光線銃を持つ', abilityText: '12秒ごとに、いちばん前の敵1体を光で吸い上げ、敵の拠点の前まで戻す', ability: { projectile: true, abduct: { cooldown: 12, targets: 1 } } },
+      { name: '円盤の宇宙人', look: '小さな円盤に乗る', abilityText: '空を飛び、ボス以外の近接攻撃が届かない。9秒ごとに、敵1体を連れ去る', float: 0.5,
+        ability: { projectile: true, flying: true, abduct: { cooldown: 9, targets: 1 } }, statMul: 0.95, require: need('photo', 'recording') },
+      { name: '母船の主', look: '頭の上に母船。金の後光', abilityText: '空を飛ぶ。9秒ごとに、敵2体を連れ去る', float: 0.5,
+        ability: { projectile: true, flying: true, abduct: { cooldown: 9, targets: 2 } }, statMul: 1.26 },
+    ],
+  },
+  {
+    id: 'lion', name: '漆黒ライオン', lineage: 'オリジナル', role: 'power', glow: true,
+    cost: 420, hp: 330, atk: 46, interval: 1.7, range: 'mid', speed: 'slowish', redeploy: 36,
+    size: 'normal', color: '#3a3440', tags: [],
+    abilityText: '黒い炎を前へ飛ばす。中距離の範囲攻撃',
+    ability: { projectile: true, splashRadius: 60 },
+    description: '黒いライオン。たてがみは、黒い炎。王だと言っている。なでられると、少しだけ黙る。',
+    active: 'day', food: 'pepper_meat', shop: 'butcher', rumorChapter: 5, hangout: { tiles: ['park', 'cityhall'], text: '遊び場のいちばん高い所、市役所の前' }, dislike: 'bathhouse', friend: 'kinniku_neko',
+    life: { wake: 8, work: [[9, 12], [16, 19]], nap: [[12, 16]], sleep: 22, holidays: [6, 0] },
+    wish: { type: 'near', tile: 'park', dist: 2, diag: true, count: 1, text: '遊び場のそば' },
+    likes: ['black_fireplace', 'lion_throne', 'scratch_post', 'crown_cushion', 'sunny_rug'],
+    attracts: ['kinniku_neko', 'nekoinu'],
+    forms: [
+      { name: '漆黒ライオン', look: '黒いライオン。たてがみは黒い炎' },
+      { name: '黒炎のライオン', look: 'たてがみが大きくなる', abilityText: '黒い炎を前へ飛ばす。範囲が広がる', ability: { projectile: true, splashRadius: 80 } },
+      { name: '黒炎の爪', look: '赤い火の粉。手足に炎', abilityText: '近距離型になる。自分のまわりの広い範囲を、黒い炎のつめで攻撃する', range: 'near',
+        ability: { selfSplash: 110, atkMul: 1.5 }, statMul: 1.1, require: need('hair', 'footprint') },
+      { name: '漆黒の王', look: '両手を上げ、頭の上に黒い炎を集める。金の後光', abilityText: '攻撃の間隔が長い。黒い炎を頭の上に溜めてから、前の地面にたたきつける（とても広い範囲に大きなダメージ）。溜めている間に足止めや吹き飛ばしを受けると、やり直し', range: 'near',
+        chargeArt: true, // 溜めている間だけ第4形態の絵（両手を上げた姿）。歩いている間は、第3形態の絵に金の輪を足して出す
+        ability: { selfSplash: 110, atkMul: 1.5, intervalMul: 2, charge: { time: 1.6, radius: 190, mul: 2.6 } }, statMul: 1.57 },
+    ],
+  },
 ];
 
 export const IDK_BY_ID = Object.fromEntries(IDKS.map((y) => [y.id, y]));
@@ -824,6 +941,6 @@ export const STARTERS = ['jinmenken', 'kappa'];
 // コスト帯（検証機能で、同じ帯どうしの強さを比べる）
 export const COST_BANDS = [
   { name: '低コスト', ids: ['ojisan', 'jinmenken', 'kappa', 'zashiki'] },
-  { name: '中コスト', ids: ['amanojaku', 'kinjiro', 'suppai', 'kuchisake', 'ittan', 'hanako', 'tsuchinoko', 'chupacabra', 'turbo_baba', 'suit_gaikotsu', 'yumeotoko', 'akachibi', 'sky_fish', 'doll', 'yukionna'] },
-  { name: '高コスト', ids: ['tsuchigumo', 'kyubi', 'gashadokuro', 'kraken', 'doppel', 'happy', 'bigfoot', 'nessie', 'kinniku_neko', 'nekoinu', 'hand', 'yeti', 'tengu', 'mothman', 'mega', 'yokaiz'] },
+  { name: '中コスト', ids: ['bunnyman', 'ningyo', 'amanojaku', 'kinjiro', 'suppai', 'kuchisake', 'ittan', 'hanako', 'tsuchinoko', 'chupacabra', 'turbo_baba', 'suit_gaikotsu', 'yumeotoko', 'akachibi', 'sky_fish', 'doll', 'yukionna'] },
+  { name: '高コスト', ids: ['ponda', 'alien', 'lion', 'tsuchigumo', 'kyubi', 'gashadokuro', 'kraken', 'doppel', 'happy', 'bigfoot', 'nessie', 'kinniku_neko', 'nekoinu', 'hand', 'yeti', 'tengu', 'mothman', 'mega', 'yokaiz'] },
 ];

@@ -39,9 +39,11 @@ export const SE_RULES = {
 // ---- 攻撃音: キャラ（IDK・人間の id）ごと。書いていないキャラは打撃 ----
 export const ATTACK_SE = {
   // 霊力弾
-  hanako: 'ranged_spirit', zashiki: 'ranged_spirit', kagakusha: 'ranged_spirit', nekoinu: 'ranged_spirit', yumeotoko: 'ranged_spirit', yukionna: 'ranged_spirit', mega: 'ranged_spirit', doppel: 'ranged_spirit',
+  hanako: 'ranged_spirit', zashiki: 'ranged_spirit', kagakusha: 'ranged_spirit', nekoinu: 'ranged_spirit', yumeotoko: 'ranged_spirit', yukionna: 'ranged_spirit', mega: 'ranged_spirit', doppel: 'ranged_spirit', alien: 'ranged_spirit', lion: 'ranged_spirit', // 漆黒ライオンは、第3・第4形態だけスラッシュ（下の ATTACK_SE_FORM）
   // 弓矢
-  ryoshi: 'ranged_arrow', kisha: 'ranged_arrow', doll: 'ranged_arrow', happy: 'ranged_arrow', tsuchigumo: 'ranged_arrow',
+  ryoshi: 'ranged_arrow', kisha: 'ranged_arrow', doll: 'ranged_arrow', happy: 'ranged_arrow', tsuchigumo: 'ranged_arrow', ningyo: 'ranged_arrow',
   // スラッシュ
-  kuchisake: 'melee_slash', ittan: 'melee_slash', chupacabra: 'melee_slash', ryoken: 'melee_slash', heishi: 'melee_slash', tengu: 'melee_slash', sky_fish: 'melee_slash', suppai: 'melee_slash', kyubi: 'melee_slash',
+  kuchisake: 'melee_slash', ittan: 'melee_slash', chupacabra: 'melee_slash', ryoken: 'melee_slash', heishi: 'melee_slash', tengu: 'melee_slash', sky_fish: 'melee_slash', suppai: 'melee_slash', kyubi: 'melee_slash', bunnyman: 'melee_slash',
 };
+// 形態で攻撃の音が変わるIDK: { id: { 形態: 音 } }（漆黒ライオンは、近距離型になる第3形態からスラッシュ）
+export const ATTACK_SE_FORM = { lion: { 3: 'melee_slash', 4: 'melee_slash' } };

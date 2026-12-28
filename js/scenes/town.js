@@ -1,7 +1,7 @@
 import { FULL, W } from '../screen.js';
 // 街（まっすぐな四角のマス目。奥が上・手前が下）。設置・移動・撤去、家の住人（1軒に3体まで）と店の店員の割り当て、品物の受け取り、土地の購入。
 // 住民は時間割どおりに、家・店・食事の店・お気に入りの場所のあいだを歩く。下にあるものほど後から描く（住民も同じ順序に入れる）。
-import { CONFIG } from '../../data/config.js';
+import { CONFIG, isNight } from '../../data/config.js';
 import { BUILDINGS, BUILDING_BY_ID } from '../../data/buildings.js';
 import { IDKS, IDK_BY_ID } from '../../data/idk.js';
 import { ITEM_BY_ID } from '../../data/items.js';
@@ -162,6 +162,9 @@ export class TownScene {
         dest = h || baseOf(st, id, facts);
         inside = false;
       } else if (act === 'sleep' && !home) inside = false; // 家が無いと、店の前で寝る
+      // 昼の二宮金次郎像: 寝ている時間も、お気に入りの場所（学校）か家の前に、石像として立っている（夜になると歩きだす）
+      const statue = act === 'sleep' && !!IDK_BY_ID[id].ability.statue && !isNight(now);
+      if (statue) { dest = hangoutOf(st, id, facts) || baseOf(st, id, facts) || dest; inside = false; }
       // 通勤: 行き先が遠く、路線が使えるなら、駅まで歩く → 電車に乗る → 降りて歩く
       const w0 = this.walkers[id];
       if (w0 && this.lines.length) {
@@ -210,7 +213,7 @@ export class TownScene {
         w.near = false;
         w.field = w.goal ? fieldTo(this.nav, w.goal) : null;
       }
-      Object.assign(w, { id, tx, ty, inside, act, dest });
+      Object.assign(w, { id, tx, ty, inside, act, dest, statue });
     }
     for (const id of Object.keys(this.walkers)) if (!seen[id]) delete this.walkers[id];
   }
@@ -769,7 +772,7 @@ export class TownScene {
           const hop = w.moving ? Math.abs(Math.sin(this.t * 7 + w.x)) * 0.06 * ts : w.play && w.sayT > 0 ? Math.abs(Math.sin(this.t * 9)) * 0.12 * ts : 0;
           if (pondK) { drawTentacles(ctx, o.x + (w.dest.x + 0.5) * ts, o.y + (w.dest.y + 0.62) * ts, ts, this.t); return; } // クラーケンは、池では触手だけ出す
           drawIdk(ctx, { id, form: st.idk[id].form, shiny: !!st.idk[id].shinyOn, name: idkName(st, id), color: IDK_BY_ID[id].color, x, y: y - r * 1.3 - hop, r, facing: w.face, air: true, wide: true });
-          if (w.act === 'sleep' && !w.moving) text(ctx, 'Zzz', x + r, y - r * 2.8, { size: Math.max(9, Math.round(0.3 * ts)), color: '#cfe0ff', outline: true });
+          if (w.act === 'sleep' && !w.moving && !w.statue) text(ctx, 'Zzz', x + r, y - r * 2.8, { size: Math.max(9, Math.round(0.3 * ts)), color: '#cfe0ff', outline: true });
         },
       });
     }

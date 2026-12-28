@@ -143,6 +143,7 @@ export function shinyCanvas(img, id, form) {
     let h = max === r ? ((gr - b) / dlt) % 6 : max === gr ? (b - r) / dlt + 2 : (r - gr) / dlt + 4;
     h = (h * 60 + 360) % 360;
     if (!def.noSkin && h >= 10 && h <= 38 && l >= 0.6) continue; // 肌の色は変えない
+    if (def.only && (h < def.only[0] || h > def.only[1])) continue; // 決まった色合いの所だけ変える（ポンダ: 紫の所だけ。笹やキノコは変えない）
     [d[i], d[i + 1], d[i + 2]] = toRgb((rotate ? h + def.shift : def.hue) % 360, s, l);
   }
   g.putImageData(data, 0, 0);
