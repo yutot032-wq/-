@@ -30,6 +30,7 @@ export class ProduceScene {
     this.draggable = true;
     this.t = 0;
     this.tick = 0;
+    game.tip('produce'); // はじめての「生産」の説明
     tickTown(game.state);
     this.rows = productionList(game.state);
   }
