@@ -382,12 +382,13 @@ export class Battle {
     // 同じIDKを続けて出すと、再出撃までの時間が延びる（ほかのIDKを出すと元に戻る）
     this.streak = this.lastDeploy === id ? this.streak + 1 : 1;
     this.lastDeploy = id;
-    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * (this.carInfo.redeployMul ?? 1) * (1 + R.sameDelay * this.allyCount(id)) * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
+    this.cooldowns[id] = this.cooldownMax[id] = def.redeploy * (this.carInfo.redeployMul ?? 1) * (1 + R.sameDelay * this.allyCount(id) / (def.ability.squad ? 1 : def.ability.spawnCount || 1)) * Math.min(R.repeatMax, 1 + (this.stage.repeatAdd ?? R.repeatAdd) * (this.streak - 1)); // 深夜・丑三つの侵攻はステージ側で延びを指定する
     const n = def.ability.spawnCount || 1;
     const squad = def.ability.squad ? this.uid++ : 0;
+    const lead = squad ? 0 : Math.max(0, (n - 1) * 24 - (L.spawnOffset - 20)); // 一度に3体出るIDK: いちばん後ろが朧車にめりこまないよう、列ごと少し前に出す
     for (let i = 0; i < n; i++) {
       const u = this.makeUnit('ally', def, { defId: id });
-      u.x -= i * (squad ? 13 : 24);
+      u.x += lead - i * (squad ? 13 : 24);
       if (squad) { u.squad = squad; u.crowd = [i, n]; }
       if (u.ab.statue) { u.x = L.carX + R.statueOffset; u.stationary = true; u.stepCd = u.ab.statueStep ? u.ab.statueStep.every : 0; } // 昼の二宮金次郎像: 朧車の少し前に立ち、動かない
       if (u.ab.hidden) { u.x = L.carX; u.yOff = 0; u.stationary = true; u.hidden = true; u.life = u.ab.hidden.life; u.range = u.ab.hidden.reach; u.liftsLeft = u.ab.multiTarget || 1; } // クラーケン: 本体は朧車の下の穴

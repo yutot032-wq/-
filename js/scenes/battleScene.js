@@ -636,6 +636,14 @@ export class BattleScene {
       if (key) seen.set(key, ng);
       groups.push(ng);
     }
+    // 同じ種類のまとまりが隣り合って「×2」「×3」の字が重なるときは、数を足して、いちばん前の1つにだけ出す
+    const labeled = groups.filter((g) => !g.u.isBoss && !g.u.hidden && !g.u.crowd).sort((a, c) => (a.u.side === 'ally' ? c.u.x - a.u.x : a.u.x - c.u.x));
+    const heads = [];
+    for (const g of labeled) {
+      g.label = g.n;
+      const h = heads.find((k) => k.u.side === g.u.side && k.u.defId === g.u.defId && k.u.form === g.u.form && !k.u.flying === !g.u.flying && Math.abs(k.lastX - g.u.x) < 46);
+      if (h) { h.label += g.n; h.lastX = g.u.x; g.label = 0; } else { g.lastX = g.u.x; heads.push(g); }
+    }
     // 奥の段から描く（手前＝下にいるものを、後から描く）
     groups.sort((a, c) => a.u.yOff - c.u.yOff);
     // 違う種類が重なって隠れるとき: 手前のキャラを少し透かし、隠れている種類の小さな顔を、その場所の上に並べる
@@ -665,7 +673,7 @@ export class BattleScene {
       this.drawUnit(ctx, b, u);
       ctx.restore();
       const topY = L.groundY + rowOf(u) - u.radius * 2 * vs * (u.isBoss ? 1.25 : 1) - (u.flying ? CONFIG.flyHeight * vs : 0) - 26;
-      if (g.n > 1) text(ctx, `×${g.n}`, u.x + u.radius * 0.6, topY + 6, { size: 17, align: 'center', color: u.side === 'ally' ? '#fff6d8' : '#ffd0c8', outline: true });
+      if ((g.label ?? g.n) > 1) text(ctx, `×${g.label ?? g.n}`, u.x + u.radius * 0.6, topY + 6, { size: 17, align: 'center', color: u.side === 'ally' ? '#fff6d8' : '#ffd0c8', outline: true });
       if (g.faces) {
         const uniq = [...new Map(g.faces.map((f) => [f.side + f.defId, f])).values()].slice(0, 4);
         uniq.forEach((f, k) => {
